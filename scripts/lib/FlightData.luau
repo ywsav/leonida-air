@@ -1,0 +1,191 @@
+--!nonstrict
+-- Leonida Air: world data. Pure tables, no game calls.
+-- Aircraft and character hashes: VISE's 1.0.2.1 catalogs (MIT). Places: VISE's and Kerosene's location lists (MIT).
+-- `sure = false` marks a place those lists call unconfirmed.
+local D = {}
+
+D.VERSION = "0.4.0"
+
+-- size: footprint radius in metres kept clear around the aircraft. run: metres of clear strip it wants ahead.
+-- speed: cruise m/s used for time budgets and AI pilots.
+D.aircraft = {
+	jet = { hash = "0x719E595BD68E4625", label = "Bottcher 020", kind = "plane", size = 34, run = 520, speed = 95, big = true }, -- vise-validate: model-hash
+	jet2 = { hash = "0xC4B9356855245200", label = "Bottcher 015A", kind = "plane", size = 34, run = 520, speed = 95, big = true }, -- vise-validate: model-hash
+	shamal = { hash = "0xA12D0ADFB58E0BC1", label = "Buckingham Shamal", kind = "plane", size = 14, run = 240, speed = 85 }, -- vise-validate: model-hash
+	nimbus = { hash = "0xE083106878133705", label = "Lapwing Nimbus", kind = "plane", size = 14, run = 240, speed = 85 }, -- vise-validate: model-hash
+	airmule = { hash = "0x36D5B35F2DB4DECF", label = "Airmule", kind = "plane", size = 18, run = 240, speed = 60 }, -- vise-validate: model-hash
+	streamer = { hash = "0xA10BB1F7EDA7D841", label = "Streamer 216-C", kind = "plane", size = 13, run = 200, speed = 60 }, -- vise-validate: model-hash
+	mammatus = { hash = "0x67A1CBFE0ADDFD54", label = "Lapwing Mammatus", kind = "plane", size = 10, run = 160, speed = 50 }, -- vise-validate: model-hash
+	dodo = { hash = "0xAFBE251620DAF34D", label = "Mammoth Dodo", kind = "plane", size = 11, run = 160, speed = 50 }, -- vise-validate: model-hash
+	lazer = { hash = "0x6C0088BE0B1440A1", label = "Hauners P-996 LAZER", kind = "plane", size = 12, run = 240, speed = 120 }, -- vise-validate: model-hash
+	supervolito = { hash = "0x1B71D2901009EB57", label = "SuperVolito", kind = "heli", size = 8, run = 0, speed = 55 }, -- vise-validate: model-hash
+	volatus = { hash = "0xD1AC77F0E14DBC67", label = "Buckingham Volatus", kind = "heli", size = 8, run = 0, speed = 55 }, -- vise-validate: model-hash
+	swift = { hash = "0x82DB2B6C2C21A79A", label = "Buckingham Swift", kind = "heli", size = 8, run = 0, speed = 55 }, -- vise-validate: model-hash
+	maverick = { hash = "0x7261F9EAA39B720E", label = "Buckingham Maverick", kind = "heli", size = 7, run = 0, speed = 50 }, -- vise-validate: model-hash
+	annihilator = { hash = "0x1D2791CEE56C976B", label = "Annihilator", kind = "heli", size = 9, run = 0, speed = 55 }, -- vise-validate: model-hash
+	buzzard = { hash = "0x964E35F77D2E6F77", label = "Bottcher Buzzard", kind = "heli", size = 7, run = 0, speed = 58 }, -- vise-validate: model-hash
+	cargobob = { hash = "0x27169B29EB40B641", label = "Hauners Cargobob", kind = "heli", size = 13, run = 0, speed = 48 }, -- vise-validate: model-hash
+	polmav = { hash = "0x58FC7079F9A30ABA", label = "Police Maverick", kind = "heli", size = 7, run = 0, speed = 50 }, -- vise-validate: model-hash
+}
+
+D.units = {
+	boat = { hash = "0x2D3AD15FD56BCBC0", label = "Voyager" }, -- vise-validate: model-hash
+	boat2 = { hash = "0x13BE53D008CE965F", label = "Yakuruna" }, -- vise-validate: model-hash
+	truck = { hash = "0x813B4B530E463889", label = "Hauners Brigade" }, -- vise-validate: model-hash
+}
+
+-- Characters by role.
+D.people = {
+	ground = { "0x1C7D4A140580EC40" }, -- vise-validate: model-hash
+	pad = { "0x0FBAC237FCA88135" }, -- vise-validate: model-hash
+	emt = { "0x903978ED51A7B94A", "0x6134999300302880" }, -- vise-validate: model-hash
+	pilot = { "0x4C7734F50820B5A9" }, -- vise-validate: model-hash
+	crew = { "0xFE5E4104BCFACA32", "0x12B5F77FAD7BC664" }, -- vise-validate: model-hash
+	military = { "0x6CDD53B4F85A54FC" }, -- vise-validate: model-hash
+	vip = { "0x5E71AA00C46D8770", "0xD610B36A27C02818", "0xFD8BE3600D59CC8B", "0x7CA631FEDD1F9B70", "0xA2EFDCFD54060A34" }, -- vise-validate: model-hash
+	guard = { "0x4C526F3BBA2D8444", "0x338C29CB996D7D58" }, -- vise-validate: model-hash
+	tourist = { "0x57703B892E19BFB7", "0x97B7F23250C42101", "0xA7B8976C35D998B8", "0x3CBFCE2AD8D44D7A" }, -- vise-validate: model-hash
+	hostile = { "0xDFED216B39D75100" }, -- vise-validate: model-hash
+}
+
+-- Airfields. r: how far from the point still counts as "at the field". hint: where the runway is, if known.
+-- Candidate hubs only. Players must still identify and check the departure strip.
+D.commercial = { vcia = true, milezero = true }
+D.fields = {
+	{ id = "vcia", name = "Vice City International", x = -2426, y = -300, z = 5, r = 1500, meet = 330, big = true, sure = true,
+		hint = { x = -2860.3, y = -273.3 }, door = { x = -1726.4, y = -487.0, z = 4.7 } },
+	{ id = "milezero", name = "Mile Zero Air Station", x = -7177.9, y = -6867.5, z = 4.1, r = 1000, meet = 420, big = true, sure = true, military = true, door = { x = -7212.5, y = -7011.0, z = 4.1 } },
+	{ id = "edwards", name = "H J Edwards Airport", x = -5918.5, y = -2384.3, z = 2.7, r = 800, meet = 320, sure = true, door = { x = -5894.4, y = -2456.2, z = 2.8 } },
+	{ id = "wildhog", name = "Wild Hog Airfield", x = -7241.5, y = 3421.1, z = 7.5, r = 700, meet = 300, sure = true },
+	{ id = "kelly", name = "Kelly County Airfield", x = -4257, y = 5549.9, z = 110, r = 700, meet = 300, sure = true },
+	{ id = "mariana", name = "Mariana Airfield", x = -4106.5, y = -2917.1, z = 3, r = 700, meet = 300, sure = true },
+	{ id = "southpoint", name = "Southpoint Airfield", x = -2776.2, y = -4421.3, z = 3, r = 650, meet = 300, sure = false },
+	{ id = "ambrosia", name = "Ambrosia Airfield", x = -4237.6, y = 4070.9, z = 38, r = 650, meet = 300, sure = false },
+	{ id = "leonard", name = "Leonard Private Airfield", x = -1572.9, y = 3338.7, z = 30, r = 600, meet = 300, sure = false },
+	{ id = "lummox", name = "Lummox Airfield", x = -3606.7, y = 7822.9, z = 60, r = 600, meet = 300, sure = false },
+}
+
+-- Rooftops. z is a surveyed height on or near the roof; the pad itself is found by probing.
+D.roofs = {
+	{ id = "huxley", name = "Rico Huxley Hotel", x = -578.2, y = -594.0, z = 183.6 },
+	{ id = "emerald", name = "The Emerald", x = 1968.7, y = -293.7, z = 132.9 },
+	{ id = "peacockn", name = "Peacock Bay North Tower", x = -1154.4, y = -1995.1, z = 88.7 },
+	{ id = "peacocks", name = "Peacock Bay South Tower", x = -1130.1, y = -2059.1, z = 89.8 },
+	{ id = "harrison", name = "Harrison Harbor", x = 1382.7, y = 241.4, z = 68.0 },
+	{ id = "oceanbay", name = "Ocean Bay Apartments", x = 2073.2, y = 967.6, z = 55.7 },
+	{ id = "vesper", name = "The Vesper", x = -1028.0, y = -1014.2, z = 36.5 },
+	{ id = "bawsaq", name = "BAWSAQ Tower", x = -744.0, y = -1013.8, z = 186.0 },
+	{ id = "shorefront", name = "ShoreFront HQ", x = -425.0, y = -496.8, z = 192.9 },
+	{ id = "maven", name = "Maven Tower", x = -512.5, y = 530.4, z = 175.7 },
+	{ id = "lombank", name = "Lombank Tower", x = -1135.6, y = -1449.5, z = 118.4 },
+	{ id = "limit", name = "Limit Tower", x = -901.1, y = -133.7, z = 113.8 },
+}
+
+-- Open ground a helicopter can reach. r is generous: any safe spot nearby counts.
+D.spots = {
+	{ id = "speedway", name = "Boone Speedway", x = -3178.5, y = -3364.0, z = 10.6 },
+	{ id = "raceway", name = "Ambrosia Raceway Park", x = -2978.9, y = 4638.7, z = 25.7 },
+	{ id = "gellhorn", name = "Gellhorn International Raceway", x = -6690.1, y = 2328.1, z = 18.7 },
+	{ id = "mudclub", name = "Thrillbilly Mud Club", x = -4092.1, y = 4710.9, z = 32.6 },
+	{ id = "golf", name = "Mount Hailes Golf Course", x = -1137.4, y = 5274.2, z = 35.0 },
+	{ id = "refinery", name = "A. C. Refinery", x = -2994.9, y = 3407.5, z = 15.9 },
+	{ id = "sawmill", name = "Moreau Sawmill", x = -3519.8, y = 7559.4, z = 74.8 },
+	{ id = "stripmine", name = "Strip Mine", x = -2845.3, y = 7422.1, z = 71.2 },
+	{ id = "walker", name = "Walker Farm", x = -4739.3, y = 4143.5, z = 43.8 },
+	{ id = "hornback", name = "Hornback Farm", x = -5108.7, y = -1791.0, z = 7.9 },
+}
+
+D.hospitals = {
+	{ id = "vch", name = "Vice City Hospital", x = -1100.2, y = 947.0, z = 6.6 },
+	{ id = "vitus", name = "St. Vitus Medical Center", x = 1036.6, y = 2105.6, z = 4 },
+	{ id = "capri", name = "Capri Regional Medical Center", x = -6876.5, y = -123.4, z = 4 },
+	{ id = "adams", name = "Adams-Olsen Medical Center", x = -2958.1, y = 4498.4, z = 25 },
+	{ id = "west", name = "Donald West Medical Center", x = -1418.0, y = 2873.2, z = 10 },
+}
+
+D.sights = {
+	{ id = "beach", name = "Vice Beach", x = 2060, y = 1100, z = 5 },
+	{ id = "vercetti", name = "Vercetti Estate", x = 906.3, y = 661.1, z = 5 },
+	{ id = "cruise", name = "the Lazaretto cruise ship", x = 340.5, y = -289.5, z = 38 },
+	{ id = "oceanarium", name = "Vice City Oceanarium", x = 0.3, y = -1754.0, z = 5 },
+	{ id = "stiltsville", name = "Stiltsville", x = -645.9, y = -3249.7, z = 5 },
+	{ id = "downtown", name = "the downtown skyline", x = -600, y = -520, z = 190 },
+	{ id = "prison", name = "Leonida State Prison", x = -5183.7, y = 1640, z = 27 },
+	{ id = "firewatch", name = "the Stone Hills firewatch tower", x = -4253.1, y = 6546.5, z = 280 },
+	{ id = "switchback", name = "Switchback Point", x = -2674.2, y = 6286.9, z = 196 },
+	{ id = "sharktooth", name = "Sharktooth Island", x = 155.9, y = 5289.8, z = 5 },
+}
+
+-- Convoy routes, by road: the ends snap to the nearest road at run time.
+D.convoys = {
+	{ from = { name = "Port VC", x = 236.5, y = -348.0, z = 5 }, to = { name = "Rockridge", x = -1052.9, y = 912.1, z = 6 } },
+	{ from = { name = "Boone Speedway", x = -3133.0, y = -3430.2, z = 9 }, to = { name = "Mariana Airfield", x = -4106.5, y = -2917.1, z = 3 } },
+	{ from = { name = "A. C. Refinery", x = -2994.9, y = 3407.5, z = 16 }, to = { name = "Ambrosia Raceway Park", x = -2978.9, y = 4638.7, z = 25 } },
+}
+
+-- Sea lanes off the east coast. Checked for water before anything is put there.
+D.lanes = {
+	{ from = { name = "the southern sea lane", x = 2700, y = -1500, z = 0 }, to = { name = "the northern sea lane", x = 2700, y = 900, z = 0 } },
+	{ from = { name = "the outer reef", x = 2900, y = 1700, z = 0 }, to = { name = "the shipping lane", x = 2800, y = -700, z = 0 } },
+}
+
+D.weather = {
+	fair = { key = "clear", label = "Clear", wind = 2, chop = 0.15 },
+	cloudy = { key = "overcast", label = "Overcast", wind = 5, chop = 0.35 },
+	rain = { key = "rain", label = "Rain", wind = 8, chop = 0.6 },
+	fog = { key = "foggy", label = "Fog", wind = 1, chop = 0.1 },
+	storm = { key = "thunderstorm", label = "Thunderstorm", wind = 12, chop = 1.0 },
+	hurricane = { key = "hurricane", label = "Hurricane", wind = 12, chop = 1.0 },
+}
+
+D.modes = {
+	{ id = "airline", name = "Commercial Airline", desc = "Fly a jumbo jet between airports. Keep the cabin comfortable and handle what comes up." },
+	{ id = "vip", name = "VIP Helicopter", desc = "Private pick-ups from rooftops across Vice City." },
+	{ id = "charter", name = "Private Jet Charter", desc = "Business jets, demanding clients, plans that change mid-air." },
+	{ id = "escort", name = "Military Escort", desc = "Keep a cargo plane, a boat or a road convoy alive until it gets there." },
+	{ id = "cargo", name = "Cargo & Smuggling", desc = "Honest freight, or a low run under the radar for a lot more." },
+	{ id = "medevac", name = "Medevac", desc = "Reach the casualty, then the hospital, fast and smooth." },
+	{ id = "storm", name = "Storm Recon", desc = "Fly instruments through a storm front, one sensor point at a time." },
+	{ id = "tour", name = "Sky Tour", desc = "Show tourists the sights. Slow, low and level." },
+	{ id = "passenger", name = "Fly as a Passenger", desc = "Buy a ticket, sit back, and get off at another airport." },
+}
+
+-- Uniforms. m, f: a character of the game who wears it, for Jason and for Lucia.
+-- The game has no female airline or navy pilot, so Lucia gets the closest uniform there is.
+D.looks = {
+	{ id = "captain", label = "Airline Captain", m = "0x4C7734F50820B5A9", f = "0x63F6990A2891EF6A" }, -- vise-validate: model-hash
+	{ id = "island", label = "Island Captain", m = "0x2DC8B5A4BD0C556B", f = "0x63F6990A2891EF6A" }, -- vise-validate: model-hash
+	{ id = "executive", label = "Executive Pilot", m = "0x338C29CB996D7D58", f = "0x1DB6838691F188B1" }, -- vise-validate: model-hash
+	{ id = "bush", label = "Bush Pilot", m = "0xA7B8976C35D998B8", f = "0x3CBFCE2AD8D44D7A" }, -- vise-validate: model-hash
+	{ id = "school", label = "Flight Instructor", m = "0xC1DDD3ED8A670316", f = "0xFC3A5AFED4E3E575" }, -- vise-validate: model-hash
+	{ id = "navy", label = "Navy Flight Suit", m = "0x6CDD53B4F85A54FC", f = "0x12CD96FF8452592A" }, -- vise-validate: model-hash
+	{ id = "coast", label = "Coast Guard Crew", m = "0x7C1609848CA49D85", f = "0x12CD96FF8452592A" }, -- vise-validate: model-hash
+	{ id = "medic", label = "Air Medic", m = "0x903978ED51A7B94A", f = "0x6134999300302880" }, -- vise-validate: model-hash
+}
+-- "Match the Contract": by job, then by the part of Leonida it starts in. Two choices take turns.
+D.dress = {
+	airline = { any = { "captain" }, keys = { "island", "captain" } },
+	charter = { city = { "executive", "captain" }, country = { "bush", "school" }, keys = { "island" }, any = { "captain" } },
+	vip = { city = { "executive", "captain" }, beach = { "island", "executive" }, any = { "executive" } },
+	cargo = { country = { "bush" }, any = { "bush", "school" } },
+	tour = { country = { "bush", "school" }, keys = { "island" }, beach = { "island", "school" }, any = { "school" } },
+	escort = { any = { "navy" } },
+	storm = { any = { "coast" } },
+	medevac = { any = { "medic" } },
+}
+local AREA = { vcia = "city", milezero = "keys", southpoint = "keys", mariana = "keys", edwards = "country" }
+-- city, beach, keys or country, from where a contract starts.
+function D.area(place)
+	if AREA[place.id] then return AREA[place.id] end
+	for _, r in ipairs(D.roofs) do if r.id == place.id then return place.x > 900 and "beach" or "city" end end
+	return "country"
+end
+
+function D.find(list, id)
+	for _, v in ipairs(list) do
+		if v.id == id then return v end
+	end
+	return nil
+end
+
+return D

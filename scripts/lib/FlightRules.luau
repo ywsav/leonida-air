@@ -1,0 +1,330 @@
+--!nonstrict
+-- Leonida Air: contracts, events, scoring and career. Pure logic: no game calls, so all of it is tested offline.
+local D = require("FlightData")
+local R = {}
+
+local function clamp(v, lo, hi)
+	if v ~= v then return lo end
+	if v < lo then return lo end
+	if v > hi then return hi end
+	return v
+end
+R.clamp = clamp
+
+function R.dist(ax, ay, bx, by)
+	local dx, dy = ax - bx, ay - by
+	return math.sqrt(dx * dx + dy * dy)
+end
+
+local function km(a, b) return R.dist(a.x, a.y, b.x, b.y) / 1000 end
+
+function R.pick(list, rnd)
+	if #list == 0 then return nil end
+	return list[math.min(#list, math.floor(rnd() * #list) + 1)]
+end
+
+local function filter(list, fn)
+	local out = {}
+	for _, v in ipairs(list) do
+		if fn(v) then table.insert(out, v) end
+	end
+	return out
+end
+
+-- The k places of a list closest to a point, nearest first.
+function R.nearest(list, x, y, k, fn)
+	local out = {}
+	for _, v in ipairs(list) do
+		if fn == nil or fn(v) then table.insert(out, { v = v, d = R.dist(v.x, v.y, x, y) }) end
+	end
+	table.sort(out, function(a, b) return a.d < b.d end)
+	local r = {}
+	for i = 1, math.min(k or #out, #out) do r[i] = out[i].v end
+	return r
+end
+
+local function stop(place, kind, r, extra)
+	local leg = { t = kind, name = place.name, x = place.x, y = place.y, z = place.z, r = r, place = place.id }
+	for k, v in pairs(extra or {}) do leg[k] = v end
+	return leg
+end
+
+local function weather_for(mode, rnd)
+	if mode == "storm" then return rnd() < 0.35 and "hurricane" or "storm" end
+	local p = rnd()
+	if p < 0.45 then return "fair" elseif p < 0.68 then return "cloudy" elseif p < 0.86 then return "rain"
+	elseif p < 0.94 then return "fog" end
+	return "storm"
+end
+
+-- Career rank from experience: 1 at 0, then a little more for each.
+function R.rank(xp)
+	local r = 1
+	while r < 30 and xp >= 250 * r * (r + 1) do r = r + 1 end
+	return r
+end
+R.TITLES = { { 1, "Student Pilot" }, { 3, "Private Pilot" }, { 6, "Commercial Pilot" }, { 10, "First Officer" }, { 15, "Captain" }, { 21, "Senior Captain" }, { 28, "Leonida Legend" } }
+function R.title(rank)
+	local t = R.TITLES[1][2]
+	for _, v in ipairs(R.TITLES) do
+		if rank >= v[1] then t = v[2] end
+	end
+	return t
+end
+
+-- Pay and events by mode. per_km counts straight-line distance over all legs.
+local TERMS = {
+	airline = { base = 900, per_km = 150, comfort = 1.0, events = { "chop", "medical", "engine", "birds", "gear", "hold", "unruly" }, n = 2 },
+	vip = { base = 650, per_km = 170, comfort = 1.0, events = { "chop", "plans", "birds" }, n = 1 },
+	charter = { base = 800, per_km = 150, comfort = 0.8, events = { "chop", "plans", "engine", "medical", "gear", "hold" }, n = 2 },
+	escort = { base = 1500, per_km = 160, comfort = 0, events = {}, n = 0 },
+	cargo = { base = 600, per_km = 130, comfort = 0.2, events = { "chop", "engine", "birds" }, n = 1 },
+	medevac = { base = 700, per_km = 180, comfort = 0.6, events = { "chop" }, n = 1 },
+	storm = { base = 1400, per_km = 150, comfort = 0, events = { "engine" }, n = 1 },
+	tour = { base = 500, per_km = 140, comfort = 1.0, events = { "birds", "chop" }, n = 1 },
+	passenger = { base = 0, per_km = 0, comfort = 0, events = {}, n = 0 },
+}
+R.TERMS = TERMS
+
+local function length(start, legs)
+	local total, at = 0, start
+	for _, l in ipairs(legs) do
+		total = total + km(at, l)
+		at = l
+		if l.dest then total = total + km(l, l.dest) at = l.dest end
+	end
+	return total
+end
+
+local function pick_events(mode, rnd, level)
+	local t = TERMS[mode]
+	local pool, out = {}, {}
+	for _, e in ipairs(t.events) do table.insert(pool, e) end
+	local want = 0
+	if level == "calm" then want = 0
+	elseif level == "busy" then want = t.n + 1
+	else
+		for _ = 1, t.n do if rnd() < 0.7 then want = want + 1 end end
+	end
+	while want > 0 and #pool > 0 do
+		local i = math.min(#pool, math.floor(rnd() * #pool) + 1)
+		table.insert(out, table.remove(pool, i))
+		want = want - 1
+	end
+	return out
+end
+
+-- One contract for a mode, from where the player stands. nil when the map data has no fit.
+function R.contract(mode, x, y, rnd, opts)
+	opts = opts or {}
+	local bad = opts.bad or {}
+	local ok_field = function(f) return not bad[f.id] end
+	local c = { mode = mode, pax = 0, crew = "tourist" }
+	local near = R.nearest(D.fields, x, y, 3, function(f) return ok_field(f) and not f.military end)
+	local field = near[1]
+	if mode == "airline" or mode == "passenger" then
+		local big = filter(D.fields, function(f) return D.commercial[f.id] and ok_field(f) end)
+		local from = R.nearest(big, x, y, 1)[1]
+		local to = R.pick(filter(big, function(f) return f ~= from end), rnd)
+		if not from or not to then return nil end
+		c.start, c.start_kind = from, "field"
+		c.aircraft = rnd() < 0.5 and { "jet", "jet2" } or { "jet2", "jet" }
+		c.pax = 90 + math.floor(rnd() * 120)
+		c.legs = { stop(to, "land", to.r, { act = "deboard" }) }
+		c.title = "Flight " .. tostring(100 + math.floor(rnd() * 800)) .. " to " .. to.name
+		if mode == "passenger" then c.ticket = 80 + math.floor(km(from, to) * 15) end
+	elseif mode == "vip" then
+		local roofs = filter(D.roofs, ok_field)
+		local pool = R.nearest(roofs, x, y, 5)
+		local from = R.pick(pool, rnd)
+		if not from then return nil end
+		local p = rnd()
+		local to, r
+		if p < 0.6 then to, r = R.pick(filter(roofs, function(f) return f ~= from and km(f, from) > 0.7 end), rnd), 45
+		elseif p < 0.85 then to, r = R.pick(near, rnd), 500
+		else to, r = R.pick(D.spots, rnd), 160 end
+		if not to then return nil end
+		c.start, c.start_kind = from, "roof"
+		c.aircraft = { "volatus", "supervolito", "swift", "maverick" }
+		c.pax, c.crew = 1 + math.floor(rnd() * 2), "vip"
+		c.legs = { stop(to, "land", r, { act = "deboard" }) }
+		c.title = from.name .. " to " .. to.name
+	elseif mode == "charter" then
+		local from = R.pick(near, rnd)
+		local to = R.pick(filter(D.fields, function(f) return f ~= from and not f.military and ok_field(f) and km(f, from or f) > 2 end), rnd)
+		if not from or not to then return nil end
+		c.start, c.start_kind = from, "field"
+		c.aircraft = rnd() < 0.5 and { "shamal", "nimbus" } or { "nimbus", "shamal" }
+		c.pax, c.crew = 1 + math.floor(rnd() * 3), "vip"
+		c.legs = { stop(to, "land", to.r, { act = "deboard" }) }
+		c.title = "Charter to " .. to.name
+	elseif mode == "escort" then
+		if not field then return nil end
+		c.start, c.start_kind = field, "field"
+		local p = opts.escort or (rnd() < 0.4 and "plane" or rnd() < 0.5 and "boat" or "convoy")
+		c.escort = p
+		if p == "plane" then
+			local to = R.pick(filter(D.fields, function(f) return f ~= field and ok_field(f) and km(f, field) > 3 end), rnd)
+			c.aircraft = { "lazer", "buzzard", "annihilator" }
+			c.legs = { { t = "escort", unit = "plane", name = "the Airmule", x = field.x, y = field.y, z = field.z, r = 0, dest = to } }
+			c.title = "Air cargo to " .. to.name
+		else
+			local route = R.pick(p == "boat" and D.lanes or D.convoys, rnd)
+			c.aircraft = { "buzzard", "annihilator", "maverick" }
+			c.legs = {
+				stop(route.from, "fly", 420, { say = "Rendezvous ahead. Look for them below you." }),
+				{ t = "escort", unit = p == "boat" and "boat" or "truck", name = p == "boat" and "the supply boat" or "the convoy",
+					x = route.from.x, y = route.from.y, z = route.from.z, r = 0, dest = route.to },
+			}
+			c.title = (p == "boat" and "Boat to " or "Convoy to ") .. route.to.name
+		end
+		c.waves = 2 + math.floor(rnd() * 2)
+	elseif mode == "cargo" then
+		local from = R.pick(near, rnd)
+		c.low = rnd() < 0.45
+		if opts.low ~= nil then c.low = opts.low end
+		local to = R.pick(filter(D.fields, function(f) return f ~= from and not f.military and ok_field(f) and km(f, from or f) > 2 end), rnd)
+		if not from or not to then return nil end
+		c.start, c.start_kind = from, "field"
+		c.aircraft = c.low and { "dodo", "streamer", "mammatus" } or { "airmule", "streamer" }
+		c.legs = { stop(to, "land", to.r, { act = "unload", low = c.low }) }
+		c.title = (c.low and "Low run to " or "Freight to ") .. to.name
+	elseif mode == "medevac" then
+		if not field then return nil end
+		local scene = R.pick(R.nearest(D.spots, x, y, 5), rnd)
+		local hosp = R.nearest(D.hospitals, scene.x, scene.y, 1)[1]
+		c.start, c.start_kind = field, "field"
+		c.aircraft = { "polmav", "maverick", "swift" }
+		c.crew, c.patient = "tourist", true
+		c.legs = {
+			stop(scene, "land", 170, { act = "board", say = "Casualty is on the ground. Land close." }),
+			stop(hosp, "land", 130, { act = "deboard", say = "Patient aboard. Nearest hospital is " .. hosp.name .. "." }),
+		}
+		c.title = "Casualty at " .. scene.name
+		c.timed = true
+	elseif mode == "storm" then
+		if not field then return nil end
+		c.start, c.start_kind = field, "field"
+		c.aircraft = { "streamer", "mammatus", "nimbus" }
+		c.legs = {}
+		local px, py = field.x, field.y
+		local a = rnd() * math.pi * 2
+		for i = 1, 5 do
+			local gx = clamp(px + math.cos(a) * 1100, -7800, 2400)
+			local gy = clamp(py + math.sin(a) * 1100, -6800, 8000)
+			table.insert(c.legs, { t = "fly", name = "Sensor point " .. i, x = gx, y = gy, z = 0, r = 170, min_agl = 90, max_agl = 420 })
+			px, py = gx, gy
+			a = a + 0.7 + rnd() * 0.7
+		end
+		table.insert(c.legs, stop(field, "land", field.r, { act = "data" }))
+		c.title = "Storm front off " .. field.name
+	elseif mode == "tour" then
+		if not field then return nil end
+		c.start, c.start_kind = field, "field"
+		c.aircraft = { "maverick", "swift", "volatus" }
+		c.pax = 2 + math.floor(rnd() * 2)
+		c.legs = {}
+		local used, px, py = {}, field.x, field.y
+		for _ = 1, 3 do
+			local s = R.pick(R.nearest(D.sights, px, py, 4, function(v) return not used[v.id] end), rnd)
+			if s then
+				used[s.id] = true
+				table.insert(c.legs, stop(s, "orbit", 260, { secs = 22, max_agl = 260, say = "Folks, that's " .. s.name .. "." }))
+				px, py = s.x, s.y
+			end
+		end
+		table.insert(c.legs, stop(field, "land", field.r, { act = "deboard" }))
+		c.title = "Sights near " .. field.name
+	else
+		return nil
+	end
+	c.km = length(c.start, c.legs)
+	c.weather = weather_for(mode, rnd)
+	c.events = pick_events(mode, rnd, opts.level)
+	local t = TERMS[mode]
+	c.pay = math.floor((t.base + t.per_km * c.km) * (c.low and 2.2 or 1) * ((c.weather == "storm" or c.weather == "hurricane") and 1.25 or 1) / 10) * 10
+	local ac = D.aircraft[c.aircraft[1]]
+	c.budget = math.floor(c.km * 1000 / (ac.speed * 0.62) + 90 * #c.legs + 60)
+	return c
+end
+
+function R.offers(mode, x, y, rnd, n, opts)
+	local out, seen = {}, {}
+	for _ = 1, n * 6 do
+		if #out >= n then break end
+		local c = R.contract(mode, x, y, rnd, opts)
+		if c and not seen[c.title] then
+			seen[c.title] = true
+			table.insert(out, c)
+		end
+	end
+	return out
+end
+
+-- Comfort lost this step (0..100 scale). roll, pitch in degrees; jolt = change of vertical speed in m/s per second.
+function R.discomfort(roll, pitch, jolt, dt, chop)
+	local loss = 0
+	local r = math.abs(roll) - (chop and 25 or 32)
+	if r > 0 then loss = loss + r * 0.07 * dt end
+	local p = math.abs(pitch) - 20
+	if p > 0 then loss = loss + p * 0.09 * dt end
+	local j = math.abs(jolt) - 14
+	if j > 0 then loss = loss + math.min(j, 40) * 0.10 * dt end
+	return math.min(loss, 12 * dt)
+end
+
+-- vs: vertical speed at touchdown (negative down), m/s.
+function R.touchdown(vs, heli)
+	local v = math.abs(math.min(0, vs))
+	local k = heli and 1.3 or 1
+	if v < 1.2 * k then return "Butter", 0, 1.15 end
+	if v < 2.6 * k then return "Smooth", 0, 1.05 end
+	if v < 4.5 * k then return "Firm", 6, 1 end
+	if v < 7 * k then return "Hard", 18, 0.85 end
+	return "Slammed", 35, 0.65
+end
+
+-- Final pay. s: comfort 0-100, health 0-1, time, landing multiplier, bonuses, heat (cargo), hull (escort) 0-1.
+function R.settle(c, s, mult, rank)
+	local t = TERMS[c.mode]
+	local lines = { { "Contract", c.pay } }
+	local pay = c.pay
+	local function add(label, v)
+		v = math.floor(v + 0.5)
+		if v ~= 0 then
+			table.insert(lines, { label, v })
+			pay = pay + v
+		end
+	end
+	if t.comfort > 0 then add("Comfort", c.pay * t.comfort * (clamp(s.comfort, 0, 100) - 70) / 100) end
+	if s.landing then add("Landing", c.pay * (s.landing - 1)) end
+	if c.budget and s.time then
+		local f = s.time / c.budget
+		if f < 0.8 then add("Early", c.pay * 0.15)
+		elseif f > 1.25 then add("Late", -c.pay * math.min(0.4, (f - 1.25) * 0.5)) end
+	end
+	if s.health and s.health < 0.95 then add("Repairs", -c.pay * 0.4 * (1 - s.health)) end
+	if s.hull then add("Escort condition", c.pay * (s.hull - 0.6) * 0.6) end
+	if s.heat and s.heat > 0.5 then add("Radar heat", -c.pay * (s.heat - 0.5) * 0.6) end
+	for _, b in ipairs(s.bonus or {}) do add(b[1], b[2]) end
+	pay = math.max(math.floor(c.pay * 0.15), pay)
+	local r = 1 + math.min(29, (rank or 1) - 1) * 0.02
+	pay = math.floor(pay * (mult or 1) * r / 5) * 5
+	local xp = math.floor(60 + c.km * 18 + clamp(s.comfort, 0, 100) * 0.6 + #(s.bonus or {}) * 25)
+	local q = clamp((t.comfort > 0 and s.comfort / 100 or (s.hull or 1)) * 0.6 + (s.health or 1) * 0.2 + ((s.landing or 1) - 0.65) / 0.5 * 0.2, 0, 1)
+	local stars = 1 + math.floor(q * 4 + 0.35)
+	return { pay = pay, xp = xp, stars = math.min(5, stars), lines = lines }
+end
+
+-- When each event may fire: fractions of the leg, spread out.
+function R.schedule(events, rnd)
+	local out, n = {}, #events
+	for i, e in ipairs(events) do
+		local a, b = 0.18, 0.78
+		local w = (b - a) / n
+		table.insert(out, { id = e, at = a + w * (i - 1) + rnd() * w * 0.8 })
+	end
+	return out
+end
+
+return R

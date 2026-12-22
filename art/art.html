@@ -1,0 +1,46 @@
+<!doctype html><!-- Source of docs/img. Fonts: npm i @fontsource/krona-one @fontsource/b612 @fontsource/b612-mono in /tmp/f (SIL Open Font License). --><meta charset="utf-8"><style>
+@font-face{font-family:Krona;src:url(/tmp/f/node_modules/@fontsource/krona-one/files/krona-one-latin-400-normal.woff2)}
+@font-face{font-family:Mono;src:url(/tmp/f/node_modules/@fontsource/b612-mono/files/b612-mono-latin-400-normal.woff2)}
+@font-face{font-family:Mono;font-weight:700;src:url(/tmp/f/node_modules/@fontsource/b612-mono/files/b612-mono-latin-700-normal.woff2)}
+@font-face{font-family:B;src:url(/tmp/f/node_modules/@fontsource/b612/files/b612-latin-400-normal.woff2)}
+*{box-sizing:border-box;margin:0}body{background:#000;--night:#1E0A33;--pink:#FF2D92;--coral:#FF8552;--royal:#4169E1;--ice:#FFF1F7}
+#hero,#social{position:relative;overflow:hidden;background:linear-gradient(180deg,#8E2BC4 0%,#FF2D92 46%,#FF8552 88%);color:var(--ice);font-family:Krona}
+#hero{width:1600px;height:640px}#social{width:1280px;height:640px}
+.sun{position:absolute;border-radius:50%;background:linear-gradient(180deg,#FFE27A,#FFB347 60%,#FF7A59)}
+svg{position:absolute;left:0;top:0}
+h1{position:absolute;font-weight:400;letter-spacing:-.045em;line-height:.92}
+.sub{position:absolute;font-family:B;letter-spacing:0;line-height:1.35}
+#board{width:1600px;background:var(--night);color:var(--ice);padding:56px 64px 48px;font-family:Mono}
+#board header{display:flex;justify-content:space-between;align-items:center;margin-bottom:34px}
+#board header b{font:400 46px Krona;letter-spacing:-.03em;color:var(--pink)}#board header img{width:64px;height:64px;border-radius:50%}
+.r{display:grid;grid-template-columns:500px 1fr 170px;gap:0 36px;align-items:center;height:74px;border-top:2px solid #4A2470;font-size:27px}
+.r.h{height:44px;border:0;color:#FF8FC4;font-size:20px}.r b{font-size:31px;letter-spacing:.01em}.r i{font-style:normal;color:#FF9A6B;text-align:right}.r span{color:#E6CDEB}
+</style>
+<svg width="0" height="0"><defs><g id="jet"><path d="M-40-24v18l-13 8v-26Z"/><path d="M0-100C9-100 13-80 13-62L13-28 96 26 96 44 13 20 10 62 38 84 38 96 0 86-38 96-38 84-10 62-13 20-96 44-96 26-13-28-13-62C-13-80-9-100 0-100ZM40-24h13v26l-13-8Z"/></g><g id="palm"><path d="M-7 0C-4-90 4-170 22-240l12 3C18-165 12-85 11 0Z"/><g transform="translate(28 -240)"><path d="M0 0C-30-34-78-40-112-8-76-18-38-14 0 0Z"/><path d="M0 0C-16-46-56-74-98-66-58-54-26-34 0 0Z"/><path d="M0 0C2-48 34-86 78-88 44-66 20-38 0 0Z"/><path d="M0 0C32-34 82-38 116-4 78-16 38-14 0 0Z"/><path d="M0 0C34-8 74 14 88 56 62 26 34 10 0 0Z"/><path d="M0 0C-34-6-72 18-84 60-60 28-34 12 0 0Z"/></g></g></defs></svg>
+<div id="hero">
+ <div class="sun" style="width:760px;height:760px;right:60px;top:90px"></div>
+ <svg width="1600" height="640"><path d="M0 560 H1600 V640 H0Z" fill="#1E0A33"/>
+ <g fill="#4169E1" id="sky"></g>
+ <use href="#jet" transform="translate(1160 270) rotate(52) scale(2.1)" fill="#1E0A33"/><g fill="#1E0A33"><use href="#palm" transform="translate(1440 600) scale(1.35)"/><use href="#palm" transform="translate(1540 610) scale(-1 1)"/><use href="#palm" transform="translate(770 590) scale(.72)"/></g>
+</svg>
+ <h1 style="left:72px;top:92px;font-size:138px">Leonida<br><span style="margin-left:.055em">Air</span></h1>
+ <p class="sub" style="left:80px;top:378px;font-size:34px;width:600px">A pilot career for GTA&nbsp;VI story mode</p>
+</div>
+<div id="social">
+ <div class="sun" style="width:700px;height:700px;right:-40px;top:80px"></div>
+ <svg width="1280" height="640"><g fill="#4169E1" id="sky2"></g><path d="M0 566 H1280 V640 H0Z" fill="#1E0A33"/><use href="#jet" transform="translate(940 290) rotate(52) scale(1.9)" fill="#1E0A33"/><g fill="#1E0A33"><use href="#palm" transform="translate(1190 610) scale(1.3)"/><use href="#palm" transform="translate(640 600) scale(.7)"/></g></svg>
+ <h1 style="left:64px;top:104px;font-size:118px">Leonida<br><span style="margin-left:.055em">Air</span></h1>
+ <p class="sub" style="left:70px;top:356px;font-size:28px;width:560px">A pilot career for GTA&nbsp;VI story mode</p>
+</div>
+<div id="board"><header><b>Departures</b><div style="position:relative;width:72px;height:72px;border-radius:50%;background:var(--royal)"><svg width="72" height="72"><use href="#jet" transform="translate(36 36) rotate(38) scale(.26)" fill="#FFF1F7"/></svg></div></header>
+<div class="r h"><span style="color:inherit">CONTRACT</span><span style="color:inherit">THE JOB</span><span style="color:inherit;text-align:right">AIRCRAFT</span></div>
+<div class="r"><b>Commercial Airline</b><span>Fly a full jumbo between airports</span><i>Jumbo</i></div>
+<div class="r"><b>VIP Helicopter</b><span>Rooftop pick-ups across Vice City</span><i>Heli</i></div>
+<div class="r"><b>Private Jet Charter</b><span>Clients who change plans mid-air</span><i>Jet</i></div>
+<div class="r"><b>Military Escort</b><span>Guard a plane, a boat or a convoy</span><i>Armed</i></div>
+<div class="r"><b>Cargo &amp; Smuggling</b><span>Honest freight, or under the radar</span><i>Prop</i></div>
+<div class="r"><b>Medevac</b><span>Casualty to hospital, against time</span><i>Heli</i></div>
+<div class="r"><b>Storm Recon</b><span>Carry sensors through a storm front</span><i>Prop</i></div>
+<div class="r"><b>Sky Tour</b><span>Show tourists the sights, low down</span><i>Heli</i></div>
+<div class="r"><b>Fly as a Passenger</b><span>Buy a ticket and enjoy the view</span><i>Jumbo</i></div></div>
+<script>let x=0,s='';const h=[60,96,74,132,58,110,88,46,120,70,54,100];let i=0;while(x<1600){const w=34+(i*37%46),t=h[i%12]*(x>560?.62:.8);s+=`<rect x="${x}" y="${560-t}" width="${w}" height="${t+2}"/>`;x+=w+(i%4==3?26:4);i++}document.getElementById('sky').innerHTML=s;document.getElementById('sky2').innerHTML=s.replaceAll('<rect','<rect transform="translate(0 6)"')</script>

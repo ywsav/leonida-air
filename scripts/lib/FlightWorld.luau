@@ -1,0 +1,517 @@
+--!nonstrict
+-- Leonida Air: every call into the game goes through here. Call only on the script tick.
+-- Handles and output buffers use the VISE 0.9.5 ABI for 1.0.2.1.
+local W = {}
+local N = vise.native
+local NONE = string.rep("\0", 16)
+W.NONE = NONE
+
+-- Calls ---------------------------------------------------------------------------
+-- W.call returns the native's results, or nothing when it failed. A native that keeps failing is switched off.
+local faults = {}
+W.faults = faults
+local function settle(name, ok, ...)
+	if ok then return ... end
+	local n = (faults[name] or 0) + 1
+	faults[name] = n
+	if n == 1 or n == 4 then
+		vise.log("flight_deck: " .. name .. (n == 4 and " switched off: " or " failed: ") .. tostring((...)))
+	end
+	return nil
+end
+function W.call(name, sig, ...)
+	if (faults[name] or 0) >= 4 then return nil end
+	return settle(name, pcall(N.call, name, sig, ...))
+end
+local call = W.call
+
+function W.ready() return N.available() end
+
+-- Entities ------------------------------------------------------------------------
+function W.valid(h)
+	return type(h) == "string" and #h == 16 and N.handle_valid(h) and call("ENTITY::DOES_ENTITY_EXIST", "h->b", h) == true
+end
+function W.player()
+	local p = call("PLAYER::PLAYER_PED_ID", "->h")
+	if W.valid(p) then return p end
+	return nil
+end
+-- The other lead, while the game has them in the world.
+function W.partner()
+	local p = call("PLAYER::_GET_PARTNER_PED", "->h")
+	if W.valid(p) and p ~= W.player() then return p end
+	return nil
+end
+function W.male(ped) return call("PED::IS_PED_MALE", "h->b", ped) ~= false end
+local function finite(x) return type(x) == "number" and math.abs(x) < 1e7 end
+function W.pos(h)
+	if not h then return nil end
+	local x, y, z = call("ENTITY::GET_ENTITY_COORDS", "h,b->v3", h, true)
+	if finite(x) and finite(y) and finite(z) then return x, y, z end
+	return nil
+end
+function W.model(h)
+	local m = call("ENTITY::GET_ENTITY_MODEL", "h->u64", h)
+	if type(m) == "string" then return "0x" .. string.upper(string.sub(m, 3)) end
+	return nil
+end
+function W.speed(h) return call("ENTITY::GET_ENTITY_SPEED", "h->f32", h) or 0 end
+function W.heading(h) return call("ENTITY::GET_ENTITY_HEADING", "h->f32", h) or 0 end
+function W.dead(h) return call("ENTITY::IS_ENTITY_DEAD", "h->b", h) == true end
+function W.ped_dead(h) return call("PED::IS_PED_DEAD_OR_DYING", "h,b->b", h, true) == true end
+function W.vehicle_of(ped)
+	local v = call("PED::GET_VEHICLE_PED_IS_USING", "h,b->h", ped, false)
+	if W.valid(v) then return v end
+	return nil
+end
+function W.driver(v)
+	local d = call("VEHICLE::GET_DRIVER_OF_VEHICLE", "h->h", v)
+	if W.valid(d) then return d end
+	return nil
+end
+function W.kind_of(model)
+	if not model then return nil end
+	if call("VEHICLE::IS_THIS_MODEL_A_PLANE", "u64->b", model) == true then return "plane" end
+	-- The profile and model catalogue disagree on the helicopter predicate. Use known hashes only.
+	return nil
+end
+function W.freeze(h, on) call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", h, on) end
+function W.invincible(h, on) call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", h, on) end
+function W.place(h, x, y, z) call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", h, x, y, z, false, false, false, 0) end
+function W.face(h, rad) call("ENTITY::SET_ENTITY_HEADING", "h,f32->", h, rad) end
+function W.engine(v, on) call("VEHICLE::SET_VEHICLE_ENGINE_ON", "h,b,b,b->", v, on, true, false) end
+function W.seat(ped, v, i)
+	if not W.valid(ped) or not W.valid(v) or i < -1 or (i >= 0 and i >= W.seats(v)) or not W.seat_free(v, i) then return false end
+	call("PED::SET_PED_INTO_VEHICLE", "h,h,i32->", ped, v, i)
+	return true
+end
+function W.sitting(ped, v) return call("PED::IS_PED_SITTING_IN_VEHICLE", "h,h->b", ped, v) == true end
+function W.approach(ped, v, distance)
+	call("TASK::TASK_GO_TO_ENTITY", "h,h,i32,f32,f32->", ped, v, 6500, distance, 1.2)
+end
+function W.shut(v) call("VEHICLE::SET_VEHICLE_DOORS_SHUT", "h,b->", v, false) end
+function W.seat_free(v, i) return call("VEHICLE::IS_VEHICLE_SEAT_FREE", "h,i32->b", v, i) == true end
+function W.seats(v) return call("VEHICLE::GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS", "h->i32", v) or 0 end
+function W.calm(ped) call("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", ped, true) end
+function W.driveable(v) return call("VEHICLE::IS_VEHICLE_DRIVEABLE", "h,b,b->b", v, false, false) == true end
+function W.engine_health(v) return call("VEHICLE::GET_VEHICLE_ENGINE_HEALTH", "h->f32", v) or 1 end
+function W.set_engine_health(v, f) call("VEHICLE::SET_VEHICLE_ENGINE_HEALTH", "h,f32->", v, f) end
+function W.body_health(v) return call("VEHICLE::GET_VEHICLE_BODY_HEALTH", "h->f32", v) or 1 end
+function W.in_air(v) return call("ENTITY::IS_ENTITY_IN_AIR", "h->b", v) == true end
+function W.in_water(v) return call("ENTITY::IS_ENTITY_IN_WATER", "h->b", v) == true end
+function W.push(v, dx, dy, dz) call("ENTITY::SET_ENTITY_VELOCITY", "h,v3->", v, dx, dy, dz) end
+
+local function handle_buf(h)
+	local b = buffer.create(16)
+	buffer.writestring(b, 0, h)
+	return b
+end
+local owned = {}
+W.owned = owned
+function W.own(h) owned[h] = true call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", h, true, true) end
+-- Hands something back to the game: it stays while you look and goes when you leave.
+function W.release(h)
+	if not h or not owned[h] then return end
+	owned[h] = nil
+	if W.valid(h) then
+		W.freeze(h, false)
+		call("ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED", "buf->", handle_buf(h))
+	end
+end
+function W.delete(h, kind)
+	if not h or not owned[h] then return end
+	owned[h] = nil
+	if not W.valid(h) then return end
+	-- never pull a vehicle out from under the player
+	local me = kind == "vehicle" and W.player() or nil
+	if kind == "vehicle" and (not me or W.vehicle_of(me) == h or
+		call("PED::IS_PED_SITTING_IN_VEHICLE", "h,h->b", me, h) ~= false) then
+		owned[h] = true
+		W.release(h)
+		return
+	end
+	-- or out from around the other lead: they go to the player first
+	local mate = kind == "vehicle" and W.partner() or nil
+	if mate and call("PED::IS_PED_SITTING_IN_VEHICLE", "h,h->b", mate, h) ~= false then
+		local x, y, z = W.pos(me)
+		if x then
+			local a = W.heading(me)
+			call("PED::_WARP_PED_OUT_OF_VEHICLE", "h->", mate)
+			W.place(mate, x + math.cos(a) * 1.2, y + math.sin(a) * 1.2, z)
+		end
+		if not x or call("PED::IS_PED_SITTING_IN_VEHICLE", "h,h->b", mate, h) ~= false then
+			owned[h] = true
+			W.release(h)
+			return
+		end
+	end
+	call(kind == "vehicle" and "VEHICLE::DELETE_VEHICLE" or "PED::DELETE_PED", "buf->", handle_buf(h))
+	if W.valid(h) then call("ENTITY::DELETE_ENTITY", "buf->", handle_buf(h)) end
+end
+
+-- Everything of a kind near a point, by the game's own list. kind 2 is vehicles, 1 people.
+function W.near(x, y, z, r, kind)
+	local out = {}
+	local set = call("ITEMSETS::CREATE_ITEMSET", "b->i32", true)
+	if type(set) ~= "number" or set == 0 or set == -1 or call("ITEMSETS::IS_ITEMSET_VALID", "i32->b", set) ~= true then return out, false end
+	local complete = false
+	local found = call("ENTITY::_GET_ENTITIES_NEAR_POINT", "v3,f32,i32,i32->i32", x, y, z, r, set, kind)
+	if found and found >= 0 then
+		local n = call("ITEMSETS::GET_ITEMSET_SIZE", "i32->i32", set) or -1
+		complete = n >= 0 and n <= 12
+		for i = 0, math.min(n, 12) - 1 do
+			local item = call("ITEMSETS::GET_INDEXED_ITEM_IN_ITEMSET", "i32,i32->i32", i, set)
+			if item and item ~= 0 and item ~= -1 then
+				local h = call(kind == 2 and "MISC::_GET_VEHICLE_FROM_INDEXED_ITEM" or "MISC::_GET_PED_FROM_INDEXED_ITEM", "i32->h", item)
+				if W.valid(h) then table.insert(out, h) else complete = false end
+			else complete = false end
+		end
+	end
+	call("ITEMSETS::DESTROY_ITEMSET", "i32->", set)
+	return out, complete
+end
+
+-- Spawning ------------------------------------------------------------------------
+-- One request at a time: load the model, ask the game, then find the new entity by model and place.
+local queue, active = {}, nil
+local function unload(q)
+	if q.requested then
+		q.requested = false
+		call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", q.model)
+	end
+end
+local function finish(q, h, why)
+	active = nil
+	if h and W.valid(h) then W.own(h) elseif h then h, why = nil, "lost during creation" end
+	unload(q)
+	if q.dropped then
+		if h then W.delete(h, q.kind) end
+		return
+	end
+	if not h then vise.log("flight_deck: no " .. q.kind .. " (" .. tostring(why) .. ") " .. q.model) end
+	local ok, err = pcall(q.done, h, why)
+	if not ok then W.delete(h, q.kind) error("spawn callback: " .. tostring(err)) end
+end
+-- models: tried in order until one loads. done(handle or nil, why)
+function W.spawn(kind, models, x, y, z, h, done, guard)
+	local q = { kind = kind, models = models, i = 1, model = models[1], x = x, y = y, z = z, h = h, done = done, guard = guard, t = 0, phase = "check" }
+	table.insert(queue, q)
+	return q
+end
+function W.drop(q) if q then q.dropped = true end end
+function W.spawn_idle() return active == nil and #queue == 0 end
+local function next_model(q, why)
+	unload(q)
+	q.i = q.i + 1
+	if q.models[q.i] then
+		q.model, q.phase, q.t = q.models[q.i], "check", 0
+		return
+	end
+	finish(q, nil, why)
+end
+function W.pump(dt)
+	if not active and #queue == 0 then return end
+	if not active then
+		active = table.remove(queue, 1)
+		if not active then return end
+	end
+	local q = active
+	q.t = q.t + dt
+	if q.dropped and q.phase ~= "find" then finish(q, nil, "dropped") return end
+	if q.phase == "check" then
+		if call("STREAMING::IS_MODEL_VALID", "u64->b", q.model) ~= true then next_model(q, "model not in this build") return end
+		q.requested = true
+		call("STREAMING::REQUEST_MODEL", "u64->", q.model)
+		q.phase, q.t = "load", 0
+	elseif q.phase == "load" then
+		if call("STREAMING::HAS_MODEL_LOADED", "u64->b", q.model) ~= true then
+			if q.t > 12 then next_model(q, "model did not load") end
+			return
+		end
+		q.before = {}
+		local nearby, complete = W.near(q.x, q.y, q.z, 16, q.kind == "vehicle" and 2 or 1)
+		if not complete then finish(q, nil, "incomplete area check") return end
+		for _, e in ipairs(nearby) do q.before[e] = true end
+		q.phase, q.t, q.retry = "create", 0, nil
+		vise.log("flight_deck: step spawn " .. q.kind .. " " .. q.model)
+	elseif q.phase == "create" then
+		if q.guard then
+			if q.retry and q.t < q.retry then return end
+			if not q.guard() then finish(q, nil, "runway no longer clear") return end
+			q.retry = q.t + 0.2
+		end
+		local taken
+		if q.kind == "vehicle" then
+			taken = call("VISE::_CREATE_VEHICLE", "u64,v3,f32->i32", q.model, q.x, q.y, q.z, q.h)
+		else
+			taken = call("VISE::_CREATE_PED", "u64,v3,f32->i32", q.model, q.x, q.y, q.z, q.h)
+		end
+		if taken == 1 then q.phase, q.t, q.look = "find", 0, 0
+		elseif taken == 0 and q.t < 6 then return
+		else next_model(q, "refused " .. tostring(taken)) end
+	elseif q.phase == "find" then
+		q.look = q.look - dt
+		if q.look > 0 then return end
+		q.look = 0.22
+		local best, bd = nil, q.kind == "ped" and 6 or 12
+		local candidates, complete = W.near(q.x, q.y, q.z, 16, q.kind == "vehicle" and 2 or 1)
+		if not complete then
+			if q.t > 7 then finish(q, nil, "could not verify spawn") end
+			return
+		end
+		for _, e in ipairs(candidates) do
+			if not q.before[e] and not owned[e] and W.model(e) == q.model and e ~= W.player() then
+				local x, y, z = W.pos(e)
+				if x then
+					local d = math.sqrt((x - q.x) ^ 2 + (y - q.y) ^ 2 + (z - q.z) ^ 2)
+					if d < bd then best, bd = e, d end
+				end
+			end
+		end
+		if best then finish(q, best)
+		elseif q.t > 7 then finish(q, nil, "made but not found") end
+	end
+end
+
+-- Ground --------------------------------------------------------------------------
+local out_z, out_n = buffer.create(16), buffer.create(16)
+function W.ground(x, y, from)
+	buffer.fill(out_z, 0, 0)
+	if call("MISC::GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD", "v3,buf,buf->b", x, y, from, out_z, out_n) == true then
+		local z = buffer.readf32(out_z, 0)
+		if z == z and z > -150 and z < 2500 then return z end
+	end
+	return nil
+end
+local water = buffer.create(16)
+function W.water(x, y, z)
+	buffer.fill(water, 0, 0)
+	if call("WATER::GET_WATER_HEIGHT_NO_WAVES", "v3,buf->b", x, y, z, water) == true then
+		return buffer.readf32(water, 0)
+	end
+	return nil
+end
+-- True when nothing solid stands between two points.
+local hit, ea, eb, ec = buffer.create(16), buffer.create(16), buffer.create(16), buffer.create(16)
+function W.clear_line(x1, y1, z1, x2, y2, z2, skip)
+	local id = call("SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE", "v3,v3,i32,h,i32->i32", x1, y1, z1, x2, y2, z2, 19, skip or NONE, 7)
+	if type(id) ~= "number" or id <= 0 then return false end
+	buffer.fill(hit, 0, 0)
+	local state = call("SHAPETEST::GET_SHAPE_TEST_RESULT", "i32,buf,buf,buf,buf,b->u32", id, hit, ea, eb, ec, false)
+	return state == 2 and buffer.readu8(hit, 0) == 0
+end
+function W.load_ground(x, y, z) call("STREAMING::REQUEST_COLLISION_AT_COORD", "v3->", x, y, z) end
+local node, node_h = buffer.create(16), buffer.create(16)
+function W.road(x, y, z)
+	buffer.fill(node, 0, 0)
+	if call("PATH::GET_CLOSEST_VEHICLE_NODE_WITH_HEADING", "v3,buf,buf,i32->b", x, y, z, node, node_h, 1) == true then
+		local a, b, c = buffer.readf32(node, 0), buffer.readf32(node, 4), buffer.readf32(node, 8)
+		if a ~= 0 or b ~= 0 then return a, b, c, buffer.readf32(node_h, 0) end
+	end
+	return nil
+end
+
+-- Flat round patch: every sample on the rim and halfway in is level with the middle, dry, with open sky over it.
+function W.flat(x, y, top, size, tol)
+	local z = W.ground(x, y, top)
+	if not z then return nil end
+	local lvl = W.water(x, y, z + 1)
+	if lvl and lvl > z + 0.4 then return nil end
+	for i = 0, 7 do
+		local a = i * math.pi / 4
+		local gz = W.ground(x + math.cos(a) * size, y + math.sin(a) * size, top)
+		if not gz or math.abs(gz - z) > tol then return nil end
+		if i % 2 == 0 then
+			gz = W.ground(x + math.cos(a) * size * 0.5, y + math.sin(a) * size * 0.5, top)
+			if not gz or math.abs(gz - z) > tol then return nil end
+		end
+	end
+	return z
+end
+
+-- How far an aircraft can roll from a point along a heading, up to max metres.
+function W.run(x, y, z, h, max, half)
+	local fx, fy = -math.sin(h), math.cos(h)
+	local rx, ry = fy, -fx
+	local last, got = z, 0
+	local d = 20
+	while d <= max do
+		local gz = W.ground(x + fx * d, y + fy * d, last + 25)
+		if not gz or math.abs(gz - last) > 1.3 then break end
+		local lvl = W.water(x + fx * d, y + fy * d, gz + 1)
+		if lvl and lvl > gz + 0.4 then break end
+		last, got = gz, d
+		d = d + 20
+	end
+	if got > 0 then
+		for _, side in ipairs({ 0, half, -half }) do
+			local sx, sy = x + rx * side, y + ry * side
+			while got > 0 and not W.clear_line(sx, sy, z + 1.6, sx + fx * got, sy + fy * got, last + 1.6) do got = got - 40 end
+		end
+	end
+	return math.max(0, got)
+end
+
+-- A search for a parking spot, a few probes a tick. Returns a coroutine-free object: step() until .done.
+-- o: x, y, z, size, run, reach, hint {x,y}, skip {x,y,r}, tol
+function W.find_stand(o)
+	local s = { done = false, best = nil, i = 0, cands = {}, good = {}, phase = "patch" }
+	local rings = o.rings or { 26, 45, 70, 100, 135, 175, 220, 260 }
+	for _, r in ipairs(rings) do
+		if r >= o.size + 6 and r <= (o.reach or 260) then
+			for k = 0, 11 do
+				local a = k * math.pi / 6 + r * 0.01
+				table.insert(s.cands, { x = o.x + math.cos(a) * r, y = o.y + math.sin(a) * r, r = r })
+			end
+		end
+	end
+	if o.center then table.insert(s.cands, 1, { x = o.x, y = o.y, r = 0 }) end
+	if o.hint then
+		-- closest to the runway first
+		table.sort(s.cands, function(a, b)
+			return (a.x - o.hint.x) ^ 2 + (a.y - o.hint.y) ^ 2 < (b.x - o.hint.x) ^ 2 + (b.y - o.hint.y) ^ 2
+		end)
+	end
+	function s.step(budget)
+		while budget > 0 and not s.done do
+			s.i = s.i + 1
+			if s.phase == "patch" then
+				local c = s.cands[s.i]
+				if not c or #s.good >= (o.want or 8) then
+					s.phase, s.i = "run", 0
+					if #s.good == 0 then s.done = true end
+				else
+					local z = W.flat(c.x, c.y, o.z + (o.top or 60), o.size, o.tol or 0.9)
+					budget = budget - 1
+					if z and math.abs(z - o.z) < (o.band or 30) then
+						local nearby, complete = W.near(c.x, c.y, z, o.size + 4, 2)
+						local busy = not complete
+						for _, v in ipairs(nearby) do
+							if v ~= o.mine then busy = true end
+						end
+						if not busy then
+							c.z = z
+							table.insert(s.good, c)
+							if o.run == 0 then s.best, s.done = { x = c.x, y = c.y, z = z, h = 0, run = 0 }, true end
+						end
+					end
+				end
+			else
+				local c = s.good[math.floor((s.i - 1) / 12) + 1]
+				if not c then s.done = true break end
+				local h = ((s.i - 1) % 12) * math.pi / 6
+				local got = W.run(c.x, c.y, c.z, h, o.run, math.min(o.size, 12))
+				budget = budget - 2
+				if not s.best or got > s.best.run then s.best = { x = c.x, y = c.y, z = c.z, h = h, run = got } end
+				if got >= o.run then s.done = true end
+			end
+		end
+		return s.done
+	end
+	return s
+end
+
+-- People and pilots ---------------------------------------------------------------
+function W.enter(ped, v, i) call("TASK::TASK_ENTER_VEHICLE", "h,h,i32,i32,f32,i32->", ped, v, 12000, i, 1.0, 0) end
+function W.leave(ped, v) call("TASK::TASK_LEAVE_VEHICLE", "h,h,i32,h,u64,i32->", ped, v, 0, NONE, 0, 0) end
+function W.wander(ped) call("TASK::TASK_WANDER_STANDARD", "h,f32,i32->", ped, 10, 10) end
+function W.keep(ped) call("PED::SET_PED_KEEP_TASK", "h,b->", ped, true) end
+local GOTO, FLAGS = 4, 786468
+function W.fly_plane(ped, v, x, y, z, speed)
+	call("TASK::TASK_PLANE_MISSION", "h,h,h,h,v3,i32,f32,f32,f32,i32,v3,v3->", ped, v, NONE, NONE, x, y, z, GOTO, speed, 50, -1, 300, 0, 0, 0, 0, 0, 0)
+end
+function W.fly_heli(ped, v, x, y, z, speed)
+	call("TASK::TASK_HELI_MISSION", "h,h,h,h,v3,i32,f32,f32,f32,i32,f32,i32,v3,v3->", ped, v, NONE, NONE, x, y, z, GOTO, speed, 20, -1, 150, 40, 0, 0, 0, 0, 0, 0, 0)
+end
+function W.chase(ped, target, dx, dy, dz) call("TASK::TASK_HELI_CHASE", "h,h,v3->", ped, target, dx, dy, dz) end
+function W.fight(ped, target) call("TASK::TASK_COMBAT_PED", "h,h,u32,i32,i32,i32->", ped, target, 0, 16, 0, 0) end
+function W.sail(ped, v, x, y, z, speed)
+	call("TASK::TASK_BOAT_MISSION", "h,h,h,h,v3,i32,f32,u32,f32,i32->", ped, v, NONE, NONE, x, y, z, GOTO, speed, FLAGS, 10, 0)
+end
+function W.drive(ped, v, x, y, z, speed)
+	call("TASK::TASK_VEHICLE_DRIVE_TO_COORD", "h,h,v3,f32,i32,u64,i32,f32,f32->", ped, v, x, y, z, speed, 1, 0, FLAGS, 8, -1)
+end
+function W.shove(v, speed) call("VEHICLE::SET_VEHICLE_FORWARD_SPEED", "h,f32,b->", v, speed, false) end
+function W.rotors(v) call("VEHICLE::SET_HELI_BLADES_FULL_SPEED", "h->", v) end
+function W.gear_up(v) call("VEHICLE::CONTROL_LANDING_GEAR", "h,i32->", v, 1) end
+function W.chop(v, f) call("VEHICLE::SET_PLANE_TURBULENCE_MULTIPLIER", "h,f32,b->", v, f, false) end
+
+-- Law, money, story ---------------------------------------------------------------
+function W.police_ignore(on)
+	local me = W.player()
+	if me then call("PLAYER::SET_POLICE_IGNORE_PLAYER", "h,b->", me, on) end
+end
+function W.wanted(level)
+	local me = W.player()
+	if not me then return 0 end
+	if level then call("PLAYER::SET_PLAYER_WANTED_LEVEL", "h,i32->", me, level) end
+	return call("PLAYER::GET_PLAYER_WANTED_LEVEL", "h->i32", me) or 0
+end
+function W.in_story() return call("VISE::_IS_MISSION_ACTIVE", "->b") == true end
+function W.switching() return call("STREAMING::IS_PLAYER_SWITCH_IN_PROGRESS", "->b") == true end
+-- Adds to the wallet. Returns the new balance, or nil when the game did not take it.
+function W.cash(delta)
+	local b = call("VISE::_ADD_CASH", "u32,i64->i64", 0x96F2DE61, delta)
+	if type(b) == "string" then b = tonumber(b) end
+	if type(b) == "number" and b >= 0 then return b end
+	return nil
+end
+
+-- Weather -------------------------------------------------------------------------
+local touched = false
+function W.weather(w, secs)
+	touched = true
+	call("MISC::SET_WEATHER_TYPE", "u32,b,b,b,f32,b,b->", vise.joaat(w.key), false, true, true, secs or 20, false, false)
+	call("MISC::SET_WIND_SPEED", "f32->", w.wind)
+end
+function W.weather_reset()
+	if not touched then return end
+	touched = false
+	call("MISC::CLEAR_OVERRIDE_WEATHER", "->")
+	call("MISC::CLEAR_WEATHER_TYPE_PERSIST", "->")
+	call("MISC::_SET_WEATHER_TYPE_FROZEN", "b->", false)
+	call("MISC::SET_WIND_SPEED", "f32->", -1)
+end
+function W.lightning() call("MISC::FORCE_LIGHTNING_FLASH", "->") end
+
+-- Telemetry -----------------------------------------------------------------------
+-- Fills t from a vehicle: position, speed, climb, height, attitude in degrees.
+function W.read(v, t, dt)
+	local x, y, z = W.pos(v)
+	if not x then return false end
+	local vs = t.z and dt > 0 and (z - t.z) / dt or 0
+	if math.abs(vs) > 200 then vs = 0 end
+	local k = math.min(1, dt * 8)
+	local smooth = (t.vs or 0) + (vs - (t.vs or 0)) * k
+	t.jolt = dt > 0 and (smooth - (t.vs or 0)) / dt or 0
+	t.vs = smooth
+	t.x, t.y, t.z = x, y, z
+	t.speed = W.speed(v)
+	t.agl = call("ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND", "h,b->f32", v, false) or 0
+	local fx, fy, fz = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", v)
+	if fx then
+		t.fx, t.fy = fx, fy
+		t.pitch = math.deg(math.asin(math.max(-1, math.min(1, fz))))
+	end
+	local rx, _, rz = call("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", "h,v3->v3", v, 1, 0, 0)
+	if rx then t.roll = math.deg(math.asin(math.max(-1, math.min(1, rz - z)))) end
+	t.air = W.in_air(v) and t.agl > 1.5
+	return true
+end
+
+-- Everything this mod made or changed goes back.
+-- No background polls after cancellation. Accepted, unclaimed spawns remain game-managed.
+function W.cancel_spawns()
+	for _, q in ipairs(queue) do q.dropped = true end
+	queue = {}
+	if active then unload(active) active = nil end
+end
+function W.cleanup()
+	W.cancel_spawns()
+	local list = {}
+	for h in pairs(owned) do table.insert(list, h) end
+	for _, h in ipairs(list) do W.release(h) end
+	W.weather_reset()
+end
+
+return W

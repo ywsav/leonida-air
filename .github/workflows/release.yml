@@ -1,0 +1,17 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y lua5.3
+      - run: lua5.3 tests/run.lua
+      - run: python3 tools/package.py "$GITHUB_REF_NAME"
+      - run: gh release create "$GITHUB_REF_NAME" dist/*.zip --draft --title "Leonida Air $GITHUB_REF_NAME" --notes "See CHANGELOG.md for what changed."
+        env:
+          GH_TOKEN: ${{ github.token }}

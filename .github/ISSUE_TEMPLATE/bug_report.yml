@@ -1,0 +1,30 @@
+name: Something went wrong
+description: A crash, or something that doesn't work
+body:
+  - type: markdown
+    attributes:
+      value: Copy vise.log before you start the game again. Every launch replaces it.
+  - type: textarea
+    id: what
+    attributes: { label: What happened, description: "What were you doing, and what did you expect?" }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: Leonida Air version, placeholder: "0.4.0" }
+    validations: { required: true }
+  - type: input
+    id: vise
+    attributes: { label: VISE version, placeholder: "0.9.7" }
+    validations: { required: true }
+  - type: dropdown
+    id: contract
+    attributes:
+      label: Contract
+      options: [Not on a contract, Commercial Airline, VIP Helicopter, Private Jet Charter, Military Escort, Cargo & Smuggling, Medevac, Storm Recon, Sky Tour, Fly as a Passenger]
+    validations: { required: true }
+  - type: textarea
+    id: log
+    attributes: { label: vise.log, description: "Drag the file in here. It can contain your Windows user name, so look through it first." }
+  - type: textarea
+    id: mods
+    attributes: { label: Other mods you use }

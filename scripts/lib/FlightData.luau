@@ -5,7 +5,7 @@
 -- `sure = false` marks a place those lists call unconfirmed.
 local D = {}
 
-D.VERSION = "0.9.0"
+D.VERSION = "0.10.0"
 
 -- size: footprint radius in metres kept clear around the aircraft. run: metres of clear strip it wants ahead.
 -- speed: cruise m/s used for time budgets and AI pilots.
@@ -36,6 +36,11 @@ D.units = {
 	dinghy = { hash = "0xCA0D7CD291657C2A", label = "Dingus Como" }, -- vise-validate: model-hash
 	ski = { hash = "0x22E9AE3CD4DC5EFF", label = "Hydroblast" }, -- vise-validate: model-hash
 	truck = { hash = "0x813B4B530E463889", label = "Hauners Brigade" }, -- vise-validate: model-hash
+	mule = { hash = "0x2E5F37F8732E594F", label = "Maibatsu Mule" }, -- vise-validate: model-hash
+	benson = { hash = "0xB1AABBE379E6C06B", label = "Interstate Benson" }, -- vise-validate: model-hash
+	burrito = { hash = "0x6D2E53BDC0867BE1", label = "Declasse Burrito" }, -- vise-validate: model-hash
+	speedo = { hash = "0xFBE64412FD712CE6", label = "Vapid Speedo" }, -- vise-validate: model-hash
+	mesa = { hash = "0xBFB1B6CF400D352A", label = "Canis Mesa" }, -- vise-validate: model-hash
 }
 
 -- A plain Buzzard is the unarmed civilian one. These kits make it the military version (joaat of "buzzard_military_preset0" to 6).
@@ -164,6 +169,7 @@ D.modes = {
 	{ id = "charter", name = "Private Jet Charter", desc = "Business jets, demanding clients, plans that change mid-air." },
 	{ id = "escort", name = "Military Escort", desc = "Keep a cargo plane, a boat or a road convoy alive until it gets there." },
 	{ id = "sky", name = "Sky Dominion", desc = "Dogfights in a fighter jet: alone, with wingmen, or five against five." },
+	{ id = "strike", name = "Seek and Destroy", desc = "Hunt convoys, shipments and stash spots from a jet or a helicopter. One good hit can set off the lot." },
 	{ id = "cargo", name = "Cargo & Smuggling", desc = "Honest freight, or a low run under the radar for a lot more." },
 	{ id = "medevac", name = "Medevac", desc = "Reach the casualty, then the hospital, fast and smooth." },
 	{ id = "storm", name = "Storm Recon", desc = "Fly instruments through a storm front, one sensor point at a time." },
@@ -189,6 +195,13 @@ D.sky = {
 		brief = "Bandits are harassing an airliner. Draw them off and take them down.", won = "The airliner is safe. They'll be talking about you on board.", lost = "The airliner was shot down." },
 }
 
+-- Seek and Destroy. What stands at a target, the big one first: few models at a time, so little has to be loaded.
+D.strike = {
+	kinds = { "weapons", "drugs", "stash" },
+	name = { weapons = "Weapon convoy", drugs = "Drug shipment", stash = "Stash spot" },
+	cars = { weapons = { "truck", "mesa" }, drugs = { "mule", "burrito" }, stash = { "benson", "speedo" } },
+}
+
 -- Uniforms. m, f: a character of the game who wears it, for Jason and for Lucia.
 -- The game has no female airline or navy pilot, so Lucia gets the closest uniform there is.
 D.looks = {
@@ -210,6 +223,7 @@ D.dress = {
 	tour = { country = { "bush", "school" }, keys = { "island" }, beach = { "island", "school" }, any = { "school" } },
 	escort = { any = { "navy" } },
 	sky = { any = { "navy" } },
+	strike = { any = { "navy" } },
 	storm = { any = { "coast" } },
 	medevac = { any = { "medic" } },
 }

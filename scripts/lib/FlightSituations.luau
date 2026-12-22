@@ -112,7 +112,7 @@ function X.plan(J, level, rnd)
 	J.callsign = "Leonida " .. (string.match(c.title or "", "^Flight (%d+)") or tostring(100 + math.floor(rnd() * 800)))
 	J.sit = { bonus = {}, air = {} }
 	local l = LEVEL[level] or LEVEL.some
-	if c.mode == "passenger" or c.mode == "escort" or c.mode == "sky" then return end
+	if c.mode == "passenger" or c.mode == "escort" or c.mode == "sky" or c.mode == "strike" then return end
 	local job = c.low and "low" or c.mode
 	if rnd() < l[1] then
 		local pool = {}

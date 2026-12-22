@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.10.0 - unreleased, not yet flown in the game
+
+### Added
+- **Seek and Destroy.** A new kind of contract against targets on the ground, in a jet or an armed helicopter. Destroy them, then land to get paid.
+  - One target: a weapon convoy, a drug shipment or a stash spot, with one to five vehicles.
+  - Two or three places, one after the other, each a different size.
+  - A stronghold: one area with four to six targets close together. Come around as often as you need.
+- Some targets drive along the road, others are parked.
+- **Chain reactions.** Vehicles that stand close together set each other off, one after another. Three or more from one hit pays a bonus.
+- Only vehicles count as targets, never single people. The one thing that shoots back is a missile launcher at strongholds and some single targets. It warns you first: turn hard or get low, or destroy it.
+- The radar and missile lock work as in Sky Dominion, and point you to the closest target that's left.
+
 ## 0.9.0 - unreleased, being tested in the game
 
 ### Added

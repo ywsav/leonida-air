@@ -8,6 +8,7 @@ local W = require("FlightWorld")
 local Runway = require("FlightRunway")
 local Guide = require("FlightGuide")
 local Dog = require("FlightDogfight")
+local Strike = require("FlightStrike")
 local Escort = require("FlightEscort")
 local Departure = require("FlightDeparture")
 local Crowd = require("FlightCrowd")
@@ -39,6 +40,7 @@ return function(host)
 		if set.weather and J.c then W.weather(D.weather[J.c.weather], secs) end
 	end
 	function J.situations() return set.situations end
+	function J.height(m) return host.alt(m) end
 	function J.enemy_level() return set.enemies end
 	-- flat: dollars instead of points
 	function J.bonus(label, v, flat) table.insert(J.score.bonus, { label, v, flat = flat }) end
@@ -127,7 +129,7 @@ return function(host)
 		-- a waiting, loading or low aircraft doesn't send bystanders running
 		local p = J.phase
 		if W.shielded() and (p == "stage" or p == "board" or p == "roof" or p == "load" or p == "service"
-			or p == "fly" and J.c and J.c.mode ~= "escort" and not J.c.sky and (J.T.agl or 99) < 30) then W.no_panic() end
+			or p == "fly" and J.c and J.c.mode ~= "escort" and not J.c.sky and not J.c.strike and (J.T.agl or 99) < 30) then W.no_panic() end
 		J.law_wait = (J.law_wait or 0) - dt
 		if J.law_wait > 0 then return end
 		J.law_wait = 0.5
@@ -165,6 +167,7 @@ return function(host)
 		J.pending = {}
 		Escort.stop(J)
 		Dog.stop(J)
+		Strike.stop(J)
 		W.cancel_spawns()
 		guests_out(false)
 		if J.ac then
@@ -254,15 +257,18 @@ return function(host)
 			J.marker = nil
 			Escort.begin(J, leg)
 		elseif leg.t == "sky" then
+			if J.dog then J.dog.hull = 1 end -- back with a new jet
 			host.unblip("goal")
 			J.marker = nil
 		else
 			goal(leg.x, leg.y, leg.z, leg.name, false)
 		end
+		if leg.t == "strike" then Strike.begin(J, leg) end
 		if leg.say then J.say("Dispatch", leg.say) end
 		local text = leg.how or "Fly to **" .. leg.name .. "**."
 		if leg.t == "land" then text = "Land at **" .. leg.name .. "**."
 		elseif leg.t == "orbit" then text = leg.hold and "Fly circles around **" .. leg.name .. "** until the bar fills. Don't land yet." or "Circle **" .. leg.name .. "**."
+		elseif leg.t == "strike" then text = "Destroy the targets at **" .. leg.name .. "**. Point at one, wait for the lock, then hold **" .. (host.key and host.key() or "the action button") .. "** to fire."
 		elseif leg.t == "sky" then text = "Take down the bandits. Get one in front of you, wait for the lock, then hold **" .. (host.key and host.key() or "the action button") .. "** to fire."
 		elseif leg.t == "escort" then text = leg.unit == "plane" and "Take off. The cargo plane will join you." or "Protect **" .. leg.name .. "**." end
 		host.objective(text)
@@ -558,7 +564,7 @@ return function(host)
 			return
 		end
 		J.quiet = (J.quiet or 0) - dt
-		if not J.queue_events or J.quiet > 0 or not J.T.air or J.leg.t == "sky" or J.leg.t == "escort" or J.leg.extra or J.leg.initial then return end
+		if not J.queue_events or J.quiet > 0 or not J.T.air or J.leg.t == "sky" or J.leg.t == "strike" or J.leg.t == "escort" or J.leg.extra or J.leg.initial then return end
 		local q, at
 		for i, w in ipairs(J.queue_events) do
 			if not EV[w.id].ready or EV[w.id].ready() then q, at = w, i break end
@@ -639,7 +645,7 @@ return function(host)
 			J.score.comfort = math.max(0, J.score.comfort - R.discomfort(T.roll or 0, T.pitch or 0, T.jolt or 0, dt, J.rough) * set.strict)
 		end
 		-- Fighters. A partner without a seat also comes along on an air cargo escort.
-		if not J.dog and (J.c.sky or J.wing_mate and J.c.escort == "plane") then Dog.begin(J, not J.c.sky and Escort.hit or nil) end
+		if not J.dog and (J.c.sky or J.wing_mate and (J.c.escort == "plane" or J.c.strike)) then Dog.begin(J, not J.c.sky and Escort.hit or nil) end
 		if J.dog then
 			local won = Dog.tick(J, dt, leg.t == "sky")
 			if J.phase ~= "fly" then return end
@@ -651,6 +657,10 @@ return function(host)
 				end
 				return
 			end
+		end
+		if leg.t == "strike" then
+			if Strike.tick(J, dt) == "done" and J.phase == "fly" then next_leg() end
+			return
 		end
 		if leg.t == "escort" then
 			J.line = J.escort and J.escort.state == "wait" and J.c.escort == "plane" and "Climb above " .. host.alt(61) .. ". The plane joins you there." or "Protect " .. leg.name
@@ -922,7 +932,7 @@ return function(host)
 				J.fail("The game would not bring an aircraft (" .. tostring(why) .. ").", true)
 				return
 			end
-			J.settle = { down = W.set_down(h, spot.z), armed = c.mode == "escort" and W.arm(h, D.armed, math.floor(rnd() * 7)) }
+			J.settle = { down = W.set_down(h, spot.z), armed = (c.mode == "escort" or c.mode == "strike") and W.arm(h, D.armed, math.floor(rnd() * 7)) }
 			if saved_key then
 				store.stands = store.stands or {}
 				store.stands[saved_key] = { x = spot.x, y = spot.y, z = spot.z, h = spot.h or 0, aimed = true }
@@ -1838,7 +1848,9 @@ return function(host)
 	function J.view()
 		if J.phase == "idle" or not J.c then return nil end
 		local c, v = J.c, {}
-		if set.guide or J.dog then v.guide = J.dog and J.leg and J.leg.t ~= "land" and Dog.radar(J) or set.guide and Guide.view(J) or nil end
+		local yard = J.strike and J.phase == "fly" and J.leg.t == "strike"
+		if yard and Strike.radar(J) then v.guide = Strike.radar(J)
+		elseif set.guide or J.dog and not yard then v.guide = not yard and J.dog and J.leg and J.leg.t ~= "land" and Dog.radar(J) or set.guide and Guide.view(J) or nil end
 		v.title = c.title
 		if J.departure and J.departure.step == "brief" then v.brief = J.departure.brief end
 		v.line = J.flash and J.flash[1] or J.line
@@ -1849,7 +1861,8 @@ return function(host)
 		v.leg = J.phase == "fly" and #c.legs > 1 and (J.leg_i .. "/" .. #c.legs) or nil
 		if J.bar then v.bar = { J.bar[1], J.bar[2] }
 		elseif J.phase == "fly" then
-			if J.dog and J.leg.t == "sky" then v.bar = { math.max(0, J.dog.hull), "Jet", warn = J.dog.hull < 0.4 or J.dog.hit > 0 }
+			if yard then v.bar = { math.max(0, J.strike.hull), "Aircraft", warn = J.strike.hull < 0.4 or J.strike.hit > 0 or J.strike.sam ~= nil }
+			elseif J.dog and J.leg.t == "sky" then v.bar = { math.max(0, J.dog.hull), "Jet", warn = J.dog.hull < 0.4 or J.dog.hit > 0 }
 			elseif J.escort and J.escort.state == "run" then v.bar = { math.max(0, J.escort.hull), J.leg.name, warn = J.escort.hull < 0.4 }
 			elseif J.leg.low then v.bar = { math.min(1, J.heat), "Radar", warn = J.heat > 0.5 }
 			elseif R.comfort(c) > 0 then v.bar = { J.score.comfort / 100, c.mode == "cargo" and "Load condition" or "Comfort", warn = J.score.comfort < 55 } end

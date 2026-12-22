@@ -54,7 +54,7 @@ end
 
 local function weather_for(mode, rnd)
 	if mode == "storm" then return rnd() < 0.35 and "hurricane" or "storm" end
-	if mode == "sky" then return rnd() < 0.6 and "fair" or "cloudy" end
+	if mode == "sky" or mode == "strike" then return rnd() < 0.6 and "fair" or "cloudy" end
 	local p = rnd()
 	if p < 0.45 then return "fair" elseif p < 0.68 then return "cloudy" elseif p < 0.86 then return "rain"
 	elseif p < 0.94 then return "fog" end
@@ -84,6 +84,7 @@ local TERMS = {
 	charter = { rate = 310, comfort = 0.8, events = { "chop", "plans", "medical", "gear", "hold" }, n = 2 },
 	escort = { rate = 365, comfort = 0, events = {}, n = 0 },
 	sky = { rate = 390, comfort = 0, events = {}, n = 0 },
+	strike = { rate = 375, comfort = 0, events = {}, n = 0 },
 	cargo = { rate = 265, comfort = 0.2, events = { "chop", "birds" }, n = 1 },
 	medevac = { rate = 335, comfort = 0.6, events = { "chop" }, n = 1 },
 	storm = { rate = 320, comfort = 0, events = {}, n = 0 },
@@ -209,6 +210,42 @@ function R.contract(mode, x, y, rnd, opts)
 			{ t = "sky", name = s.name, x = at.x, y = at.y, z = at.z, r = 0 },
 		}
 		c.title = s.name .. (s.post and " at " or " near ") .. at.name
+	elseif mode == "strike" then
+		local p = rnd()
+		-- one: a single target. route: two or three places, one after the other. area: one place full of targets.
+		local shape = opts.strike or (p < 0.35 and "one" or p < 0.7 and "route" or "area")
+		local jet = rnd() < 0.5
+		if opts.jet ~= nil then jet = opts.jet end
+		local from = jet and starts(D.aircraft.lazer.run)[1] or field
+		if not from then return nil end
+		c.start, c.start_kind = from, "field"
+		c.aircraft = from == field and not jet and { "buzzard", "annihilator" } or { "lazer" }
+		c.legs = {}
+		local kind = D.strike.kinds[math.min(3, math.floor(rnd() * 3) + 1)]
+		local used, px, py, targets, cars = {}, from.x, from.y, 0, 0
+		for _ = 1, shape == "route" and (rnd() < 0.5 and 2 or 3) or 1 do
+			local at = { x = px, y = py }
+			local there = R.nearest(D.spots, px, py, 4, function(f) return not used[f.id] and km(f, at) > 1.6 end)
+			local s = R.pick(there, rnd)
+			if not s then break end
+			used[s.id], px, py = true, s.x, s.y
+			local groups = {}
+			-- never the same size twice in a row by design: anything from one lone truck to a yard full of them
+			for i = 1, shape == "area" and 4 + math.floor(rnd() * 3) or 1 do
+				local n = shape == "one" and 1 + math.floor(rnd() * 5) or 1 + math.floor(rnd() * 3.6)
+				if shape == "area" then n = math.min(n, 3) end
+				groups[i] = { n = n, move = shape ~= "area" and rnd() < 0.4 or nil }
+				if groups[i].move then groups[i].n = math.min(4, n) end
+				targets, cars = targets + 1, cars + groups[i].n
+			end
+			table.insert(c.legs, { t = "strike", name = s.name, x = s.x, y = s.y, z = s.z, r = 0,
+				spot = { kind = kind, groups = groups, r = shape == "area" and 170 or 90, aa = shape == "area" or shape == "one" and rnd() < 0.35 or nil } })
+		end
+		if #c.legs == 0 then return nil end
+		local home = R.nearest(D.fields, px, py, 1, function(f) return Guide.longest(f) >= D.aircraft[c.aircraft[1]].run * 1.3 end)[1] or from
+		table.insert(c.legs, stop(home, "land", home.r, { act = "debrief" }))
+		c.strike = { shape = shape, kind = kind, targets = targets, cars = cars, aa = c.legs[1].spot.aa, secs = 35 * (#c.legs - 1) + 28 * targets, worth = shape == "area" and 1.2 or c.legs[1].spot.aa and 1.1 or 1 }
+		c.title = (shape == "area" and "Stronghold at " or shape == "route" and (#c.legs - 1) .. " targets from " or D.strike.name[kind] .. " at ") .. c.legs[1].name
 	elseif mode == "cargo" then
 		local from = R.pick(near, rnd)
 		c.low = rnd() < 0.45
@@ -275,7 +312,7 @@ function R.contract(mode, x, y, rnd, opts)
 	local t = TERMS[mode]
 	local ac = D.aircraft[c.aircraft[1]]
 	c.budget = math.floor(c.km * 1000 / (ac.speed * 0.62) + 90 * #c.legs + 60)
-	local s = c.sky and D.find(D.sky, c.sky)
+	local s = c.sky and D.find(D.sky, c.sky) or c.strike
 	if s then c.budget = c.budget + s.secs end
 	-- What is aboard sets the rest of the price: value and danger, never a jackpot.
 	local worth = Goods.assign(c, rnd, opts.load)
@@ -367,7 +404,7 @@ function R.settle(c, s, mult, rank, streak)
 		elseif f > 1.25 then add("Late", -c.pay * math.min(0.3, (f - 1.25) * 0.4)) end
 	end
 	if s.health and s.health < 0.95 then add("Repairs", -c.pay * 0.5 * (1 - s.health)) end
-	if s.hull then add(c.sky and "Jet condition" or "Escort condition", c.pay * (s.hull - 0.6) * 0.5) end
+	if s.hull then add((c.sky or c.strike) and "Aircraft condition" or "Escort condition", c.pay * (s.hull - 0.6) * 0.5) end
 	if s.heat and s.heat > 0.5 then add("Radar heat", -c.pay * (s.heat - 0.5) * 0.6) end
 	local top, floor = math.floor(c.pay * R.BEST), math.floor(c.pay * R.WORST)
 	if pay > top then add("Pay limit", top - pay) elseif pay < floor then add("Guaranteed pay", floor - pay) end

@@ -78,6 +78,12 @@ return function(UI, J, H, host)
 			table.insert(rows, row("Enemy aircraft", tostring(n)))
 			table.insert(rows, row("Your wing", s.wings and s.wings .. (s.wings == 1 and " jet" or " jets") or "Nobody"))
 		end
+		if c.strike then
+			table.insert(rows, row("Targets", tostring(c.strike.targets)))
+			table.insert(rows, row("Vehicles", "Up to " .. c.strike.cars))
+			table.insert(rows, row("Missile launcher", c.strike.aa and "Yes, on site" or "None"))
+			table.insert(rows, row("You fly", c.aircraft[1] == "lazer" and "A jet" or "A helicopter"))
+		end
 		if c.mode == "airline" or c.mode == "passenger" then table.insert(rows, row("At the runway", "Line up on foot")) end
 		if not busy and store.last_mode == c.mode and c.mode ~= "passenger" then
 			table.insert(rows, row("Same job again", math.floor(R.repeat_cut((store.streak or 0) + 1) * 100 + 0.5) .. "% less"))
@@ -114,7 +120,8 @@ return function(UI, J, H, host)
 			local _, worth = bonus(c)
 			local extra = worth and worth .. " bonus" or nil
 			local dog = c.sky and D.find(D.sky, c.sky)
-			local who = "   " .. (dog and (dog.wings and "You and " .. dog.wings .. (dog.wings == 1 and " wingman" or " wingmen") or "On your own") or c.load and c.load.label or c.ticket and "Sit back and relax" or c.pax > 0 and c.pax .. " passengers" or "Sensors aboard")
+			local who = "   " .. (dog and (dog.wings and "You and " .. dog.wings .. (dog.wings == 1 and " wingman" or " wingmen") or "On your own")
+				or c.strike and (c.aircraft[1] == "lazer" and "Jet, " or "Helicopter, ") .. c.strike.targets .. (c.strike.targets == 1 and " target" or " targets") or c.load and c.load.label or c.ticket and "Sit back and relax" or c.pax > 0 and c.pax .. " passengers" or "Sensors aboard")
 			local mood = c.client and (c.load.wants == "fast" and ", in a hurry" or ", smooth ride") or ""
 			table.insert(rows, row(#who + #mood + #(extra or "") <= ROOM and who .. mood or who, extra))
 			if i < #list then table.insert(rows, UI.info("")) end

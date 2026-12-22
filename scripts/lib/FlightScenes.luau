@@ -67,9 +67,9 @@ local SCENES = {
 		{ role = "ground", dist = 12, pace = 2 }, { role = "ground", dist = 14, pace = 2, delay = 0.7, side = -1 } },
 	{ id = "sensors", jobs = { storm = true }, wait = "Technician fitting sensors", say = { "Technician", "Sensors are live. You're really flying into that?" }, mate = "That's what I said.",
 		{ role = "ground", dist = 13, pace = 2 } },
-	{ id = "alert", jobs = { escort = true, sky = true }, wait = "Crew running out", say = { "Crew chief", "Move, move! Your unit's already rolling!" },
+	{ id = "alert", jobs = { escort = true, sky = true, strike = true }, wait = "Crew running out", say = { "Crew chief", "Move, move! Your unit's already rolling!" },
 		{ role = "military", dist = 15, pace = 2.4 }, { role = "military", dist = 17, pace = 2.2, delay = 0.6, side = -1 } },
-	{ id = "briefing", jobs = { escort = true, sky = true }, wait = "Crew chief on the way", say = { "Crew chief", "Weapons are hot. Bring everybody home." },
+	{ id = "briefing", jobs = { escort = true, sky = true, strike = true }, wait = "Crew chief on the way", say = { "Crew chief", "Weapons are hot. Bring everybody home." },
 		{ role = "military", dist = 10, pace = 1.3 } },
 }
 S.SCENES = SCENES

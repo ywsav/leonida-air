@@ -13,7 +13,7 @@ You change into a pilot uniform a few seconds after accepting a contract, and ba
 | Try It On | Puts My Uniform on right now, no contract needed |
 | Back to My Own Clothes | Changes you back |
 
-**Match the Contract** goes by the job, then by where it starts: suits downtown, whites at the beach and in the Keys, bush gear upcountry, a flight suit for escorts and dogfights, coast guard for storms and a medic uniform for medevac. Where two fit, they take turns. Passenger trips always keep your own clothes.
+**Match the Contract** goes by the job, then by where it starts: suits downtown, whites at the beach and in the Keys, bush gear upcountry, a flight suit for escorts, dogfights and strikes, coast guard for storms and a medic uniform for medevac. Where two fit, they take turns. Passenger trips always keep your own clothes.
 
 How it works: a character who wears that uniform is created behind you, hidden, and removed once their clothes are copied. Your head, hair and body stay yours. Clothes come from the game, so the exact shirt or hat can vary. The game has no female airline or navy pilot, so Lucia wears the yacht captain and coast guard uniforms for those. If you save while in uniform, the mod tries to change you back on the next load; if it can't, use any wardrobe.
 
@@ -192,6 +192,24 @@ Dogfights in the Lazer. Take off, fly to the fight, win it, and land at the near
 
 Leaving the area gives you 30 seconds to come back. **Settings > Enemy Pilots** makes them easier or harder.
 
+## Seek and Destroy
+
+Targets on the ground, from a jet or an armed helicopter. The details page says which one you fly, how many targets there are and whether there is a launcher.
+
+| Contract | What's there |
+| --- | --- |
+| One target | One to five vehicles, parked together or driving in a column |
+| 2 or 3 targets | A different place and size each time, one after the other |
+| Stronghold | Four to six targets in one area, always with a missile launcher |
+
+**The search.** Targets are set up when you get within about a mile of the place, so the first pass is for finding them. Then the radar shows every vehicle that's left and the clock direction of the closest. Take as many passes as you like.
+
+**The shot.** Point the nose at a target until it says LOCKED, then hold **Y** or **D-pad Right**. It doesn't have to be exact, you don't need to dive at the ground. You carry six missiles and get a new one every 9 seconds. The aircraft's own weapons count too.
+
+**Chain reactions.** Vehicles within about 40 ft (13 m) of an explosion always go up as well, and up to about 90 ft (27 m) they sometimes do. Three or more from one hit pays a bonus.
+
+**The launcher** is amber on the radar and fires when you're within about 0.8 mi (1,300 m). You get four seconds: turn hard, or drop below about 150 ft (45 m). Three hits end the contract. Destroy it first and the sky is yours.
+
 ## Rooftop pickups
 
 - Take the elevator from the street, or get to the roof your own way.
@@ -242,6 +260,7 @@ If the automatic parking search for a smaller aircraft fails, stand near a clear
 | Job | Per minute |
 | --- | --- |
 | Sky Dominion | $390, times 1 to 1.3 by mission |
+| Seek and Destroy | $375, up to 1.2 times for a stronghold |
 | Military Escort | $365 |
 | Commercial Airline, Medevac | $335 |
 | Storm Recon | $320 |

@@ -19,7 +19,7 @@ local J, host
 local function boot(o, seed)
   G.reset(o)
   G.storage = (o and o.storage) or { settings = { situations = SIT or "off", crowds = CROWD or false } }
-  for _, m in ipairs({ "FlightAce", "FlightDogfight", "FlightGuide", "FlightRoute", "FlightTerms", "FlightGoods", "FlightCrowd", "FlightParty", "FlightSituations", "FlightScenes", "FlightBoarding", "FlightRunway", "FlightMap", "FlightDeparture", "FlightWardrobe", "FlightCrew", "FlightJobs", "FlightWorld", "FlightEscort", "FlightHud", "FlightMenu", "FlightData", "FlightRules" }) do package.loaded[m] = nil end
+  for _, m in ipairs({ "FlightAce", "FlightDogfight", "FlightStrike", "FlightGuide", "FlightRoute", "FlightTerms", "FlightGoods", "FlightCrowd", "FlightParty", "FlightSituations", "FlightScenes", "FlightBoarding", "FlightRunway", "FlightMap", "FlightDeparture", "FlightWardrobe", "FlightCrew", "FlightJobs", "FlightWorld", "FlightEscort", "FlightHud", "FlightMenu", "FlightData", "FlightRules" }) do package.loaded[m] = nil end
   G.trackers = {}
   local real = dofile("scripts/lib/FlightJobs.luau")
   package.loaded["FlightJobs"] = function(h) h.rnd = rng(seed or 7) host = h
@@ -89,6 +89,29 @@ local function dogfighter(v, dt)
   local c = math.sqrt(1 - now * now)
   v.vx, v.vy, v.vz = -math.sin(v.h) * c * sp, math.cos(v.h) * c * sp, now * sp
 end
+-- Passes over the targets: at the closest one, nose down a little, then out and around again.
+function striker(v, dt)
+  local d, best, near = J.strike, nil, 1e9
+  local heli = J.def.kind == "heli"
+  local lx, ly = J.leg.x, J.leg.y
+  for _, c in ipairs(d.cars) do
+    if c.state == "in" then local n = math.sqrt((c.x - v.x) ^ 2 + (c.y - v.y) ^ 2) if c == d.target then n = n * 0.6 end if n < near then best, near = c, n end end
+  end
+  if best then lx, ly = best.x, best.y near = math.sqrt((lx - v.x) ^ 2 + (ly - v.y) ^ 2) end
+  local away = math.sqrt((lx - v.x) ^ 2 + (ly - v.y) ^ 2)
+  if best then if near < (heli and 120 or 260) then style.out = true elseif near > (heli and 420 or 1100) then style.out = nil end end
+  local want = math.atan2(-(lx - v.x), ly - v.y)
+  if style.out or not best and away < 400 then want = v.h end
+  if not best and away < 400 then want = v.h + 0.3 end
+  local sp, rate = heli and 48 or 100, heli and 0.7 or 0.45
+  if d.sam and not style.brave then want = v.h + 1.2 rate = 0.45 end
+  local off = (want - v.h + math.pi) % (2 * math.pi) - math.pi
+  v.h = v.h + math.max(-rate * dt, math.min(rate * dt, off * 2 * dt))
+  local g = G.top(v.x, v.y) + (heli and 110 or 190)
+  local climb = math.max(-0.12, math.min(0.25, (g - v.z) / 200))
+  v.pitch = math.deg(math.asin(climb))
+  v.vx, v.vy, v.vz = -math.sin(v.h) * sp, math.cos(v.h) * sp, climb * sp
+end
 function S_alive(d) return package.loaded["FlightDogfight"].alive(d, "foe") end
 OWN = "jason.bag jason.beard jason.boots jason.hair jason.head jason.jeans jason.shades jason.skin jason.tee"
 local function pilot(dt)
@@ -111,6 +134,7 @@ local function pilot(dt)
   if p ~= "fly" then v.vx, v.vy, v.vz = 0, 0, 0 return end
   local leg, top = J.leg, G.top(v.x, v.y)
   local gx, gy, alt = leg.x, leg.y, style.alt or 130
+  if leg.t == "strike" and J.strike and J.strike.state ~= "wait" and v.z > top + 60 then return striker(v, dt) end
   if leg.t == "sky" and J.dog and v.z > top + 60 then return dogfighter(v, dt) end
   local e = J.escort
   if leg.t == "escort" and e then
@@ -177,7 +201,7 @@ test("rules: thousands of contracts are sound", function()
       local c = assert(R.contract(m.id, x, y, r, {}), m.id .. " gave nothing")
       assert(c.pay == c.pay and c.pay >= 0 and c.pay < 20000, m.id .. " pay " .. c.pay)
       assert(#c.legs >= 1 and c.km > 0 and c.budget > 0)
-      if m.id ~= "medevac" and m.id ~= "storm" and m.id ~= "tour" and m.id ~= "escort" and m.id ~= "sky" then assert(c.legs[#c.legs].place ~= c.start.id, m.id .. " goes nowhere") end
+      if m.id ~= "medevac" and m.id ~= "storm" and m.id ~= "tour" and m.id ~= "escort" and m.id ~= "sky" and m.id ~= "strike" then assert(c.legs[#c.legs].place ~= c.start.id, m.id .. " goes nowhere") end
       for _, a in ipairs(c.aircraft) do assert(D.aircraft[a], a) end
       for _, l in ipairs(c.legs) do assert(l.x and l.y and l.z and l.name and l.r, m.id) end
       assert(D.weather[c.weather])
@@ -351,6 +375,64 @@ test("sky: easy, normal and ace differ, and the wing goes home before you land",
   local d = fight() assert(play(1500, function() return J.leg and J.leg.t == "land" and (J.dist or 1e9) < 1000 end)) for _ = 1, 8 do G.step(0.05, pilot) end
   for _, f in ipairs(d.jets) do assert(f.state ~= "in" and f.state ~= "coming", f.key) end
   assert(play(1500)) for _ = 1, 60 do G.step(0.05) end clean("home") SKY = nil
+end)
+for _, shape in ipairs({ "one", "route", "area" }) do for _, jet in ipairs({ false, true }) do
+  test("strike: " .. shape .. (jet and ", jet" or ", helicopter") .. ", 8 seeds, from takeoff to payday", function()
+    SKY = true
+    for seed = 1, 8 do
+      boot({}, seed) style = {} G.result = nil
+      local c = fly("strike", seed * 7, { strike = shape, jet = jet }, 2500)
+      local r = assert(G.result) assert(r.ok ~= false, r.why)
+      local shots, big = 0, 0 for _, l in ipairs(G.logs) do shots = shots + tonumber(l:match("clear in %d+ s, (%d+) missiles") or 0) end
+      print(("    %s %d: %s  %.0f s  %s, %d targets %d cars, %d missiles"):format(shape, seed, c.title, G.t, tostring(r.pay), c.strike.targets, c.strike.cars, shots))
+    end SKY = nil
+  end)
+end end
+-- over the targets, with everything set up
+local function raid(o, seed, shape, st, jet)
+  SKY = true boot(o or {}, seed or 3) style = st or {} G.result = nil
+  local c = assert(contract("strike", seed or 5, { strike = shape or "area", jet = jet })) assert(J.accept(c)) host.wardrobe.begin(c)
+  assert(play(500, function() return J.strike and J.strike.state == "run" and J.strike.cars[1] and J.strike.cars[1].state == "in" end) and J.strike, "nothing there: " .. J.phase)
+  return J.strike
+end
+test("strike: sizes and shapes vary, places never repeat", function()
+  local r = rng(9) local seen = { one = 0, route = 0, area = 0 } local sizes, legs, moving, aa = {}, {}, 0, 0
+  for _ = 1, 600 do local c = assert(R.contract("strike", -800, -1500, r, {})) local s = c.strike
+    seen[s.shape] = seen[s.shape] + 1 legs[#c.legs - 1] = true if s.aa then aa = aa + 1 end local at = {}
+    assert(s.cars <= 18 and s.cars >= 1, s.cars)
+    for _, l in ipairs(c.legs) do if l.t == "strike" then assert(not at[l.name]) at[l.name] = true for _, g in ipairs(l.spot.groups) do sizes[g.n] = true if g.move then moving = moving + 1 end end end end
+    assert(c.legs[#c.legs].t == "land") end
+  assert(seen.one > 100 and seen.route > 100 and seen.area > 100 and moving > 100 and aa > 100) assert(sizes[1] and sizes[2] and sizes[3] and sizes[4] and sizes[5]) assert(legs[1] and legs[2] and legs[3])
+end)
+test("strike: the launcher hits whoever flies straight on, warns first, and stops once it is gone", function()
+  local d = raid({}, 5, "area", { brave = true, noskip = true }) local warned, hull = false, 1
+  -- circles gently and never fires
+  local v = G.veh_of(G.me.id)
+  local t0 = G.t
+  while G.t < t0 + 200 and J.phase == "fly" and d.hull > 0.5 do G.step(0.05, function(dt) v.h = v.h + 0.06 * dt local dx, dy = d.leg.x + 500 * math.cos(G.t * 0.1) - v.x, d.leg.y + 500 * math.sin(G.t * 0.1) - v.y local n = math.max(1, math.sqrt(dx * dx + dy * dy)) v.vx, v.vy, v.vz = dx / n * 50, dy / n * 50, G.top(v.x, v.y) + 200 - v.z end)
+    if d.sam then warned = true end assert(not (d.hull < 1 and not warned), "hit without a warning") end
+  assert(warned and d.hull < 1, "never fired")
+  for _, c in ipairs(d.cars) do if c.armed then G.ents[c.v].dead = true end end for _ = 1, 20 do G.step(0.05, pilot) end d.sam = nil
+  d.warn = 0 for _ = 1, 100 do G.step(0.05, pilot) assert(not d.sam, "fired from the grave") end
+  d.hull = 0 play(G.t + 5) assert(J.phase == "idle" and G.result.ok == false and G.result.why:find("too many hits") and not J.strike) for _ = 1, 60 do G.step(0.05) end clean("shot down") SKY = nil
+end)
+test("strike: your own guns count, neighbours go up, vehicles that vanish count, cancel leaves nothing", function()
+  local d = raid({}, 8, "one", { noskip = true }) for _ = 1, 60 do G.step(0.05) end
+  assert(#d.cars > 1) G.ents[d.cars[1].v].bh = 0.2 for _ = 1, 80 do G.step(0.05) end
+  local left = 0 for _, c in ipairs(d.cars) do if c.state == "in" then left = left + 1 end end assert(left < #d.cars and G.blown >= 1, left)
+  J.cancel() for _ = 1, 60 do G.step(0.05) end clean("guns") assert(not J.strike)
+  d = raid({}, 9, "one") for _, c in ipairs(d.cars) do if c.v and c.state == "in" and not c.p then G.ents[c.v] = nil end end assert(play(2500)) assert(G.result.ok ~= false) for _ = 1, 60 do G.step(0.05) end clean("vanished")
+  for n = 1, 12 do SKY = true boot({}, n) style = {} assert(J.accept(contract("strike", n))) play(500, function() return J.strike and J.strike.state ~= "wait" end)
+    for _ = 1, n * n * 2 do G.step(0.05, pilot) end J.cancel() for _ = 1, 60 do G.step(0.05) end assert(not J.strike and J.phase == "idle") clean("cancel " .. n) end SKY = nil
+end)
+test("strike: no flat ground, ground that loads late or never, nothing spawns: it always moves on", function()
+  for i, o in ipairs({ { ground = function(x, y) return 5 + (math.floor(x / 5) % 2) * 4 end }, { stream = 330 }, { stream = 40 }, {} }) do
+    SKY = true boot(i == 1 and {} or o, 3) style = {} G.result = nil
+    assert(J.accept(contract("strike", 5, { strike = "route", jet = false })))
+    assert(play(500, function() return J.phase == "fly" and J.strike and J.strike.leg == J.leg end), J.phase)
+    if i == 1 then G.opts.ground = o.ground end if i == 4 then G.opts.refuse = true end
+    local ok = play(900, function() return J.leg and J.leg.t == "land" end) assert(ok, i .. " stuck: " .. tostring(J.line)) J.cancel() for _ = 1, 60 do G.step(0.05) end clean("ground " .. i)
+  end SKY = nil
 end)
 test("escort: Buzzards are the military version, yours and theirs, but only on escorts", function()
   boot({}, 3) style = {}
@@ -797,7 +879,7 @@ test("menu builds, offers and accepts; system check runs", function()
   boot({}, 3)
   G.open_menu()
   local home = G.menus["Leonida Air"]
-  assert(#home.rows == 11 + 5, #home.rows)
+  assert(#home.rows == 12 + 5, #home.rows)
   local most = 0
   -- as the side panel draws it: letters, lines and a little of its own
   local function count(rows, title)
@@ -810,7 +892,7 @@ test("menu builds, offers and accepts; system check runs", function()
     most = math.max(most, n)
   end
   local function jobs() local n = {} for _, r in ipairs(G.top_menu.rows) do if r.kind == "action" and r.label ~= "Refresh" then n[#n + 1] = r end end return n end
-  for i = 1, 11 do
+  for i = 1, 12 do
     G.top_menu = nil home.rows[i].a()
     local n = jobs()
     assert(#n >= 1 and #n <= 3, home.rows[i].label .. " has " .. #n) assert(#G.top_menu.rows <= 12, "refresh is off the screen")
@@ -1741,13 +1823,13 @@ test("together: escorts, with one seat or with two", function()
   assert(not seat_of(m) and spoken("No seat for me")) J.cancel() whole(m, "one seat")
 end)
 test("together: a partner without a seat takes a jet of their own, in dogfights and on air cargo escorts", function()
-  for _, k in ipairs({ { "sky", { sky = "wolf" } }, { "sky", { sky = "five" } }, { "escort", { escort = "plane" } } }) do
+  for _, k in ipairs({ { "sky", { sky = "wolf" } }, { "sky", { sky = "five" } }, { "escort", { escort = "plane" } }, { "strike", { strike = "route", jet = true } } }) do
     SKY = true local seats = { [D.aircraft.lazer.hash] = 1 }
     boot({ seats = seats }, 3) local m = G.add("ped", "0x1C1A000000000001", 3, 0, 5, 0, { female = true }) G.wears(m, "lucia", "head skin hair dress shoes") G.mate = m style = {}
     local c = contract(k[1], 34, k[2]) c.aircraft = { "lazer" } assert(J.accept(c)) host.wardrobe.begin(c)
     local seen, helped = false, false
     assert(run(1500, function() local d = J.dog
-      if d then for _, f in ipairs(d.jets) do if f.name == "Lucia" and f.state == "in" then seen = true if f.at then helped = true end end end end return seen and helped end), k[1] .. ": no jet for Lucia " .. J.phase)
+      if d then for _, f in ipairs(d.jets) do if f.name == "Lucia" and f.state == "in" then seen = true if f.at or k[1] == "strike" then helped = true end end end end return seen and helped end), k[1] .. ": no jet for Lucia " .. J.phase)
     assert(spoken("other jet") and not seat_of(m)) assert(run(2500), J.phase) get_out() for _ = 1, 260 do G.step(0.05) end
     whole(m, k[1]) clean(k[1]) assert(not J.wing_mate and not J.dog)
   end SKY = nil

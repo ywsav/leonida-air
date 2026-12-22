@@ -17,6 +17,7 @@ local plans = {
 	vip = { "pad", 4, "Cabin secure. Rotor area clear.", "Pad clear. Lift when ready." },
 	charter = { "ground", 4, "Client aboard. Baggage secured.", "Cleared for departure." },
 	escort = { "military", 2, "Radio check. Escort frequency set.", "Scramble. Join your assigned unit." },
+	strike = { "military", 2, "Weapons are hot. Overlord has the targets on your map.", "Cleared for takeoff. Make it count." },
 	sky = { "military", 2, "Weapons are hot. Radio check, Overlord is listening.", "Cleared for takeoff. Good hunting." },
 	cargo = { "ground", 6, "Load secured. Check trim.", "Freight cleared for departure." },
 	low = { "ground", 2, "Hatch shut. Keep it quiet.", "Strip clear. Stay low." },
@@ -105,7 +106,7 @@ function A.begin(J, after, pickup)
 	local dest = c.legs[(J.leg_i or 0) + 1] or c.legs[1]
 	local load = c.load and not pickup and c.load.label or c.low and "Unmarked freight" or c.mode == "cargo" and "Freight" or
 		c.patient and (pickup and "One patient" or "Medical response") or
-		c.sky and "Sky Dominion" or c.escort and ("Escort / " .. c.escort) or c.mode == "storm" and "Sensor package" or (c.pax .. " passengers")
+		c.sky and "Sky Dominion" or c.strike and c.strike.targets .. (c.strike.targets == 1 and " target" or " targets") or c.escort and ("Escort / " .. c.escort) or c.mode == "storm" and "Sensor package" or (c.pax .. " passengers")
 	d.brief = { "From  " .. (pickup and J.leg.name or c.start.name), "To  " .. (dest.dest or dest).name,
 		D.weather[c.weather].label .. ", wind " .. math.floor(D.weather[c.weather].wind * 1.94 + 0.5) .. " kt",
 		load .. (c.load and (c.mode == "cargo" or c.mode == "escort") and "   /   " .. Goods.RISK[c.load.risk] or ""),

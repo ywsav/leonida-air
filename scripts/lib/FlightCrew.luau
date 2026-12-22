@@ -47,7 +47,7 @@ return function(host, J)
 		if W.sitting(p, v) then d.mate = { ped = p } return end
 		local seat = table.remove(seats, 1)
 		if seat then d.mate = { ped = p, seat = seat }
-		elseif not J.def.big and J.def.kind == "plane" and (J.c.sky or J.c.escort == "plane") then
+		elseif not J.def.big and J.def.kind == "plane" and (J.c.sky or J.c.strike or J.c.escort == "plane") then
 			-- one seat only: they take a jet of their own and join in the air
 			J.wing_mate = C.name(p)
 			host.say(C.name(p), "One seat? Fine. I'll take the other jet. See you up there.")

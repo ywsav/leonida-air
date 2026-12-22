@@ -2,7 +2,7 @@
 
 **Title:** Leonida Air
 
-**Short description:** A free fan-made pilot career for single-player story mode: ten kinds of flying work, uniforms, and a co-pilot when Jason and Lucia are together.
+**Short description:** A free fan-made pilot career for single-player story mode: eleven kinds of flying work, uniforms, and a co-pilot when Jason and Lucia are together.
 
 **Tags:** missions, planes, helicopters, career, VISE, Luau
 
@@ -12,15 +12,16 @@
 
 Vice City looks better from the cockpit. Now it pays, too.
 
-Leonida Air turns story mode into a full flying career. Take a call from a casino owner on a hotel rooftop, bring a four-engine jumbo down at Mile Zero, slip a cargo plane under the radar at night, or fly straight into a hurricane for the data. Ten kinds of work, your own uniform, and Jason or Lucia in the seat beside you.
+Leonida Air turns story mode into a full flying career. Take a call from a casino owner on a hotel rooftop, bring a four-engine jumbo down at Mile Zero, slip a cargo plane under the radar at night, or fly straight into a hurricane for the data. Eleven kinds of work, your own uniform, and Jason or Lucia in the seat beside you.
 
-**Ten ways to earn your wings**
+**Eleven ways to earn your wings**
 
 - Commercial Airline: fly two- and four-engine airliners between Vice City International and Mile Zero, and keep the cabin comfortable.
 - VIP Helicopter: rooftop pickups from 12 towers across the city.
 - Private Jet Charter: business jets, demanding clients and families of four.
 - Military Escort: protect a cargo plane, a supply boat or a road convoy from armed helicopters, and gun boats out at sea. Whoever flies with you shoots back.
 - Sky Dominion: dogfights in a fighter jet, alone, with wingmen or five against five. Chase off bandits, guard an airfield, or win back a hijacked airliner.
+- Seek and Destroy: hunt weapon convoys, drug shipments and strongholds from the air, and set off chain reactions with one good hit.
 - Cargo & Smuggling: honest freight, or a low run under the radar for better money.
 - Medevac: reach the casualty, load them up, and get them to the hospital fast and smooth.
 - Storm Recon: carry sensors through thunderstorms and hurricanes.
@@ -92,7 +93,7 @@ To update, copy the new files over the old ones. Your career and settings are ke
 
 **Before you fly**
 
-This is a pre-release. Cargo, private charter, VIP helicopter, airline, storm recon, sky tour, air cargo escort and boat escort have been flown to payday in the game. Sky Dominion and most of what is new since 0.8.7 has only been tested in a simulator, so back up your save first. If something goes wrong, close the game, copy vise.log before you start it again, and send it with your report.
+This is a pre-release. Cargo, private charter, VIP helicopter, airline, storm recon, sky tour, air cargo escort and boat escort have been flown to payday in the game. Sky Dominion, Seek and Destroy and most of what is new since 0.8.7 has only been tested in a simulator, so back up your save first. If something goes wrong, close the game, copy vise.log before you start it again, and send it with your report.
 
 **Official source**
 

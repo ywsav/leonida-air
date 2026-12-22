@@ -1,14 +1,14 @@
 <p align="center"><img src="docs/img/banner.jpg" alt="Leonida Air: a fan-made pilot career for story mode" width="100%"></p>
 
 <p align="center">
-  <b>Ten kinds of flying work, a career to build, and a uniform to do it in.</b><br>
+  <b>Eleven kinds of flying work, a career to build, and a uniform to do it in.</b><br>
   Fly passengers, VIPs, freight and storm sensors around Leonida, on your own or with Jason and Lucia side by side.
 </p>
 
 <p align="center"><sub>A free, unofficial fan mod for single-player story mode in GTA VI. Not affiliated with or endorsed by Rockstar Games or Take-Two Interactive.</sub></p>
 
 <p align="center">
-  <img alt="Version 0.9.0" src="https://img.shields.io/badge/version-0.9.0-FF2D92?style=for-the-badge&labelColor=1E0A33">
+  <img alt="Version 0.10.0" src="https://img.shields.io/badge/version-0.10.0-FF2D92?style=for-the-badge&labelColor=1E0A33">
   <img alt="Status: pre-release" src="https://img.shields.io/badge/status-pre--release-FF8552?style=for-the-badge&labelColor=1E0A33">
   <img alt="Needs VISE 0.9.5 or later" src="https://img.shields.io/badge/VISE-0.9.5%2B-4169E1?style=for-the-badge&labelColor=1E0A33">
   <img alt="All rights reserved" src="https://img.shields.io/badge/licence-all_rights_reserved-8E2BC4?style=for-the-badge&labelColor=1E0A33">
@@ -24,7 +24,7 @@
 </p>
 
 > [!WARNING]
-> **Pre-release.** Cargo, private charter, VIP helicopter, airline, storm recon, sky tour, air cargo escort and boat escort contracts have been flown from start to payday in the game. Medevac was flown too, and what went wrong there has been fixed but not flown to the end again. The landing guide, runway parking, bonuses, gun boats, crew gunner, front-door boarding and travel pay are new in 0.8.7 and 0.8.8 and have only been simulated. **Sky Dominion, the dogfight mode, is new in 0.9.0 and has only been simulated too.** Passenger trips and road convoys have only been tested in a simulator so far. Keep a save you can go back to.
+> **Pre-release.** Cargo, private charter, VIP helicopter, airline, storm recon, sky tour, air cargo escort and boat escort contracts have been flown from start to payday in the game. Medevac was flown too, and what went wrong there has been fixed but not flown to the end again. The landing guide, runway parking, bonuses, gun boats, crew gunner, front-door boarding and travel pay are new in 0.8.7 and 0.8.8 and have only been simulated. **Sky Dominion (dogfights, 0.9.0) and Seek and Destroy (ground targets, 0.10.0) have only been simulated too.** Passenger trips and road convoys have only been tested in a simulator so far. Keep a save you can go back to.
 
 <img src="docs/img/departures.png" alt="Departures board listing nine contracts: Commercial Airline, VIP Helicopter, Private Jet Charter, Military Escort, Cargo and Smuggling, Medevac, Storm Recon, Sky Tour and Fly as a Passenger" width="100%">
 
@@ -165,7 +165,7 @@ Skilled flying is worth your time, and no job makes you rich overnight. Pay foll
 | Cargo & Smuggling | $1,945 | $31,000 |
 | Sky Tour | $5,440 | $26,000 |
 
-*Sky Dominion pays the most for each minute, but hasn't been timed yet.*
+*Sky Dominion and Seek and Destroy pay the most for each minute, but haven't been timed yet.*
 
 *Simulated, rank 1, typical job, Normal pay, no back-to-back repeats. Landing and event bonuses come on top. These are not timed in-game runs. Careless flying earns about $6,000 to $10,000 an hour; a flawless rank 30 pilot makes about $52,000 on a typical escort.*
 

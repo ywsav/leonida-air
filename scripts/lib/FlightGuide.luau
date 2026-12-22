@@ -269,6 +269,10 @@ function G.cruise(c)
 		return 60, 180, "Low, close to them"
 	end
 	if c.sky then return 350, 900, "Height is your friend" end
+	if c.strike then
+		if kind == "heli" then return 90, 220, "Low, to see them" end
+		return 200, 450, "Low, to see them"
+	end
 	if c.mode == "tour" then return 120, 250, "Low, for the view" end
 	if kind == "heli" then
 		if fog then return 250, 420, "Above the fog" end

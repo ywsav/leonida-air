@@ -184,10 +184,11 @@ return function(UI, set)
 			elseif g.shot then say, c = "Missile away", AMBER
 			elseif g.target then
 				if g.lock >= 1 then say, c = g.missiles > 0 and "LOCKED" or "Locked, no missiles", GREEN else say, c = "Locking " .. math.floor(g.lock * 100) .. "%", AMBER end
-			elseif g.clock then say = "Bandit at " .. g.clock .. " o'clock" end
+			elseif g.clock then say = (g.word or "Bandit") .. " at " .. g.clock .. " o'clock" end
 			text(say, tx, y + 7, 22, c, nil, tw, true)
-			if g.n then text(H.dist(g.n) .. (g.up > 60 and ", above you" or g.up < -60 and ", below you" or ", level"), tx, y + 34, 18, DIM, nil, tw) end
+			if g.n then text(H.dist(g.n) .. (not g.up and "" or g.up > 60 and ", above you" or g.up < -60 and ", below you" or ", level"), tx, y + 34, 18, DIM, nil, tw) end
 			if not g.tail then text("Missiles " .. g.missiles, tx, y + 57, 18, g.missiles > 0 and DIM or RED, nil, tw) end
+			if g.alert then text(g.alert, tx, y + 80, 18, RED, nil, tw) end
 			if g.tailed then text("On your tail! Break " .. g.tailed.side, tx, y + 80, 18, RED, nil, tw) end
 		elseif g.land then
 			local n = math.max(0.01, math.sqrt(g.fx ^ 2 + g.fy ^ 2))

@@ -11,7 +11,7 @@ local D = require("FlightData")
 local W = require("FlightWorld")
 local Route = require("FlightRoute")
 
-local defaults = { weather = true, events = "normal", situations = "some", crowds = true, waypoints = "all", wingman = "always", enemies = "normal", strict = 1, pay = 1, clearance = true, metric = false, hud = true, guide = true, map = true, jumbo = "big", uniform = "default", look = "captain", crew = true }
+local defaults = { weather = true, events = "normal", situations = "some", crowds = true, waypoints = "all", wingman = "always", enemies = "normal", missiles = "trigger", strict = 1, pay = 1, clearance = true, metric = false, hud = true, guide = true, map = true, jumbo = "big", uniform = "default", look = "captain", crew = true }
 local saved = vise.storage.get("settings")
 local settings = {}
 for k, v in pairs(defaults) do
@@ -127,6 +127,15 @@ local function held()
 	if vise.input.is_down(ACTION_KEY) then return true end
 	return vise.input.pad_connected() and vise.input.pad_is_down(ACTION_PAD) and not vise.input.pad_is_down("LB") and not vise.input.pad_is_down("RB")
 end
+-- Missiles: the button that fires the aircraft's own weapons, or both shoulder buttons at once. D-pad Right opens the
+-- game's character wheel, so it is no good in a fight.
+function host.firing() return not UI.busy() and W.firing() end
+function host.fire_key() return H.fire end
+function host.trigger()
+	if UI.busy() then return false end
+	if vise.input.pad_connected() and vise.input.pad_is_down("LB") and vise.input.pad_is_down("RB") then return true end
+	return W.firing()
+end
 vise.on_tick(function(dt)
 	local d = math.max(0, math.min(dt or 0.016, 0.1))
 	if (not started or J.busy()) and not W.ready() then return end
@@ -169,6 +178,11 @@ vise.on_tick(function(dt)
 		pcall(J.fail, "Something went wrong. See vise.log.", true)
 	end
 	H.key = vise.input.pad_connected() and "D-pad Right" or ACTION_KEY
+	if not vise.input.pad_connected() then H.fire = "Fire button or " .. ACTION_KEY
+	else
+		local kind = vise.input.pad_type()
+		H.fire = (kind == "dualsense" or kind == "dualshock") and "Fire or L1 + R1" or "Fire or LB + RB"
+	end
 	H.update(J, J.T)
 	blip_wait = blip_wait - d
 	if blip_wait <= 0 then

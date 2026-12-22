@@ -176,6 +176,7 @@ return function(UI, J, H, host)
 		UI.toggle("Fly With Your Partner", set.crew, save_and(function(on) set.crew = on later(host.wardrobe.refresh) end)),
 		UI.choice("Escort Crew Member", { "Always", "When Alone", "Off" }, index({ "always", "alone", "off" }, set.wingman, 1), save_and(function(_, i) set.wingman = ({ "always", "alone", "off" })[i] end)),
 		UI.choice("Enemy Pilots", { "Easy", "Normal", "Ace" }, index({ "easy", "normal", "ace" }, set.enemies, 2), save_and(function(_, i) set.enemies = ({ "easy", "normal", "ace" })[i] end)),
+		UI.choice("Guided Missiles", { "My Button", "Automatic" }, index({ "trigger", "auto" }, set.missiles, 1), save_and(function(_, i) set.missiles = ({ "trigger", "auto" })[i] end)),
 		UI.toggle("Metric Units", set.metric, save_and(function(on) set.metric = on end)),
 		UI.toggle("Landing and Altitude Guide", set.guide, save_and(function(on) set.guide = on end)),
 		UI.toggle("Flight Strip", set.hud, save_and(function(on) set.hud = on end)),

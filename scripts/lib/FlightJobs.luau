@@ -8,6 +8,7 @@ local W = require("FlightWorld")
 local Runway = require("FlightRunway")
 local Guide = require("FlightGuide")
 local Dog = require("FlightDogfight")
+local Fx = require("FlightFx")
 local Strike = require("FlightStrike")
 local Escort = require("FlightEscort")
 local Departure = require("FlightDeparture")
@@ -47,6 +48,25 @@ return function(host)
 	function J.mark(x, y, z, label) J.marker = { x = x, y = y, z = z, label = label } end
 	function J.ask(label, fn, secs) J.action = { label = label, fn = fn, left = secs, held = 0 } end
 	local function no_ask() J.action = nil end
+	-- A missile that is ready to go. It has buttons of its own, or goes off by itself if the pilot likes it that way.
+	function J.firing() return host.firing ~= nil and host.firing() end
+	function J.arm(ready, fn)
+		local a = J.action
+		if not ready then
+			if a and a.own then no_ask() end
+			J.steady = 0
+			return
+		end
+		if set.missiles == "auto" then
+			J.steady = (J.steady or 0) + 0.1
+			if J.steady > 0.45 then J.steady = 0 fn() end
+			return
+		end
+		if not a then
+			J.ask("Fire missile", fn)
+			J.action.own = true
+		end
+	end
 
 	-- Runs fn behind a black screen; fn calls J.show() when the player may see again.
 	function J.cut(fn) J.dark, J.on_black = 1, fn end
@@ -168,6 +188,7 @@ return function(host)
 		Escort.stop(J)
 		Dog.stop(J)
 		Strike.stop(J)
+		Fx.clear()
 		W.cancel_spawns()
 		guests_out(false)
 		if J.ac then
@@ -268,8 +289,8 @@ return function(host)
 		local text = leg.how or "Fly to **" .. leg.name .. "**."
 		if leg.t == "land" then text = "Land at **" .. leg.name .. "**."
 		elseif leg.t == "orbit" then text = leg.hold and "Fly circles around **" .. leg.name .. "** until the bar fills. Don't land yet." or "Circle **" .. leg.name .. "**."
-		elseif leg.t == "strike" then text = "Destroy the targets at **" .. leg.name .. "**. Point at one, wait for the lock, then hold **" .. (host.key and host.key() or "the action button") .. "** to fire."
-		elseif leg.t == "sky" then text = "Take down the bandits. Get one in front of you, wait for the lock, then hold **" .. (host.key and host.key() or "the action button") .. "** to fire."
+		elseif leg.t == "strike" then text = "Destroy the targets at **" .. leg.name .. "**. Point at one, wait for the lock, then press **" .. (host.fire_key and host.fire_key() or "fire") .. "**."
+		elseif leg.t == "sky" then text = "Take down the bandits. Get one in front of you, wait for the lock, then press **" .. (host.fire_key and host.fire_key() or "fire") .. "**."
 		elseif leg.t == "escort" then text = leg.unit == "plane" and "Take off. The cargo plane will join you." or "Protect **" .. leg.name .. "**." end
 		host.objective(text)
 	end
@@ -329,11 +350,21 @@ return function(host)
 	end
 
 	-- People ----------------------------------------------------------------------
-	local SERVICE = { deboard = "Everyone off", unload = "Unloading freight", data = "Handing over the data", fuel = "Refueling", medical = "Paramedics aboard", load = "Loading up", debrief = "Debrief" }
+	local SERVICE = { deboard = "Everyone off", unload = "Unloading freight", data = "Handing over the data", fuel = "Refueling", medical = "Paramedics aboard", load = "Loading up", debrief = "Debrief", rearm = "Fuel, missiles and repairs" }
 	local function service(leg)
 		J.phase, J.t = "service", 0
 		no_ask()
 		J.serve, J.service_elapsed, J.met = leg, 0, nil
+		if leg.act == "rearm" and J.dog then
+			-- back up again, or home with what you have earned so far
+			local share = 0.35 + 0.65 * Dog.share(J.dog)
+			J.say("Overlord", "Fuel and missiles are coming. Go back up, or call it a day and take " .. math.floor(share * 100 + 0.5) .. "% of the pay.")
+			J.ask("Finish here, take " .. math.floor(share * 100 + 0.5) .. "%", function()
+				for i = #J.c.legs, J.leg_i + 1, -1 do table.remove(J.c.legs, i) end
+				J.c.pay = math.floor(J.c.pay * share / 10) * 10
+				J.flash = { "Calling it a day", 2 }
+			end)
+		end
 		if leg.act == "deboard" then
 			for _, g in ipairs(J.guests or {}) do
 				if W.valid(g.ped) and W.sitting(g.ped, J.ac) then W.leave(g.ped, J.ac) end
@@ -407,12 +438,15 @@ return function(host)
 		if J.service_elapsed > 45 then J.fail("Ground service timed out.", true) return end
 		if W.speed(J.ac) > 3 then J.t = 0 J.line = "Hold still." return end
 		J.line = SERVICE[J.serve.act] or "On the ground"
-		local long = J.serve.act == "deboard" and (J.c.patient or J.c.client and #J.guests > 0) and 8 or J.serve.act == "fuel" and 7.5 or 4.5
+		local long = J.serve.act == "deboard" and (J.c.patient or J.c.client and #J.guests > 0) and 8 or J.serve.act == "fuel" and 7.5 or J.serve.act == "rearm" and 11 or 4.5
 		J.bar = { math.min(1, J.t / long), J.line, nil }
 		if J.serve.act == "deboard" then meet_tick() end
 		if J.t < long then return end
 		J.bar = nil
-		if J.serve.act == "fuel" then
+		if J.serve.act == "rearm" then
+			no_ask()
+			if J.dog then Dog.rearm(J, J.dog) end
+		elseif J.serve.act == "fuel" then
 			-- the fueller goes back to work, the passengers stay
 			for i = #J.guests, 1, -1 do
 				if J.guests[i].ped == J.nurse then table.remove(J.guests, i) end
@@ -650,7 +684,15 @@ return function(host)
 			local won = Dog.tick(J, dt, leg.t == "sky")
 			if J.phase ~= "fly" then return end
 			if leg.t == "sky" then
-				if won == "done" then
+				if won == "bingo" then
+					local f = R.nearest(D.fields, T.x, T.y, 1, function(f) return Guide.longest(f) >= J.def.run * 1.3 end)[1] or R.nearest(D.fields, T.x, T.y, 1)[1]
+					local a = J.c.arena
+					table.insert(J.c.legs, { t = "land", name = f.name, x = f.x, y = f.y, z = f.z, r = f.r, place = f.id, act = "rearm" })
+					table.insert(J.c.legs, { t = "fly", name = a.name, x = a.x, y = a.y, z = a.z, r = 1500, min_agl = 110, say = "They're still up there. Finish it." })
+					table.insert(J.c.legs, { t = "sky", name = leg.name, x = leg.x, y = leg.y, z = leg.z, r = 0 })
+					R.overtime(J.c, 150)
+					next_leg()
+				elseif won == "done" then
 					local f = R.nearest(D.fields, T.x, T.y, 1, function(f) return Guide.longest(f) >= J.def.run * 1.3 end)[1] or R.nearest(D.fields, T.x, T.y, 1)[1]
 					table.insert(J.c.legs, { t = "land", name = f.name, x = f.x, y = f.y, z = f.z, r = f.r, place = f.id, act = "debrief" })
 					next_leg()
@@ -1723,6 +1765,8 @@ return function(host)
 		W.pump(dt)
 		Crowd.tick(J, dt)
 		if J.dog and J.phase == "fly" then Dog.frame(J, dt) end
+		if J.dog or J.strike then Fx.frame(W.game_time(dt)) end
+		if J.action and (J.phase == "fly" or J.phase == "ride" or J.phase == "service") then W.no_wheel() end
 		if J.phase == "fly" or J.phase == "ride" then W.hold_weather(dt, J.T.z) end
 		if J.phase == "idle" then return end
 		J.t = (J.t or 0) + dt
@@ -1742,8 +1786,9 @@ return function(host)
 				if a.left <= 0 then no_ask() a = nil end
 			end
 			if a then
-				if held and not J.skip_lock then a.held = a.held + dt else a.held = 0 end
-				if a.held >= 0.6 then
+				if a.own and host.trigger and host.trigger() then a.held = 1
+				elseif held and not J.skip_lock then a.held = a.held + dt else a.held = 0 end
+				if a.held >= (a.own and 0.25 or 0.6) then
 					no_ask()
 					J.skip_lock = true
 					a.fn()

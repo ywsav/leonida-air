@@ -6,14 +6,16 @@ local W = require("FlightWorld")
 local D = require("FlightData")
 local R = require("FlightRules")
 local Ace = require("FlightAce")
+local Fx = require("FlightFx")
 local S = {}
 
 local function d2(ax, ay, bx, by) return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2) end
 local function clamp(v, a, b) return math.max(a, math.min(b, v)) end
 
-local MISSILES, RELOAD, LOCK = 6, 14, 1.5
+local MISSILES, RELOAD, LOCK = 6, 12, 1.2
+local BINGO, LONG = 0.25, 540 -- fuel to go home with, and how long a fight goes on without a look at it
 local AREA = 2300 -- how far from the middle the others stay
-local LEVEL = { easy = { skill = -0.2, hit = 0.6 }, normal = { skill = 0, hit = 1 }, ace = { skill = 0.25, hit = 1.45 } }
+local LEVEL = { easy = { skill = -0.2, hit = 0.6, rounds = 2 }, normal = { skill = 0, hit = 1, rounds = 5 }, ace = { skill = 0.25, hit = 1.45, rounds = 10 } }
 local CALL = { "Viper 2", "Viper 3", "Viper 4", "Viper 5" }
 
 -- Setting up ----------------------------------------------------------------------
@@ -22,7 +24,8 @@ function S.begin(J, tail)
 	local c = J.c
 	local sky = D.find(D.sky, c.sky)
 	local d = { sky = sky, tail = tail, t = 0, air = 0, state = "wait", jets = {}, hull = 1, missiles = MISSILES, lock = 0, reload = 0, kills = 0, lost = 0,
-		wave = 0, sent = 0, guard = 1, hold = 0, away = 0, says = 0, level = LEVEL[J.enemy_level()] or LEVEL.normal, floor = {}, spin = 0 }
+		wave = 0, sent = 0, guard = 1, hold = 0, away = 0, says = 0, level = LEVEL[J.enemy_level()] or LEVEL.normal, floor = {}, spin = 0, me_fx = {}, cool = 0, fought = 0, waves = sky and sky.waves }
+	d.rounds = d.level.rounds -- missiles they have for you, all together
 	local a = c.arena
 	if a then d.x, d.y, d.base = a.x, a.y, math.max(0, a.z or 0) end
 	J.dog = d
@@ -52,7 +55,7 @@ end
 
 -- One more jet in the air. o: side ("foe", "friend", "guest"), key, models, x, y, z, h, skill, name, heavy.
 local function send(J, d, o)
-	local f = { side = o.side, key = o.key, name = o.name, state = "coming", hp = 1, t = 0, think = J.rnd() * 0.2, gun = J.rnd() * 0.5, look = J.rnd() * 0.3, real = 0 }
+	local f = { side = o.side, key = o.key, name = o.name, state = "coming", hp = 1, fx = {}, path = 0, rack = 6 + J.rnd() * 10, t = 0, think = J.rnd() * 0.2, gun = J.rnd() * 0.5, look = J.rnd() * 0.3, real = 0 }
 	table.insert(d.jets, f)
 	W.spawn("vehicle", o.models, o.x, o.y, o.z, o.h, function(v)
 		if J.dog ~= d or not W.valid(v) then f.state = "gone" W.delete(v, "vehicle") return end
@@ -98,7 +101,7 @@ local function place_foes(J, d, n, skill, heli)
 		local z = clamp(P.z + (J.rnd() - 0.3) * 160, g + (heli and 160 or 320), g + 900)
 		local chopper = heli and i <= heli
 		send(J, d, { side = "foe", key = "sky" .. d.sent, models = chopper and { D.aircraft.buzzard.hash, D.aircraft.maverick.hash } or lazer(), x = x, y = y, z = z,
-			h = math.atan2(-(P.x - x), P.y - y), skill = skill + (i == 1 and d.wave == #d.sky.waves and 0.15 or 0), cruise = chopper and 52 or nil, rate = chopper and 0.5 or nil })
+			h = math.atan2(-(P.x - x), P.y - y), skill = skill + (i == 1 and d.wave == #d.waves and 0.15 or 0), cruise = chopper and 52 or nil, rate = chopper and 0.5 or nil })
 	end
 end
 
@@ -127,11 +130,13 @@ end
 -- Each frame ------------------------------------------------------------------------
 local function leave(f, state)
 	f.state = state or "gone"
+	Fx.mend(f.fx)
 	W.release(f.p)
 	W.release(f.v)
 end
 local function remove(f)
 	f.state = "gone"
+	Fx.mend(f.fx)
 	W.delete(f.p, "ped")
 	W.delete(f.v, "vehicle")
 end
@@ -139,7 +144,8 @@ end
 function S.frame(J, dt)
 	local d = J.dog
 	if not d or dt <= 0 then return end
-	dt = math.min(dt, 0.1)
+	dt = W.game_time(math.min(dt, 0.1))
+	if dt <= 0 then return end
 	for _, f in ipairs(d.jets) do
 		if (f.state == "in" or f.state == "off") and W.valid(f.v) then
 			local x, y, z = W.pos(f.v)
@@ -147,6 +153,7 @@ function S.frame(J, dt)
 				local a = f.a
 				if not f.carry then a.x, a.y, a.z = x, y, z end
 				local pitch, roll, h, vx, vy, vz = Ace.fly(a, dt)
+				f.path = f.path + a.speed * dt
 				if f.carry then
 					-- the game holds this one still: carried along instead
 					a.x, a.y, a.z = a.x + vx * dt, a.y + vy * dt, a.z + vz * dt
@@ -176,6 +183,7 @@ local function down(J, d, f, by)
 	J.unblip(f.key)
 	vise.log("flight_deck: " .. f.key .. " down, by " .. tostring(by))
 	W.explode(f.v)
+	Fx.burning(f.v)
 	leave(f, "down")
 	if f.side == "foe" then
 		d.kills = d.kills + 1
@@ -205,81 +213,142 @@ local function real_damage(J, d, f)
 	return f.hp <= 0
 end
 
+-- A missile from a to whoever t is ("me" or a jet). sure: how likely it is to get there.
+local function launch(J, d, from, v, t, sure, done, shaken)
+	local miss = J.rnd() > sure
+	Fx.missile({ x = from.x + from.dx * 10, y = from.y + from.dy * 10, z = from.z + from.dz * 10 - 1.6, dx = from.dx, dy = from.dy, dz = from.dz, speed = from.speed, miss = miss,
+		aim = function()
+			if J.dog ~= d then return nil end
+			if t == "me" then return W.pos(J.ac) end
+			if t.state ~= "in" then return nil end
+			return t.a.x, t.a.y, t.a.z
+		end,
+		near = function()
+			-- you see it pull away, and whether that was enough
+			if t ~= "me" and (miss or J.rnd() < 0.35) and not t.a.heavy then Ace.jink(t.a, J.rnd) if not miss then t.a.dodge = 0.35 end end
+		end, done = done, shaken = shaken })
+end
+
+function S.fire(J, d)
+	local f = d.target
+	if not f or f.state ~= "in" or d.missiles <= 0 or d.cool > 0 then return end
+	d.missiles, d.cool, d.shot = d.missiles - 1, 1.6, true
+	J.flash = { "Missile away", 1.4 }
+	local dodge = f.a.state == "break" and 0.2 + 0.3 * f.a.skill or 0.05 + 0.1 * f.a.skill
+	launch(J, d, d.me, J.ac, f, 0.97 - dodge, function(hit)
+		d.shot = false
+		if J.dog ~= d then return end
+		if hit and f.state == "in" then down(J, d, f, "you")
+		elseif f.state == "in" then
+			J.flash = { f.a.climb and f.a.climb < 0 and "It dodged, he dove under it" or "It dodged, he pulled away", 2.4 }
+			say(J, d, "Overlord", "He slipped it. Get behind him and try again.", 6)
+		end
+	end)
+end
+
 local function lock(J, d, dt)
 	local P = d.me
-	local best, off = nil, 0.24
+	d.cool = math.max(0, d.cool - dt)
+	local best, off = nil, 0.27
 	for _, f in ipairs(d.jets) do
 		if f.side == "foe" and f.state == "in" then
 			local n, o = Ace.see(P, f.a)
 			f.n, f.o = n, o
-			if f == d.target then o = o * 0.55 end -- it doesn't jump from one to the next
-			if n > 110 and n < 1350 and o < off then best, off = f, o end
+			if f == d.target then o = o * 0.5 end -- it doesn't jump from one to the next
+			if n > 90 and n < 1500 and o < off then best, off = f, o end
 		end
 	end
 	if best ~= d.target then d.target, d.lock = best, 0 end
 	if best then d.lock = math.min(1, d.lock + dt / LOCK) else d.lock = 0 end
 	d.reload = d.missiles < MISSILES and d.reload + dt or 0
 	if d.reload > RELOAD then d.missiles, d.reload = d.missiles + 1, 0 end
-	local label = "Fire missile"
-	if best and d.lock >= 1 and d.missiles > 0 and not d.shot then
-		if not J.action then
-			J.ask(label, function()
-				local f = d.target
-				if not f or f.state ~= "in" or d.missiles <= 0 then return end
-				d.missiles = d.missiles - 1
-				d.shot = { f = f, t = (f.n or 400) / 420 + 0.35 }
-				J.flash = { "Missile away", 1.4 }
-				local a = f.a
-				W.tracer(P.x + P.dx * 16, P.y + P.dy * 16, P.z + P.dz * 16 - 2, a.x, a.y, a.z)
-			end)
-		end
-	elseif J.action and J.action.label == label then J.action = nil end
-	local s = d.shot
-	if s then
-		s.t = s.t - dt
-		if s.t <= 0 then
-			d.shot = nil
-			local f = s.f
-			if f.state == "in" then
-				local dodge = f.a.state == "break" and 0.2 + 0.3 * f.a.skill or 0
-				if J.rnd() < 0.92 - dodge then down(J, d, f, "you")
-				else
-					J.flash = { "It dodged", 2 }
-					say(J, d, "Overlord", "He slipped it. Get behind him and try again.", 6)
-				end
+	J.arm(best ~= nil and d.lock >= 1 and d.missiles > 0 and d.cool <= 0, function() S.fire(J, d) end)
+	-- Your own guns: rounds you can see, and a little help. Close to the middle of your sight counts as on it.
+	d.gun = (d.gun or 0) - dt
+	if d.gun <= 0 and J.firing() then
+		d.gun = 0.4
+		local x, y, z = W.pos(J.ac)
+		if x then
+			local near = best and best.n < 850 and best.o < 0.2
+			local a = near and best.a or nil
+			Fx.burst(J.ac, x, y, z, P.dx, P.dy, P.dz, a and a.x + a.dx * a.speed * best.n / 900 or x + P.dx * 700, a and a.y + a.dy * a.speed * best.n / 900 or y + P.dy * 700,
+				a and a.z + a.dz * a.speed * best.n / 900 or z + P.dz * 700, near and 9 or 14, J.rnd)
+			if near and J.rnd() < 0.9 - best.o * 2.5 - best.n / 1700 then
+				best.hp = best.hp - 0.13
+				Fx.hit(best.v, J.rnd() < 0.5 and 1 or -1)
+				if best.hp <= 0 then down(J, d, best, "you") end
 			end
 		end
 	end
 end
 
+local function hurt_me(J, d, much, jolt)
+	d.hull, d.hit = d.hull - much, 1.2
+	Fx.hit(J.ac, J.rnd() < 0.5 and 1 or -1)
+	Fx.jolt(jolt)
+	Fx.hurt(d.me_fx, J.ac, d.hull)
+end
+
 local function guns(J, d, f, dt)
 	f.gun = f.gun - dt
+	f.rack = f.rack - dt
 	if f.gun > 0 then return end
 	f.gun = 0.5
 	local t = f.at
-	if not t then return end
+	if not t or t == "post" then return end
 	local b = t == "me" and d.me or t.a or t
 	if not b or not b.dx then return end
-	local q = Ace.shot(f.a, b)
-	if q <= 0 then return end
 	local a = f.a
-	-- what you see: a tracer past the target
-	local w = 7 * (1 - q)
-	W.tracer(a.x + a.dx * 14, a.y + a.dy * 14, a.z + a.dz * 14, b.x + (J.rnd() - 0.5) * w + a.dx * 30, b.y + (J.rnd() - 0.5) * w + a.dy * 30, b.z + (J.rnd() - 0.5) * w)
+	-- now and then a missile, with time to get out of its way
+	if f.rack <= 0 and not t.ext and t.side ~= "guest" and (t ~= "me" or d.rounds > 0 and not d.inbound) then
+		local n, off = Ace.see(a, b)
+		if n > 260 and n < 1100 and off < 0.3 then
+			f.rack = (18 + J.rnd() * 14) / (f.side == "foe" and d.level.hit or 1)
+			if t == "me" then
+				d.inbound, d.rounds = true, d.rounds - 1
+				d.dodged = false
+				say(J, d, "Overlord", "Missile on you! Break, turn hard!")
+				launch(J, d, a, f.v, "me", 1, function(hit)
+					d.inbound = nil
+					if J.dog ~= d then return end
+					if not hit then
+						if not d.dodged then return end
+						J.flash = { "It missed you", 2 }
+						J.bonus("Dodged a missile", 20)
+					else
+						hurt_me(J, d, 0.26 * math.min(1.2, d.level.hit), 0.9)
+						Fx.blast(J.ac)
+						J.flash = { "You're hit!", 2 }
+					end
+				end, function() return d.dodged end)
+			else
+				launch(J, d, a, f.v, t, f.side == "foe" and 0.3 or 0.5, function(hit)
+					if J.dog == d and hit and t.state == "in" then
+						t.hp = t.hp - 0.7
+						if t.hp <= 0 then down(J, d, t, f.name or "a bandit") else Fx.blast(t.v) end
+					end
+				end)
+			end
+			return
+		end
+	end
+	local q = Ace.shot(a, b)
+	if q <= 0 then return end
+	Fx.burst(f.v, a.x, a.y, a.z, a.dx, a.dy, a.dz, b.x + b.dx * b.speed * 0.3, b.y + b.dy * b.speed * 0.3, b.z + b.dz * b.speed * 0.3, 6 + 16 * (1 - q), J.rnd)
 	local p = q * (0.35 + 0.4 * a.skill)
 	if t == "me" then
 		-- a hard turn throws the aim off
 		if J.rnd() < p * (1 - 0.65 * d.spin) * d.level.hit then
-			d.hull = d.hull - 0.1
-			d.hit = 1.2
+			hurt_me(J, d, 0.1, 0.22)
 			say(J, d, "Overlord", "You're taking hits! Break off, turn hard!", 9)
 		end
 	elseif t.side == "guest" then
-		if J.rnd() < p then d.guard = d.guard - 0.02 end
+		if J.rnd() < p then d.guard = d.guard - 0.02 Fx.hit(t.v, 1) end
 	elseif t.ext then
 		if J.rnd() < p * 0.55 then t.hit(f.name) end
 	elseif J.rnd() < p then
 		t.hp = t.hp - (f.side == "foe" and 0.12 or 0.24)
+		Fx.hit(t.v, J.rnd() < 0.5 and 1 or -1)
 		if t.hp <= 0 and t.state == "in" then down(J, d, t, f.name or "a bandit") end
 	end
 end
@@ -386,7 +455,8 @@ local function jet_tick(J, d, f, dt)
 		W.engine(f.v, true)
 		W.gear_up(f.v)
 		f.make()
-		W.busy_pilot(f.p, f.v, f.a.x + f.a.dx * 9000, f.a.y + f.a.dy * 9000, f.a.z, f.a.cruise)
+		-- its speed here is a limit the game keeps the jet to, so it has to be well above anything flown
+		W.busy_pilot(f.p, f.v, f.a.x + f.a.dx * 9000, f.a.y + f.a.dy * 9000, f.a.z, 260)
 		W.shove(f.v, f.a.speed)
 		W.lockable(f.v)
 		f.state, f.t = "in", 0
@@ -409,16 +479,17 @@ local function jet_tick(J, d, f, dt)
 			down(J, d, f, f.side == "foe" and "you" or "a bandit")
 			return
 		end
+		Fx.hurt(f.fx, f.v, f.side == "guest" and d.guard or f.hp)
 	end
 	-- For the log: does it really go where it is told? Once for each jet.
-	if not f.seen and f.t > 1 then f.seen = { f.a.x, f.a.y, f.a.z, f.t, 0 }
+	if not f.seen and f.t > 1 then f.seen = { f.a.x, f.a.y, f.a.z, f.t, f.path }
 	elseif f.seen and f.seen[5] then
 		local s = f.seen
-		s[5] = s[5] + f.a.speed * dt
 		if f.t > 4 then
+			s[5] = f.path - s[5]
 			local h = W.heading(f.v) or 0
 			local went = math.sqrt((f.a.x - s[1]) ^ 2 + (f.a.y - s[2]) ^ 2 + (f.a.z - s[3]) ^ 2)
-			if went < s[5] * 0.45 then f.carry = true end
+			if went < s[5] * 0.15 and s[5] > 60 then f.carry = true end
 			vise.log(("flight_deck: %s moved %.0f m of %.0f, told %.0f m/s, does %.0f m/s, nose off %.0f, you %.0f m/s%s"):format(f.key, went, s[5], f.a.speed, W.speed(f.v) or -1,
 				math.abs(math.deg((h - math.atan2(-f.a.dx, f.a.dy) + math.pi) % (2 * math.pi) - math.pi)), d.me.speed, f.carry and ", carried from now on" or ""))
 			s[5] = nil
@@ -433,7 +504,7 @@ local function send_off(J, d)
 		if f.state == "in" and f.side ~= "foe" then
 			J.unblip(f.key)
 			f.state, f.t, f.at = "off", 0, nil
-			f.a.gx, f.a.gy, f.a.gz, f.a.want = f.a.dx, f.a.dy, 0.35, f.a.cruise * 1.3
+			f.a.wx, f.a.wy, f.a.wz, f.a.want = f.a.dx * 0.94, f.a.dy * 0.94, 0.33, f.a.cruise * 1.3
 		elseif f.state == "coming" or f.state == "seating" then remove(f) end
 	end
 	d.wings = 0
@@ -473,7 +544,7 @@ function S.tick(J, dt, fight)
 	J.score.hull = clamp(d.hull, 0, 1)
 	-- the next lot
 	local foes = alive(d, "foe")
-	local waves = d.sky.waves
+	local waves = d.waves
 	if d.state == "wait" then
 		d.state = "run"
 		if d.sky.guest then send_guest(J, d) end
@@ -490,6 +561,16 @@ function S.tick(J, dt, fight)
 		return nil
 	end
 	lock(J, d, dt)
+	if d.inbound and d.spin > 0.5 then d.dodged = true end
+	-- low on fuel, or up here for ages: everybody goes home, and those that are left will still be there
+	d.fought = d.fought + dt
+	d.look = (d.look or 0) - dt
+	if d.look <= 0 then
+		d.look = 2
+		local fuel = W.fuel(J.ac)
+		d.fuel = fuel
+		if (fuel and fuel < BINGO or d.fought > LONG) and foes > 0 and not d.inbound and d.hull > 0.01 then return S.break_off(J, d) end
+	end
 	-- who is behind you
 	d.tailed = nil
 	for _, f in ipairs(d.jets) do
@@ -530,7 +611,7 @@ function S.tick(J, dt, fight)
 	end
 	J.marker = nil
 	if more > 0 then J.line = "Hold here, more coming" return nil end
-	if J.action and J.action.label == "Fire missile" then J.action = nil end
+	J.arm(false)
 	-- The ones with the airliner are down: fly beside it until it gives up.
 	if d.sky.taken then
 		local g
@@ -565,7 +646,7 @@ function S.radar(J)
 	end
 	for _, o in ipairs(d.tail and d.foes and d.foes(d) or {}) do table.insert(dots, { x = o.x, y = o.y, side = "foe" }) end
 	if #dots == 0 then return nil end
-	local g = { sky = true, dots = dots, me = d.me, lock = d.lock, missiles = d.missiles, target = d.target ~= nil, shot = d.shot ~= nil, tailed = d.tailed, tail = d.tail }
+	local g = { sky = true, dots = dots, me = d.me, lock = d.lock, missiles = d.missiles, target = d.target ~= nil, shot = d.shot == true, tailed = not d.inbound and d.tailed or nil, tail = d.tail, alert = d.inbound and "Missile! Turn hard" or d.fuel and d.fuel < BINGO + 0.08 and not d.tailed and "Fuel is getting low" or nil }
 	local f = d.nearest
 	if f and f.state == "in" then
 		local n = Ace.see(d.me, f.a)
@@ -577,10 +658,56 @@ function S.radar(J)
 	return g
 end
 
+-- Fuel is low. The bandits turn away as well; as many as are left come back when you do.
+function S.break_off(J, d)
+	local n, helis, skill = 0, 0, 0.45
+	for _, f in ipairs(d.jets) do
+		if f.side == "foe" and (f.state == "in" or f.state == "seating" or f.state == "coming") then
+			n = n + 1
+			if f.a then
+				skill = f.a.skill - d.level.skill
+				if f.a.cruise < 60 then helis = helis + 1 end
+			end
+		end
+		if f.side ~= "friend" and f.state == "in" then
+			J.unblip(f.key)
+			f.state, f.t, f.at = "off", 0, nil
+			local out = f.side == "foe" and 1 or 0.6
+			f.a.wx, f.a.wy, f.a.wz, f.a.want = f.a.dx * 0.95, f.a.dy * 0.95, 0.3, f.a.cruise * (1 + 0.4 * out)
+		elseif f.side ~= "friend" and (f.state == "coming" or f.state == "seating") then remove(f) end
+	end
+	local rest = { { n, clamp(skill, 0.2, 0.9), helis > 0 and helis or nil } }
+	for i = d.wave + 1, #d.waves do table.insert(rest, d.waves[i]) end
+	d.waves, d.state = rest, "home"
+	J.arm(false)
+	J.marker, J.bar = nil, nil
+	vise.log(("flight_deck: %s broken off, fuel %s, %.0f s of fighting, %d down, %d left"):format(d.sky.id, d.fuel and math.floor(d.fuel * 100) .. "%" or "unknown", d.fought, d.kills, n))
+	say(J, d, "Overlord", (d.fuel and d.fuel < BINGO and "You're low on fuel." or "You've been up there long enough.") .. " Everybody break off and land. We'll fill you up and send you back.")
+	return "bingo"
+end
+-- How much of the job is done, 0 to 1.
+function S.share(d)
+	local left = 0
+	for _, w in ipairs(d.waves) do left = left + w[1] end
+	return d.kills / math.max(1, d.kills + left)
+end
+-- Fuel, missiles and a patched up jet: ready for the rest.
+function S.rearm(J, d)
+	d.hull, d.missiles, d.fought, d.reload, d.rounds, d.hold, d.away, d.quiet, d.told = 1, MISSILES, 0, 0, d.level.rounds, 0, 0, 0, nil
+	d.state, d.wave, d.wings, d.air, d.target, d.inbound, d.fuel = "wait", 0, nil, 0, nil, nil, nil
+	d.guard = math.max(d.guard, 0.6)
+	for i = #d.jets, 1, -1 do if d.jets[i].state == "gone" or d.jets[i].state == "down" then table.remove(d.jets, i) end end
+	Fx.mend(d.me_fx)
+	W.refuel(J.ac)
+	W.set_engine_health(J.ac, 1)
+end
+
 function S.stop(J)
 	local d = J.dog
 	if not d then return end
 	J.dog, J.wing_mate = nil, nil
+	Fx.mend(d.me_fx)
+	Fx.clear()
 	for _, f in ipairs(d.jets) do
 		J.unblip(f.key)
 		if f.state ~= "gone" and f.state ~= "down" then remove(f) end

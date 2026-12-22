@@ -11,6 +11,19 @@
 - **Chain reactions.** Vehicles that stand close together set each other off, one after another. Three or more from one hit pays a bonus.
 - Only vehicles count as targets, never single people. The one thing that shoots back is a missile launcher at strongholds and some single targets. It warns you first: turn hard or get low, or destroy it.
 - The radar and missile lock work as in Sky Dominion, and point you to the closest target that's left.
+- **Missiles you can see.** Yours, your wingmen's and the bandits' really fly, follow their target and trail smoke. When a pilot dodges, you see the jet break away and the missile go past.
+- **Guns you can see.** Every jet that fires has flashes at the nose and glowing rounds.
+- **Damage you can see.** Hits throw sparks and shake your view. A hurt jet smokes, then burns, yours included.
+- **Aim assist.** Your guns get some help when a target is close to your sight, and missiles follow whatever you locked.
+- **Fuel in dogfights.** Low on fuel, or after a very long fight, everybody breaks off and lands. Get fuel, missiles and repairs and go back up for whoever is left, or finish there and take your share of the pay.
+- **Settings > Guided Missiles**: My Button, or Automatic to have them fire by themselves once locked.
+
+### Changed
+- Fire a locked missile with your jet's own fire button, or L1 + R1 (LB + RB). D-pad Right opened the character wheel in the middle of a fight. The wheel now also stays shut whenever the mod asks for D-pad Right in the air.
+- Bandits and wingmen can keep up with you now. The game had been holding them to about 210 mph.
+
+### Fixed
+- Bandits and wingmen shook, most of all after the character wheel had slowed time down.
 
 ## 0.9.0 - unreleased, being tested in the game
 
@@ -24,7 +37,7 @@
   - Clear Skies: bandits are harassing an airliner. Draw them off.
 - Enemy pilots that chase, lead their shots, break when you get behind them, and make mistakes. They fly about as fast as you do, and no more than two go for you at once. **Settings > Enemy Pilots** has Easy, Normal and Ace.
 - A radar above the flight card: bandits red, your wing green, with the clock direction, distance, missile lock, and a warning that says which way to break when somebody is behind you.
-- Hold a bandit in front of you until it says LOCKED, then hold **Y** or **D-pad Right** to fire a missile. Your jet's own guns and missiles count as well.
+- Hold a bandit in front of you until it says LOCKED, then fire a missile. Your jet's own guns and missiles count as well.
 - **Your partner gets a jet too.** If the fighter has no seat for Jason or Lucia, they join you in the air in their own, in Sky Dominion and on air cargo escorts, and go after attackers.
 - Pilot Terms explains Bandit, Lock and Break.
 

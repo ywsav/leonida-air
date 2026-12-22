@@ -152,15 +152,33 @@ function A.think(a, t, foes, around, w, dt, rnd)
 		if low < 70 then gx, gy, gz = a.dx, a.dy, 0.75 end
 	end
 	if w.top and a.z > w.top then gz = math.min(gz, -0.15) end
-	a.gx, a.gy, a.gz = unit(gx, gy, gz)
-	a.want = want
+	a.wx, a.wy, a.wz = unit(gx, gy, gz)
+	a.want = math.min(want, 150)
+end
+
+-- A missile is about to arrive: as hard as it can to one side, and up or down.
+function A.jink(a, rnd)
+	a.state, a.left, a.dodge = "break", 2.4, 1.5
+	a.side = rnd() < 0.5 and 1 or -1
+	local room = (a.room or 400) > 260
+	a.climb = (room and rnd() < 0.5) and -0.75 or 0.8
+	a.wx, a.wy, a.wz = unit(a.dy * a.side * 0.9, -a.dx * a.side * 0.9, a.climb)
 end
 
 -- One frame of flying. Returns pitch, roll, heading (radians) and the velocity.
 function A.fly(a, dt)
+	-- what it wants comes a few times a second, how it flies changes smoothly in between
+	if a.dodge then
+		a.dodge = a.dodge - dt
+		if a.dodge <= 0 then a.dodge = nil end
+	end
+	if a.wx then
+		local k = math.min(1, dt * (a.dodge and 14 or 6))
+		a.gx, a.gy, a.gz = unit(a.gx + (a.wx - a.gx) * k, a.gy + (a.wy - a.gy) * k, a.gz + (a.wz - a.gz) * k)
+	end
 	local c = clamp(a.dx * a.gx + a.dy * a.gy + a.dz * a.gz, -1, 1)
 	local ang = math.acos(c)
-	local most = a.rate * (a.state == "break" and 1.2 or a.state == "tired" and 0.75 or 1)
+	local most = a.rate * (a.dodge and 2.3 or 1) * (a.state == "break" and 1.2 or a.state == "tired" and 0.75 or 1)
 	-- a turn builds up and eases out, like a stick that is pulled
 	local wish = math.min(most, ang * 2.4)
 	a.turn = a.turn + clamp(wish - a.turn, -most * 3 * dt, most * 2.2 * dt)
@@ -182,8 +200,9 @@ function A.fly(a, dt)
 	local heading = math.atan2(-a.dx, a.dy)
 	local yaw = ((heading - before + math.pi) % (2 * math.pi) - math.pi) / math.max(dt, 0.001)
 	-- banks into the turn. Left turns count up, and a bank to the left is negative.
-	local bank = -clamp(math.atan(yaw * a.speed / 9.8 * 0.6), -1.35, 1.35)
-	a.roll = a.roll + clamp(bank - a.roll, -2.6 * dt, 2.6 * dt)
+	a.yaw = (a.yaw or 0) + (yaw - (a.yaw or 0)) * math.min(1, dt * 5)
+	local bank = -clamp(math.atan(a.yaw * a.speed / 9.8 * 0.6), -1.35, 1.35)
+	a.roll = a.roll + clamp((bank - a.roll) * math.min(1, dt * 5), -3.2 * dt, 3.2 * dt)
 	-- climbing costs speed, diving gives some
 	local aim = (a.want or a.cruise) - a.dz * 14
 	a.speed = a.speed + clamp(aim - a.speed, -20 * dt, 17 * dt)

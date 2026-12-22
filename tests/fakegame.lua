@@ -15,6 +15,7 @@ function G.reset(o)
   G.UI._busy = false
   G.ents, G.logs, G.calls, G.keys, G.blips, G.fail, G.opts, G.says, G.notes = {}, {}, {}, {}, {}, {}, o or {}, {}, {}
   G.names={}
+  G.fx, G.fire, G.fx_ready = {}, nil, nil
   G.events, G.walks, G.callsTotal, G.peakPeople, G.badSeat, G.stale = {}, {}, 0, 0, false, false
   G.cash, G.wanted, G.t = 5000, 0, 0
   G.maxw = G.opts.maxw or 6
@@ -97,7 +98,7 @@ N["VEHICLE::GET_VEHICLE_ENGINE_HEALTH"] = function(v) return E(v).eh end
 N["VEHICLE::SET_VEHICLE_ENGINE_HEALTH"] = function(v, f) assert(f >= 0 and f <= 1) E(v).eh = f end
 N["VEHICLE::GET_VEHICLE_BODY_HEALTH"] = function(v) return E(v).bh end
 N["ENTITY::IS_ENTITY_IN_AIR"] = function(v) local e = E(v) if e.perch and e.z < e.perch + 0.1 then return false end return e.z > G.top(e.x, e.y) + (G.opts.stiff and 1.05 or 2.5) and not (e.x > 2300 and e.z < 1.5) end
-N["ENTITY::SET_ENTITY_VELOCITY"] = function(v, x, y, z) local e = E(v) if G.opts.stiff and not e.seats[-1] then return end e.vx, e.vy, e.vz, e.pushed = x, y, z, true end
+N["ENTITY::SET_ENTITY_VELOCITY"] = function(v, x, y, z) local e = E(v) if G.opts.stiff and not e.seats[-1] then return end local top, sp = e.limit, math.sqrt(x * x + y * y + z * z) if top and sp > top then x, y, z = x / sp * top, y / sp * top, z / sp * top end e.vx, e.vy, e.vz, e.pushed = x, y, z, true end
 N["ENTITY::SET_ENTITY_AS_MISSION_ENTITY"] = function(h) E(h).mission = true end
 N["ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED"] = function(b) E(b.s).mission = false end
 local function del(b) local e = E(b.s) assert(e, "delete twice") if e.kind == "ped" then local o, k = veh_of(e.id) if o then o.seats[k] = nil end end assert(not G.mate or e ~= G.mate, "deleted the partner") for i, p in pairs(e.seats) do assert(p ~= G.me.id, "deleted the vehicle the player is in") assert(not G.mate or p ~= G.mate.id, "deleted the vehicle the partner is in") if E(p) then E(p).x, E(p).y, E(p).z = e.x, e.y, e.z end end G.ents[b.s] = nil end
@@ -137,10 +138,29 @@ N["MAP::_GET_WAYPOINT_COORDS"] = function() return G.way[1], G.way[2], 0 end
 N["MAP::SET_WAYPOINT_OFF"] = function() G.way = nil end
 N["HUD::_SET_NEW_WAYPOINT_AT_COORD"] = function(x, y) G.way = { x, y } end
 N["PED::SET_PED_KEEP_TASK"] = function() end
-local function fly(p, v, _, _, x, y, z, m, sp) if G.opts.dumb_ai then return end E(v).goal = { x, y, z, sp } end
+local function fly(p, v, _, _, x, y, z, m, sp) E(v).limit = sp if G.opts.dumb_ai then return end E(v).goal = { x, y, z, sp } end
 -- as in the game: turning it this way stops it
 N["ENTITY::SET_ENTITY_ROTATION"] = function(v, p, r, h, o, b) assert(o == 2 and b == false and p == p and r == r and h == h and math.abs(p) < 1.6 and math.abs(r) < 3.2) local e = E(v) e.pitch, e.roll, e.h = math.deg(p), math.deg(r), h e.vx, e.vy, e.vz = 0, 0, 0 G.turned = (G.turned or 0) + 1 end
-N["MISC::SHOOT_SINGLE_BULLET_BETWEEN_COORDS"] = function(x1, y1, z1, x2, y2, z2, dmg, _, w, owner) assert(dmg == 0 and w > 0 and owner == NONE) G.tracers = (G.tracers or 0) + 1 end
+-- effects: every looped one has to be stopped again
+local fxid = 0
+local function fx_new() fxid = fxid + 1 G.fx[fxid] = true G.fx_made = (G.fx_made or 0) + 1 return fxid end
+N["STREAMING::HAS_NAMED_PTFX_ASSET_LOADED"] = function(a) assert(a == 0xC27BFEA1) return not G.opts.no_fx end
+N["STREAMING::REQUEST_NAMED_PTFX_ASSET"] = function() end
+N["GRAPHICS::USE_PARTICLE_FX_ASSET"] = function(a) assert(a == 0xC27BFEA1) G.fx_ready = true end
+N["GRAPHICS::_START_PTFX_LOOPED_AT_COORD"] = function(f, x, y, z, a, b, c, scale) assert(G.fx_ready and f > 0 and x == x and scale > 0) G.fx_ready = nil return fx_new() end
+N["GRAPHICS::_START_PTFX_LOOPED_ON_ENTITY"] = function(f, e, x, y, z, a, b, c, scale) assert(G.fx_ready and f > 0 and scale > 0) assert(E(e)) G.fx_ready = nil return fx_new() end
+N["GRAPHICS::_START_PARTICLE_FX_NON_LOOPED_ON_ENTITY"] = function(f, e) assert(G.fx_ready and f > 0) assert(E(e)) G.fx_ready = nil G.flashes = (G.flashes or 0) + 1 return 0 end
+N["GRAPHICS::STOP_PARTICLE_FX_LOOPED"] = function(h) assert(G.fx[h], "stopped twice") G.fx[h] = nil end
+N["GRAPHICS::REMOVE_PARTICLE_FX"] = function(h) assert(type(h) == "number") end
+N["GRAPHICS::SET_PARTICLE_FX_LOOPED_OFFSETS"] = function(h, x, y, z) assert(G.fx[h], "moved a dead effect") assert(x == x and y == y and z == z) end
+N["CAMERA::SHAKE_GAMEPLAY_CAM"] = function(h, k) assert(h == 0x08C64645 and k > 0 and k <= 1.5) G.jolts = (G.jolts or 0) + 1 end
+N["ENTITY::SET_ENTITY_ANGULAR_VELOCITY"] = function(v, x, y, z) E(v) assert(x == 0 and y == 0 and z == 0) end
+N["GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD"] = function(x, y, z, a, b) a.f[0], b.f[0] = (x % 1000) / 1000, (z % 1000) / 1000 return true end
+N["MISC::GET_FRAME_TIME"] = function() return (G.dt or 0.05) * (G.opts.slow or 1) end
+N["VEHICLE::_GET_VEHICLE_PETROL_CAPACITY_AND_LEVEL"] = function(v, c, l) local e = E(v) if G.opts.no_fuel then return end c.f[0], l.f[0] = 80, 80 * (e.fuel or 1) end
+N["VEHICLE::_SET_PETROL_LEVEL_FRACTION"] = function(v, k) E(v).fuel = k end
+N["PAD::IS_CONTROL_PRESSED"] = function(g, h) assert(g == 0 and h > 0) return G.fire == true and h == 0xF4330038 end
+N["PAD::DISABLE_CONTROL_ACTION"] = function(g, h, on) assert(g == 0 and on == false) G.wheel_off = G.t end
 N["VEHICLE::SET_VEHICLE_ALLOW_HOMING_MISSLE_LOCKON"] = function(v, on) assert(on) E(v) end
 N["TASK::TASK_PLANE_MISSION"], N["TASK::TASK_HELI_MISSION"], N["TASK::TASK_BOAT_MISSION"] = fly, fly, fly
 N["TASK::TASK_VEHICLE_DRIVE_TO_COORD"] = function(p, v, x, y, z, sp) if G.opts.dumb_ai then return end E(v).goal = { x, y, z, sp } end
@@ -301,7 +321,7 @@ function G.made(e)
   elseif (G.opts.perch or 0) > 0 then G.opts.perch = G.opts.perch - 1 e.perch = G.top(e.x, e.y) + 3.3 end
 end
 function G.step(dt, control)
-  G.t = G.t + dt
+  G.dt = dt G.t = G.t + dt
   for i = #G.pending, 1, -1 do local p = G.pending[i] if G.t >= p[1] then table.remove(G.pending, i) G.add(p[2], p[3], p[4], p[5], p[6], p[7], { nseats = G.opts.seats and G.opts.seats[p[3]] or 6, hidden = p[2] == "ped" }) if p[2] == "vehicle" then G.made(G.ents[H(nid)]) end end end -- people arrive hidden, as in the game
   for _, e in pairs(G.ents) do G.dress_new(e) if e.kind == "vehicle" and e.eh < 0.5 then e.stalled = true end end
   for i = #G.events, 1, -1 do local e = G.events[i] if G.t >= e[1] then table.remove(G.events, i) e[2]() end end
@@ -327,7 +347,8 @@ function G.step(dt, control)
   if control then control(dt) end
   for _, e in ipairs(list) do
     if e.kind == "vehicle" and not e.frozen then
-      e.x, e.y, e.z = e.x + e.vx * dt, e.y + e.vy * dt, e.z + e.vz * dt
+      local k = dt * (G.opts.slow or 1)
+      e.x, e.y, e.z = e.x + e.vx * k, e.y + e.vy * k, e.z + e.vz * k
       local f = math.max(G.top(e.x, e.y), e.x > 2300 and 0 or -99) + 1
       if e.z < f then e.z = f if e.vz < 0 then e.vz = 0 end end
       if e.perch and e.z < e.perch and not e.seats[-1] then e.z = e.perch end

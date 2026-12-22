@@ -2,6 +2,7 @@
 -- Copyright (c) 2026 ywsav. All rights reserved. Not open source, do not reuse or re-upload: see LICENSE.txt.
 -- Leonida Air: the flight strip, the marker in the world, the result card and the black screen. Drawn with VISE's UI kit.
 local Guide = require("FlightGuide")
+local Fx = require("FlightFx")
 
 return function(UI, set)
 	local H = { queue = {} }
@@ -125,7 +126,7 @@ return function(UI, set)
 			Draw.rect(cx, cy, W0 - 38, 30, { 255, 190, 92, 0.18 })
 			local f = math.min(1, (action.held or 0) / 0.6)
 			if f > 0 then Draw.rect(cx, cy, (W0 - 38) * f, 30, { 255, 190, 92, 0.55 }) end
-			text("Hold " .. H.key .. "   " .. action.label, cx + 10, cy + 4, 20, WHITE, nil, W0 - 60, true)
+			text(action.own and action.label .. "   " .. H.fire or "Hold " .. H.key .. "   " .. action.label, cx + 10, cy + 4, 20, WHITE, nil, W0 - 60, true)
 			cy = cy + 40
 		end
 		if note then
@@ -281,7 +282,7 @@ return function(UI, set)
 	local label = UI.label(point, "", { distance = false, color = AMBER })
 	label:hide()
 
-	H.key = "Y"
+	H.key, H.fire = "Y", "Y"
 	-- One update a tick from the jobs.
 	function H.update(J, T)
 		view, telemetry, black, action = J.view(), T, J.black, J.action
@@ -326,7 +327,16 @@ return function(UI, set)
 	end
 	function H.has_result() return result ~= nil end
 
+	-- gunfire and missiles, drawn where they are in the world
+	local TRACE, HOT = { 255, 214, 120, 0.95 }, { 255, 244, 214, 1 }
+	local function fight()
+		if #Fx.rounds == 0 and #Fx.shots == 0 or UI.busy() then return end
+		local w, h = UI.width(), UI.height()
+		Fx.draw(function(x1, y1, x2, y2) Draw.line(x1 * w, y1 * h, x2 * w, y2 * h, 2.5, TRACE) end,
+			function(x, y) Draw.rect(x * w - 3, y * h - 3, 6, 6, HOT) end)
+	end
 	UI.hud(function(dt)
+		if view and view.fly then fight() end
 		if note then
 			note.left = note.left - dt
 			if note.left <= 0 or not view then note = nil end

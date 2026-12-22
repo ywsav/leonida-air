@@ -816,6 +816,7 @@ function W.shove(v, speed) call("VEHICLE::SET_VEHICLE_FORWARD_SPEED", "h,f32,b->
 function W.fly(v, pitch, roll, h, vx, vy, vz)
 	call("ENTITY::SET_ENTITY_ROTATION", "h,v3,i32,b->", v, pitch, roll, h, 2, false)
 	call("ENTITY::SET_ENTITY_VELOCITY", "h,v3->", v, vx, vy, vz)
+	call("ENTITY::SET_ENTITY_ANGULAR_VELOCITY", "h,v3->", v, 0, 0, 0) -- or its own pilot's steering shakes it between two frames
 end
 function W.lockable(v) call("VEHICLE::SET_VEHICLE_ALLOW_HOMING_MISSLE_LOCKON", "h,b->", v, true) end
 -- Gives a pilot somewhere to go, so that the game keeps the engine and the controls busy while W.fly does the flying.
@@ -825,11 +826,45 @@ function W.busy_pilot(ped, v, x, y, z, speed)
 		W.fly_heli(ped, v, x, y, z, speed)
 	else W.fly_plane(ped, v, x, y, z, speed) end
 end
--- A shot to look at. It belongs to nobody (the game doesn't fire one that belongs to a character) and hurts nobody.
-local TRACER = 0x5875B5DC
-function W.tracer(x1, y1, z1, x2, y2, z2)
-	call("MISC::SHOOT_SINGLE_BULLET_BETWEEN_COORDS", "v3,v3,i32,b,u32,h,b,f32,b->", x1, y1, z1, x2, y2, z2, 0, true, TRACER, NONE, true, 900, false)
+-- Where a place in the world is on the screen, 0 to 1 each way. nil when it is behind you.
+local sx, sy = buffer.create(16), buffer.create(16)
+function W.on_screen(x, y, z)
+	if call("GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD", "v3,buf,buf->b", x, y, z, sx, sy) ~= true then return nil end
+	local a, b = buffer.readf32(sx, 0), buffer.readf32(sy, 0)
+	if a ~= a or b ~= b or math.abs(a) > 3 or math.abs(b) > 3 then return nil end
+	return a, b
 end
+-- How much time passed in the game itself: less than on the clock while the game runs in slow motion.
+function W.game_time(dt)
+	local t = call("MISC::GET_FRAME_TIME", "->f32")
+	if type(t) ~= "number" or t ~= t or t < 0 or t > 0.25 then return dt end
+	return math.min(t, 0.1)
+end
+-- Fuel, 0 to 1, or nil when the game doesn't say.
+function W.fuel(v)
+	buffer.fill(sx, 0, 0)
+	buffer.fill(sy, 0, 0)
+	call("VEHICLE::_GET_VEHICLE_PETROL_CAPACITY_AND_LEVEL", "h,buf,buf->", v, sx, sy)
+	local cap, level = buffer.readf32(sx, 0), buffer.readf32(sy, 0)
+	if cap ~= cap or level ~= level or cap <= 0 or level < 0 or level > cap * 1.01 then return nil end
+	return level / cap
+end
+function W.refuel(v) call("VEHICLE::_SET_PETROL_LEVEL_FRACTION", "h,f32->", v, 1) end
+-- The buttons that fire an aircraft's own weapons, whichever name this build uses for them.
+local FIRE = { 0x1D71D7AA, 0x4D83147C, 0xF4330038, 0xF1C341BA }
+local seen = false
+function W.firing()
+	for _, h in ipairs(FIRE) do
+		if call("PAD::IS_CONTROL_PRESSED", "i32,u32->b", 0, h) == true then
+			if not seen then seen = true vise.log(string.format("flight_deck: fire button reads as 0x%08X", h)) end
+			return true
+		end
+	end
+	return false
+end
+-- While the mod waits for D-pad Right, the character wheel stays shut. For one frame.
+local WHEEL = { 0x972F8D1E, 0x970EED9E, 0xF72F6DE8 }
+function W.no_wheel() for _, h in ipairs(WHEEL) do call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, h, false) end end
 function W.rotors(v) call("VEHICLE::SET_HELI_BLADES_FULL_SPEED", "h->", v) end
 function W.gear_up(v) call("VEHICLE::CONTROL_LANDING_GEAR", "h,i32->", v, 1) end
 function W.chop(v, f) call("VEHICLE::SET_PLANE_TURBULENCE_MULTIPLIER", "h,f32,b->", v, f, false) end

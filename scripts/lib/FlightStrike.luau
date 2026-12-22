@@ -5,6 +5,7 @@
 -- loaded, so a target is only set up once you are near it.
 local W = require("FlightWorld")
 local D = require("FlightData")
+local Fx = require("FlightFx")
 local S = {}
 
 local function d2(ax, ay, bx, by) return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2) end
@@ -18,10 +19,10 @@ local BLAST, REACH = 13, 27 -- always sets off its neighbour, and hardly ever
 -- One leg, one place. Your missiles and the state of your aircraft carry over from the last.
 function S.begin(J, leg)
 	local old = J.strike
-	if old and old.leg == leg then old.hull = 1 return old end -- back with a new aircraft
+	if old and old.leg == leg then old.hull = 1 Fx.mend(old.me_fx) return old end -- back with a new aircraft
 	if old then S.clear(J, old) end
 	local d = { leg = leg, spot = leg.spot, state = "wait", groups = {}, cars = {}, bang = {}, t = 0, load = 0, blind = 0, spin = 0, says = 0,
-		hull = old and old.hull or 1, missiles = old and old.missiles or MISSILES, reload = 0, lock = 0, warn = 12 + J.rnd() * 6, hit = 0, n = old and old.n or 0 }
+		hull = old and old.hull or 1, missiles = old and old.missiles or MISSILES, reload = 0, lock = 0, warn = 12 + J.rnd() * 6, hit = 0, n = old and old.n or 0, cool = 0, me_fx = old and old.me_fx or {} }
 	for i, g in ipairs(leg.spot.groups) do d.groups[i] = { n = g.n, move = g.move, state = "look", tries = 0, cars = {}, key = "hit" .. (d.n + i) } end
 	d.n = d.n + #d.groups
 	J.strike = d
@@ -222,26 +223,39 @@ local function lock(J, d, dt)
 	d.lock = best and math.min(1, d.lock + dt / LOCK) or 0
 	d.reload = d.missiles < MISSILES and d.reload + dt or 0
 	if d.reload > RELOAD then d.missiles, d.reload = d.missiles + 1, 0 end
-	if best and d.lock >= 1 and d.missiles > 0 and not d.shot then
-		if not J.action then
-			J.ask("Fire missile", function()
-				local c = d.target
-				if not c or c.state ~= "in" or d.missiles <= 0 then return end
-				d.missiles, d.fired = d.missiles - 1, (d.fired or 0) + 1
-				d.shot = { car = c, t = (c.n or 400) / 420 + 0.3 }
-				J.flash = { "Missile away", 1.2 }
-				W.tracer(P.x + P.dx * 16, P.y + P.dy * 16, P.z + P.dz * 16 - 2, c.x, c.y, c.z + 1)
-			end)
-		end
-	elseif J.action and J.action.label == "Fire missile" then J.action = nil end
-	local s = d.shot
-	if s then
-		s.t = s.t - dt
-		if s.t <= 0 then
-			d.shot = nil
-			if s.car.state == "in" and not s.car.fuse then new_blast(J, d, s.car) end
+	d.cool = math.max(0, d.cool - dt)
+	J.arm(best ~= nil and d.lock >= 1 and d.missiles > 0 and d.cool <= 0, function() S.fire(J, d) end)
+	-- your own guns: rounds you can see, with a little help
+	d.gun = (d.gun or 0) - dt
+	if d.gun <= 0 and J.firing() then
+		d.gun = 0.4
+		local x, y, z = W.pos(J.ac)
+		if x then
+			local c = best and best.n < 750 and best or nil
+			Fx.burst(J.ac, x, y, z, P.dx, P.dy, P.dz, c and c.x or x + P.dx * 700, c and c.y or y + P.dy * 700, c and c.z + 1 or z + P.dz * 700, c and 6 or 14, J.rnd)
+			if c and J.rnd() < 0.75 then
+				c.hp = (c.hp or 1) - 0.2
+				Fx.hit(c.v, 1)
+				if c.hp <= 0 then new_blast(J, d, c) end
+			end
 		end
 	end
+end
+
+function S.fire(J, d)
+	local c, P = d.target, d.me
+	if not c or c.state ~= "in" or d.missiles <= 0 or d.cool > 0 then return end
+	d.missiles, d.fired, d.cool, d.shot = d.missiles - 1, (d.fired or 0) + 1, 1.3, true
+	J.flash = { "Missile away", 1.2 }
+	Fx.missile({ x = P.x + P.dx * 10, y = P.y + P.dy * 10, z = P.z + P.dz * 10 - 1.6, dx = P.dx, dy = P.dy, dz = P.dz, speed = J.T.speed,
+		aim = function()
+			if J.strike ~= d or c.state ~= "in" then return nil end
+			return c.x, c.y, c.z + 0.8
+		end,
+		done = function(hit)
+			d.shot = false
+			if J.strike == d and hit and c.state == "in" and not c.fuse then new_blast(J, d, c) end
+		end })
 end
 
 -- The one danger is the target as a whole: a truck with missiles. It gives you time to get out of the way.
@@ -250,29 +264,41 @@ local function defence(J, d, dt)
 	for _, c in ipairs(d.cars) do if c.armed and c.state == "in" then gun = c end end
 	local m = d.sam
 	if m then
-		m.t = m.t - dt
 		if d.spin > 0.5 then m.turned = true end
 		if (J.T.agl or 99) < 45 then m.low = true end
 		J.line = "Missile! Turn hard or get low"
-		if m.t > 0 then return true end
-		d.sam = nil
-		if m.turned or m.low then
-			J.flash = { "It missed", 2 }
-			J.bonus("Dodged a missile", 15)
-		else
-			d.hull, d.hit = d.hull - 0.34, 1.5
-			J.flash = { "You're hit!", 2 }
-			say(J, d, "You're hit! Get that launcher before it fires again.")
-		end
-		return false
+		m.t = m.t + dt
+		if m.t > 14 then d.sam = nil end
+		return true
 	end
 	if not gun then return false end
 	if d2(gun.x, gun.y, d.me.x, d.me.y) > 1300 or (J.T.agl or 0) < 45 then return false end
 	d.warn = d.warn - dt
 	if d.warn > 0 then return false end
 	d.warn = 15 + J.rnd() * 9
-	d.sam = { t = 4 }
-	W.tracer(gun.x, gun.y, gun.z + 4, d.me.x, d.me.y, d.me.z + 20)
+	local shot = { t = 0 }
+	d.sam = shot
+	-- up first, then after you
+	Fx.missile({ x = gun.x, y = gun.y, z = gun.z + 4, dx = 0, dy = 0, dz = 1, speed = 20,
+		aim = function() if J.strike == d then return W.pos(J.ac) end return nil end,
+		shaken = function() return shot.turned or shot.low end,
+		done = function(hit)
+			if J.strike ~= d or d.sam ~= shot then return end
+			d.sam = nil
+			if not hit then
+				if shot.turned or shot.low then
+					J.flash = { "It missed you", 2 }
+					J.bonus("Dodged a missile", 15)
+				end
+				return
+			end
+			d.hull, d.hit = d.hull - 0.34, 1.5
+			Fx.blast(J.ac)
+			Fx.jolt(0.9)
+			Fx.hurt(d.me_fx, J.ac, d.hull)
+			J.flash = { "You're hit!", 2 }
+			say(J, d, "You're hit! Get that launcher before it fires again.")
+		end })
 	say(J, d, "Missile launch! Turn hard or get below " .. J.height(45) .. "!")
 	return true
 end
@@ -375,7 +401,7 @@ function S.tick(J, dt)
 	end
 	if groups == 0 and #d.bang == 0 and not d.blast then
 		J.marker = nil
-		if J.action and J.action.label == "Fire missile" then J.action = nil end
+		J.arm(false)
 		vise.log(("flight_deck: %s clear in %.0f s, %d missiles, aircraft %.0f%%"):format(d.leg.name, d.t, d.fired or 0, d.hull * 100))
 		if not d.any then say(J, d, "They cleared out before we got here. Moving on.")
 		else say(J, d, "Nothing left down there. Good work.") end
@@ -398,7 +424,7 @@ function S.radar(J)
 	local dots = {}
 	for _, c in ipairs(d.cars) do if c.state == "in" then table.insert(dots, { x = c.x, y = c.y, side = c.armed and "guest" or "foe", mark = c == d.target }) end end
 	if #dots == 0 then return nil end
-	local g = { sky = true, word = "Target", dots = dots, me = d.me, lock = d.lock, missiles = d.missiles, target = d.target ~= nil, shot = d.shot ~= nil, alert = d.sam and "Missile! Turn or get low" or nil }
+	local g = { sky = true, word = "Target", dots = dots, me = d.me, lock = d.lock, missiles = d.missiles, target = d.target ~= nil, shot = d.shot == true, alert = d.sam and "Missile! Turn or get low" or nil }
 	local c = d.nearest
 	if c then
 		local ahead = (c.x - d.me.x) * d.me.dx + (c.y - d.me.y) * d.me.dy
@@ -423,6 +449,8 @@ function S.stop(J)
 	local d = J.strike
 	if not d then return end
 	J.strike = nil
+	Fx.mend(d.me_fx)
+	Fx.clear()
 	S.clear(J, d)
 end
 

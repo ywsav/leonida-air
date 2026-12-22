@@ -184,9 +184,13 @@ Dogfights in the Lazer. Take off, fly to the fight, win it, and land at the near
 
 **Finding them.** The panel above the flight card turns into a radar with your nose up: bandits are red, your wing is green, an airliner is amber. It also gives the closest one as a clock direction, with 12 straight ahead.
 
-**Hitting them.** Keep a bandit in front of you for about a second and a half. When it says LOCKED, hold **Y** or **D-pad Right** to fire. You carry six missiles and get a new one every 14 seconds. A pilot who is turning hard can dodge one, so shoot from behind. The jet's own guns and missiles work too.
+**Hitting them.** Keep a bandit in front of you for about a second and a half. When it says LOCKED, press your jet's fire button, or **L1 + R1** (LB + RB, or **Y** on a keyboard). The missile follows the bandit. You carry six and get a new one every 12 seconds. A pilot who is turning hard can dodge one, so shoot from behind. Your guns get some help when a bandit is close to your sight. Rather not press anything? **Settings > Guided Missiles > Automatic**.
 
 **Staying alive.** The bar shows your jet. When it says somebody is on your tail, turn hard toward the side it names: they can hardly hit you while you do. At zero the contract is over, but you can still try to land.
+
+**Damage.** Hits throw sparks and shake your view. A hurt jet smokes, and then it burns. Bandits have missiles too: when the panel warns you, turn hard until it has gone past.
+
+**Fuel.** At a quarter of a tank, or after about nine minutes, everybody breaks off and lands. You get fuel, missiles and repairs, then go back up for the bandits that are left. Or hold **Y** or **D-pad Right** on the ground to finish there and take your share.
 
 **Your partner.** A fighter has one seat, so Jason or Lucia takes another jet and joins you in the air. They do the same on air cargo escorts. The one you see on the ground stays there, safe.
 
@@ -204,11 +208,11 @@ Targets on the ground, from a jet or an armed helicopter. The details page says 
 
 **The search.** Targets are set up when you get within about a mile of the place, so the first pass is for finding them. Then the radar shows every vehicle that's left and the clock direction of the closest. Take as many passes as you like.
 
-**The shot.** Point the nose at a target until it says LOCKED, then hold **Y** or **D-pad Right**. It doesn't have to be exact, you don't need to dive at the ground. You carry six missiles and get a new one every 9 seconds. The aircraft's own weapons count too.
+**The shot.** Point the nose at a target until it says LOCKED, then fire as in Sky Dominion. It doesn't have to be exact, you don't need to dive at the ground. You carry six missiles and get a new one every 9 seconds. The aircraft's own weapons count too.
 
 **Chain reactions.** Vehicles within about 40 ft (13 m) of an explosion always go up as well, and up to about 90 ft (27 m) they sometimes do. Three or more from one hit pays a bonus.
 
-**The launcher** is amber on the radar and fires when you're within about 0.8 mi (1,300 m). You get four seconds: turn hard, or drop below about 150 ft (45 m). Three hits end the contract. Destroy it first and the sky is yours.
+**The launcher** is amber on the radar and fires when you're within about 0.8 mi (1,300 m). You see it coming: turn hard, or drop below about 150 ft (45 m). Three hits end the contract. Destroy it first and the sky is yours.
 
 ## Rooftop pickups
 
@@ -293,6 +297,7 @@ During a contract you can't get stars at an airfield, in the air or around your 
 | Contracts Set the Weather | On or off |
 | In-Flight Events | None, Normal or Busy |
 | Delays and Diversions | Off, Sometimes or Often |
+| Guided Missiles | My Button, or Automatic once locked |
 | Enemy Pilots | Easy, Normal or Ace, in Sky Dominion |
 | Escort Crew Member | A crew member rides along on escorts: Always, When Alone or Off |
 | Set Waypoints | Every Stop, To My Aircraft or Off |

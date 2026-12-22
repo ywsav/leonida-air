@@ -11,7 +11,7 @@ return function(alt)
 		{ "Clearance", "Permission to go. Wait until the card says cleared, then add power." },
 		{ "Touch Down and Stop", "A landing counts once you've flown there, landed inside the marked area and stopped." },
 		{ "Bandit", "An enemy aircraft. Red on the radar. Your wingmen are green, an airliner is amber." },
-		{ "Lock", "Keep a bandit in front of your nose until it says LOCKED, then fire a missile. You carry six and get a new one every 14 seconds." },
+		{ "Lock", "Keep a bandit in front of your nose until it says LOCKED, then fire. The missile follows it. You carry six and get a new one every 12 seconds." },
 		{ "Break", "Turn as hard as you can toward the side that's called out. Whoever is behind you can hardly hit you while you do." },
 		{ "Gear", "Your wheels. Down before you land, up after you take off." },
 		{ "Flaps", "Extra wing for flying slowly. They help on takeoff and landing." },

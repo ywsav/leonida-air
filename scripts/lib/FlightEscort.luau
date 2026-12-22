@@ -4,6 +4,7 @@
 -- by hand, and holding your aircraft close to an attacker drives it off, so it can be won without weapons.
 local W = require("FlightWorld")
 local D = require("FlightData")
+local R = require("FlightRules")
 local E = {}
 
 local SPEED = { plane = 55, boat = 15, truck = 17 }
@@ -14,6 +15,8 @@ local function d2(ax, ay, bx, by) return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2
 function E.begin(J, leg)
 	local e = { leg = leg, unit = leg.unit, state = "wait", t = 0, hull = 1, foes = {}, wave = 0, waves = J.c.waves or 2, away = 0, kills = 0, chased = 0,
 		speed = SPEED[leg.unit], dest = { x = leg.dest.x, y = leg.dest.y, z = leg.dest.z } }
+	local level = J.situations()
+	e.twist = J.rnd() < (level == "often" and 0.85 or level == "some" and 0.4 or 0)
 	J.escort = e
 	return e
 end
@@ -28,10 +31,6 @@ local function order(e)
 end
 
 local function launch(J, e)
-	if not W.seat(e.pilot, e.v, -1) or W.driver(e.v) ~= e.pilot then
-		J.fail("Escort pilot could not take control.", true)
-		return
-	end
 	W.calm(e.pilot)
 	W.freeze(e.v, false)
 	W.engine(e.v, true)
@@ -50,9 +49,11 @@ end
 
 local function spawn_unit(J, e, x, y, z, h)
 	e.state = "spawning"
-	local models = { D.aircraft.airmule.hash, D.aircraft.streamer.hash }
-	if e.unit == "boat" then models = { D.units.boat.hash, D.units.boat2.hash }
+	local models = { D.aircraft.streamer.hash, D.aircraft.nimbus.hash, D.aircraft.mammatus.hash }
+	if e.unit == "boat" then models = { D.units.boat.hash, D.units.boat2.hash, D.units.boat3.hash }
 	elseif e.unit == "truck" then models = { D.units.truck.hash } end
+	-- after a crew that would not sit, try another model
+	for _ = 1, (e.tries or 0) % #models do table.insert(models, table.remove(models, 1)) end
 	W.spawn("vehicle", models, x, y, z, h, function(v, why)
 		if J.escort ~= e then W.delete(v, "vehicle") return end
 		if not W.valid(v) then J.fail("The escort never showed up (" .. tostring(why) .. ").", true) return end
@@ -64,7 +65,8 @@ local function spawn_unit(J, e, x, y, z, h)
 			if J.escort ~= e then W.delete(p, "ped") return end
 			if not p then J.fail("The escort has no crew (" .. tostring(why2) .. ").", true) return end
 			e.pilot = p
-			launch(J, e)
+			W.calm(p)
+			e.wheel = W.take_wheel(p, v)
 		end)
 	end)
 end
@@ -104,30 +106,30 @@ local function send_wave(J, e)
 	J.say("Dispatch", e.wave == 1 and "Hostile helicopters inbound. Get between them and " .. e.leg.name .. "." or "Another wave. Keep them off it.")
 	local x, y, z = W.pos(e.v)
 	if not x then return end
+	-- They come from ahead, one on each side: from behind they would hardly ever catch a plane.
+	local dx, dy = e.dest.x - x, e.dest.y - y
+	local n = math.max(1, math.sqrt(dx * dx + dy * dy))
+	dx, dy = dx / n, dy / n
+	local ahead = e.unit == "plane" and 620 or 420
 	for i = 1, 2 do
-		local a = (i == 1 and 0.9 or -0.9) + e.wave
-		local ex, ey = x + math.cos(a) * 520, y + math.sin(a) * 520
+		local side = i == 1 and 150 or -150
+		local ex, ey = x + dx * ahead - dy * side, y + dy * ahead + dx * side
 		local g = W.ground(ex, ey, z + 500)
-		local ez = math.max(z + 50, (g or z) + 90)
+		local ez = math.max(z + 30, (g or z) + 90)
 		local f = { state = "coming", near = 0, press = 0, t = 0, i = i, key = "foe" .. e.wave .. "_" .. i }
 		table.insert(e.foes, f)
 		W.spawn("vehicle", { D.aircraft.buzzard.hash, D.aircraft.maverick.hash }, ex, ey, ez, math.atan2(-(x - ex), y - ey), function(v)
 			if J.escort ~= e or not W.valid(v) then f.state = "gone" W.delete(v, "vehicle") return end
 			f.v = v
+			W.arm(v, D.armed, e.wave * 2 + i)
 			W.freeze(v, true)
 			W.rotors(v)
 			W.spawn("ped", D.people.hostile, ex, ey, ez + 4, 0, function(p)
-				if J.escort ~= e or not W.valid(e.v) or not W.seat(p, v, -1) or W.driver(v) ~= p then f.state = "gone" W.delete(v, "vehicle") W.delete(p, "ped") return end
+				if J.escort ~= e or not p or not W.valid(e.v) or not W.valid(v) then f.state = "gone" W.delete(v, "vehicle") W.delete(p, "ped") return end
 				f.p = p
 				W.calm(p)
-				W.freeze(v, false)
-				W.engine(v, true)
-				W.rotors(v)
-				f.state = "in"
-				local me = W.player()
-				if i == 2 and me then W.fight(p, me) else W.chase(p, e.v, 18, -30, 14) end
-				W.keep(p)
-				J.blip_entity(f.key, v, "foe")
+				f.wheel = W.take_wheel(p, v)
+				f.state = "seating"
 			end)
 		end)
 	end
@@ -135,6 +137,27 @@ end
 
 local function foe_tick(J, e, f, dt)
 	if f.state == "gone" or f.state == "coming" then return end
+	if f.state == "seating" then
+		local ok = f.wheel.step(dt)
+		if ok == nil then return end
+		f.wheel = nil
+		vise.log("flight_deck: attacker " .. f.key .. (ok and " is in the air" or " had no pilot") .. (W.valid(f.v) and W.has_weapons(f.v) and ", armed" or ", unarmed"))
+		if not ok then
+			f.state = "gone"
+			W.delete(f.p, "ped")
+			W.delete(f.v, "vehicle")
+			return
+		end
+		W.freeze(f.v, false)
+		W.engine(f.v, true)
+		W.rotors(f.v)
+		f.state = "in"
+		local me = W.player()
+		if f.i == 2 and me then W.fight(f.p, me) else W.chase(f.p, e.v, 18, -30, 14) end
+		W.keep(f.p)
+		J.blip_entity(f.key, f.v, "foe")
+		return
+	end
 	f.t = f.t + dt
 	if f.state == "flee" then
 		if f.t > 14 then
@@ -155,8 +178,25 @@ local function foe_tick(J, e, f, dt)
 		return
 	end
 	local x, y, z = W.pos(f.v)
-	local tx, ty = W.pos(e.v)
+	local tx, ty, tz = W.pos(e.v)
 	if not x or not tx then return end
+	f.dist = d2(x, y, J.T.x, J.T.y)
+	local gap = d2(x, y, tx, ty)
+	f.best = math.min(f.best or gap, gap)
+	-- Left behind for good: nobody waits for it, and the next wave may come.
+	if f.t > 25 and gap > 1500 then
+		f.state = "gone"
+		J.unblip(f.key)
+		W.delete(f.p, "ped")
+		W.delete(f.v, "vehicle")
+		return
+	end
+	-- A helicopter is no faster than the plane it hunts, so it gets a push until it is on it.
+	if e.unit == "plane" and gap > 230 then
+		local v = e.speed + 28
+		W.face(f.v, math.atan2(-(tx - x), ty - y))
+		W.push(f.v, (tx - x) / gap * v, (ty - y) / gap * v, math.max(-14, math.min(14, (tz + 22 - z) * 0.4)))
+	end
 	local close = d2(x, y, J.T.x, J.T.y) < 170 and math.abs(z - J.T.z) < 140
 	if close then f.press = f.press + dt end
 	if d2(x, y, tx, ty) < 380 then
@@ -189,12 +229,60 @@ local function rails(e, dt)
 	W.push(e.v, dx / n * e.speed, dy / n * e.speed, vz)
 end
 
+-- Half way, plans change: the plane is sent to another field, a boat or convoy has to stop and fix something.
+local STOP = 16
+local function twist(J, e, x, y)
+	e.twist = false
+	local gone = 1 - e.left / e.total
+	if e.unit == "plane" then
+		local new
+		for _, f in ipairs(R.nearest(D.fields, x, y, 10, function(f) return f.id ~= e.leg.dest.id and f.id ~= J.c.start.id end)) do
+			local d = d2(x, y, f.x, f.y)
+			if not new and d > 2600 and d < e.left * 1.5 + 1500 then new = f end
+		end
+		if not new then return end
+		local left = d2(x, y, new.x, new.y)
+		R.overtime(J.c, math.max(15, (left - e.left) / e.speed))
+		e.dest, e.left = { x = new.x, y = new.y, z = new.z }, left
+		e.total = left / math.max(0.1, 1 - gone)
+		e.alt = math.max(e.alt, new.z + 260)
+		e.mark, e.mark_t = left, 0
+		order(e)
+		J.bonus("Rerouted escort", 120)
+		J.say("Dispatch", "The field is compromised. They're turning for " .. new.name .. ". Stay with them.")
+	else
+		e.pause = STOP
+		W.push(e.v, 0, 0, 0)
+		W.freeze(e.v, true)
+		R.overtime(J.c, STOP)
+		J.bonus("Covered the breakdown", 120)
+		J.say("Dispatch", (e.unit == "boat" and "The boat has fouled its propeller. " or "The convoy has a flat. ") .. "Cover them while they fix it.")
+	end
+	vise.log("flight_deck: situation escort " .. e.unit)
+end
+
 -- Returns "done" when the target arrived; failures go through J.fail.
 function E.tick(J, dt)
 	local e = J.escort
 	if e.state == "wait" then try_spawn(J, e, dt) return nil end
 	if e.state == "spawning" then
 		e.waited = (e.waited or 0) + dt
+		if e.wheel then
+			local ok = e.wheel.step(dt)
+			if ok then
+				e.wheel = nil
+				launch(J, e)
+			elseif ok == false then
+				e.tries = (e.tries or 0) + 1
+				if e.tries > 2 then J.fail("The escort's pilot could not take the controls.", true) return nil end
+				-- start over with a fresh one
+				vise.log("flight_deck: escort pilot did not take the seat, trying again")
+				W.delete(e.pilot, "ped")
+				W.delete(e.v, "vehicle")
+				e.pilot, e.v, e.wheel, e.t, e.waited, e.state = nil, nil, nil, 0, 0, "wait"
+			end
+			return nil
+		end
 		if e.waited > 45 or (e.v and not W.valid(e.v)) then J.fail("Escort launch interrupted.", true) end
 		return nil
 	end
@@ -211,7 +299,19 @@ function E.tick(J, dt)
 	e.lost = 0
 	e.left = d2(x, y, e.dest.x, e.dest.y)
 	J.mark(x, y, z + 6, e.leg.name)
-	if e.rails then rails(e, dt) end
+	if e.twist and (e.unit ~= "plane" or (e.alive or 0) == 0) and 1 - e.left / e.total > 0.42 then twist(J, e, x, y) end
+	if e.pause then
+		e.pause = e.pause - dt
+		e.mark, e.mark_t, e.stuck = e.left, 0, 0
+		J.bar = { math.max(0, math.min(1, 1 - e.pause / STOP)), "Repairs under way" }
+		if e.pause <= 0 then
+			e.pause, J.bar = nil, nil
+			W.freeze(e.v, false)
+			W.engine(e.v, true)
+			order(e)
+			J.say("Dispatch", "They're moving again. Good cover.")
+		end
+	elseif e.rails then rails(e, dt) end
 	-- is it getting there?
 	e.mark_t = e.mark_t + dt
 	local early_drop = e.unit == "plane" and not e.rails and z < e.alt - 170
@@ -237,7 +337,9 @@ function E.tick(J, dt)
 		if f.state ~= "gone" then alive = alive + 1 end
 	end
 	if J.escort ~= e then return nil end
-	if e.wave < e.waves and alive == 0 and 1 - e.left / e.total > e.wave / (e.waves + 0.6) + 0.08 then send_wave(J, e) end
+	e.alive = alive
+	e.quiet = alive == 0 and (e.quiet or 0) + dt or 0
+	if e.wave < e.waves and e.quiet > 3 and 1 - e.left / e.total > e.wave / (e.waves + 0.8) + 0.05 then send_wave(J, e) end
 	-- range
 	if d2(x, y, J.T.x, J.T.y) > 1100 then
 		e.away = e.away + dt
@@ -248,10 +350,25 @@ function E.tick(J, dt)
 	return nil
 end
 
+-- What the strip says while attackers are about.
+function E.status(J)
+	local e = J.escort
+	if not e or (e.alive or 0) == 0 then return nil end
+	local near
+	for _, f in ipairs(e.foes) do
+		if f.state == "in" and f.dist and (not near or f.dist < near) then near = f.dist end
+	end
+	return e.alive == 1 and "1 attacker" or e.alive .. " attackers", near
+end
+
 function E.stop(J)
 	local e = J.escort
 	if not e then return end
-	J.escort = nil
+	for _, f in ipairs(e.foes) do
+		if f.best then vise.log(string.format("flight_deck: attacker %s got within %.0f m, %s", f.key, f.best, f.state)) end
+	end
+	J.escort, J.bar = nil, nil
+	if e.pause and W.valid(e.v) then W.freeze(e.v, false) end
 	for _, f in ipairs(e.foes) do
 		if f.state ~= "gone" then
 			W.delete(f.p, "ped")

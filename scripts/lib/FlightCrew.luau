@@ -67,7 +67,7 @@ return function(host, J)
 			return true
 		end
 		if force then
-			if m.seat and W.seat_free(v, m.seat) then W.seat(p, v, m.seat) end
+			if m.seat and W.seat_free(v, m.seat) then W.seat(p, v, m.seat) return false end
 			return true
 		end
 		if not m.sent and m.seat and W.seat_free(v, m.seat) then
@@ -83,7 +83,7 @@ return function(host, J)
 		if not p then return end
 		local seat = not W.sitting(p, v) and free_seat(v)
 		if seat then W.seat(p, v, seat) end
-		if W.sitting(p, v) then C.aboard = v end
+		if seat or W.sitting(p, v) then C.aboard = v end
 	end
 	-- Up on the roof with you. spots: { x, y, z } around the aircraft.
 	function C.lift(p, v, spot)

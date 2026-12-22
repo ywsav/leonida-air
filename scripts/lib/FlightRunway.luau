@@ -3,7 +3,13 @@
 local W = require("FlightWorld")
 local R = require("FlightRules")
 local Runway = {}
-local OFFSET, HALF, STEP = 52, 40, 40
+-- The jet appears AHEAD metres in front of the pilot. If that patch is taken, try a little further along.
+local AHEAD, STEP = { 52, 92, 132, 172 }, 40
+-- Only vehicles inside this circle can touch the jet. The pilot and a car beside them stay outside it.
+local PAD = 42
+-- Seconds (at 5 Hz) to wait for ground to stream in, and for a plane to taxi off the patch.
+local LOAD_PAD, LOAD_FAR, TRAFFIC = 25, 8, 100
+local SOLID = 17 -- map and objects. Vehicles are counted separately, so a landed plane is not a wall.
 
 function Runway.aim(me, field)
 	local x, y, z = W.pos(me)
@@ -19,71 +25,137 @@ function Runway.aim(me, field)
 	return { x=x, y=y, z=z, h=h, dx=-math.sin(h), dy=math.cos(h), me=me }
 end
 
-local function vacant(x, y, z, radius)
-	local vehicles, complete = W.near(x, y, z, radius, 2)
-	return complete and #vehicles == 0
+local function occupied(x, y, z, radius)
+	for _, v in ipairs((W.near(x, y, z, radius, 2))) do
+		local vx, vy = W.pos(v)
+		if vx and R.dist(vx, vy, x, y) <= radius then return true end
+	end
+	return false
 end
 
--- Run at 5 Hz, one 40 m section per step. Never shorten, turn, or offset a failed line.
+-- Run at 5 Hz, one 40 m section per step.
+-- The patch under the jet must be open. Further down the strip, traffic is only reported, ground that has not
+-- streamed in is accepted, and anything else is left to the pilot (scan.fallback: the spot, if they insist).
 function Runway.scan(a, length)
 	local scan = { progress = 0 }
-	local d, previous, base, retries = -STEP, nil, nil, 0
+	local pad, base, d, previous, retries, waited, trouble = 1, nil, -STEP, nil, 0, 0, nil
 	local function point(at, side)
-		return a.x + a.dx * (OFFSET + at) + a.dy * side, a.y + a.dy * (OFFSET + at) - a.dx * side
+		return a.x + a.dx * at + a.dy * side, a.y + a.dy * at - a.dx * side
 	end
-	local function wait_for_ground(x, y)
-		if retries >= 3 then return true, "Runway not loaded. Try again." end
-		W.load_ground(x, y, a.z)
-		retries = retries + 1
-		return false
+	local function spot(z)
+		local x, y = point(AHEAD[pad], 0)
+		local function guard()
+			if W.player() ~= a.me or W.ped_dead(a.me) then return false end
+			local px, py = W.pos(a.me)
+			-- Not under the jet, and still at the runway.
+			if not px or R.dist(px, py, x, y) < PAD - 4 or R.dist(px, py, a.x, a.y) > 80 then return false end
+			return not occupied(x, y, z, PAD)
+		end
+		return { x = x, y = y, z = z, h = a.h, guard = guard }
 	end
-	local function confirm()
-		if W.player() ~= a.me or W.vehicle_of(a.me) or W.ped_dead(a.me) then return false end
-		local x, y, z = W.pos(a.me)
-		if not x or R.dist(x,y,a.x,a.y) > 6 or math.abs(z-a.z) > 3 then return false end
-		local sx, sy = point(0, 0)
-		return vacant(sx, sy, base, 60)
+	local function accept()
+		scan.best = spot(base)
+		return true
 	end
-	function scan.step()
-		local x, y = point(d, 0)
+	local function refuse(reason, z)
+		scan.fallback = spot(z)
+		return true, reason
+	end
+	-- The patch: ground, water and wing room at its near edge, middle and far edge.
+	local function pad_step()
+		local cx, cy = point(AHEAD[pad], 0)
+		local x, y = point(AHEAD[pad] + d, 0)
 		local gz = W.ground(x, y, a.z + 24)
-		if not gz then return wait_for_ground(x,y) end
-		if math.abs(gz-a.z) > 5 or (previous and math.abs(gz-previous) > 1) then
-			return true, "Uneven strip. Realign on pavement."
+		if not gz then
+			if retries < LOAD_PAD then
+				W.load_ground(x, y, a.z)
+				retries = retries + 1
+				return false
+			end
+			scan.unloaded = AHEAD[pad] + d
+			pad = 1
+			return refuse("Runway not loaded.", base or a.z - 1)
 		end
-		for _, side in ipairs({-HALF, -10, 0, 10, HALF}) do
-			local px, py = point(d, side)
-			local g = W.ground(px, py, gz + 24)
-			if not g then return wait_for_ground(px,py) end
-			local water = W.water(px, py, g + 1)
-			if math.abs(g-gz) > (math.abs(side)==HALF and 2 or 0.8) or (water and water > g + 0.1) then
-				return true, "Uneven or wet strip. Realign."
+		local why
+		if d == -STEP and occupied(cx, cy, gz, PAD) then why = "traffic"
+		elseif math.abs(gz - a.z) > 5 or (previous and math.abs(gz - previous) > 1.5) then why = "uneven" end
+		if not why then
+			for _, side in ipairs({ -34, -12, 12, 34 }) do
+				local px, py = point(AHEAD[pad] + d, side)
+				local g = W.ground(px, py, gz + 24)
+				if g then
+					local water = W.water(px, py, g + 1)
+					if water and water > g + 0.4 then why = "wet" break end
+					if math.abs(g - gz) > (math.abs(side) > 12 and 3 or 1.2) then why = "uneven" break end
+				end
 			end
 		end
-		if not vacant(x, y, gz, 48) then return true, "Runway traffic. Wait or realign." end
-		local lx, ly = point(d, -HALF)
-		local rx, ry = point(d, HALF)
-		for _, height in ipairs({1.5, 6, 12}) do
-			if not W.clear_line(lx,ly,gz+height,rx,ry,gz+height) then return true, "Wing clearance blocked. Realign." end
-		end
-		if previous then
-			for _, side in ipairs({-40,-30,-20,-10,0,10,20,30,40}) do
-				local ax, ay = point(d-STEP,side)
-				local bx, by = point(d,side)
-				local h = math.abs(side) <= 10 and 1.6 or 4
-				if not W.clear_line(ax,ay,previous+h,bx,by,gz+h) then return true, "Obstacle ahead. Realign." end
+		if not why then
+			local lx, ly = point(AHEAD[pad] + d, -34)
+			local rx, ry = point(AHEAD[pad] + d, 34)
+			for _, height in ipairs({ 5, 12 }) do
+				if not W.clear_line(lx, ly, gz + height, rx, ry, gz + height, nil, SOLID) then why = "wings" break end
 			end
+		end
+		if why then
+			if why == "traffic" then scan.busy = true elseif pad == 1 then trouble = why end
+			previous, d, retries, base = nil, -STEP, 0, nil
+			if AHEAD[pad + 1] then pad = pad + 1 return false end
+			pad = 1
+			if scan.busy and waited < TRAFFIC then return false end
+			if scan.busy then return true, "A vehicle is parked here. Move along the runway." end
+			return refuse(trouble == "wet" and "Water ahead." or trouble == "wings" and "Not enough wing room." or "Uneven ground.", a.z - 1)
 		end
 		if d == 0 then base = gz end
-		scan.progress = (d+STEP)/(length+STEP)
-		if d >= length then
-			if not base or not confirm() then return true, "Stand still on a clear runway." end
-			local sx, sy = point(0,0)
-			scan.best = { x=sx, y=sy, z=base, h=a.h, guard=confirm }
-			return true
+		previous, retries, d = gz, 0, d + STEP
+		scan.progress = 0.1 * (d + STEP) / STEP
+		if d > STEP then
+			scan.set, scan.busy, d = true, nil, d + AHEAD[pad]
 		end
-		previous, d, retries = gz, d + STEP, 0
 		return false
+	end
+	-- The takeoff path. d counts from the pilot.
+	local function path_step()
+		local rolled = d - AHEAD[pad]
+		if rolled > length then return accept() end
+		local x, y = point(d, 0)
+		local gz = W.ground(x, y, previous + 24)
+		if not gz then
+			if retries < LOAD_FAR then
+				W.load_ground(x, y, previous)
+				retries = retries + 1
+				return false
+			end
+			scan.unloaded = d
+			return accept()
+		end
+		local bad = math.abs(gz - previous) > 1.5
+		for _, side in ipairs({ -10, 10 }) do
+			local px, py = point(d, side)
+			local g = W.ground(px, py, gz + 24)
+			if g and math.abs(g - gz) > 1.2 then bad = true end
+		end
+		local water = W.water(x, y, gz + 1)
+		if water and water > gz + 0.4 then bad = true end
+		for _, side in ipairs({ -10, 0, 10 }) do
+			local ax, ay = point(d - STEP, side)
+			local bx, by = point(d, side)
+			if not W.clear_line(ax, ay, previous + 3, bx, by, gz + 3, nil, SOLID) then bad = true end
+		end
+		if bad then
+			scan.short = rolled
+			if rolled >= length * 0.7 then return accept() end
+			return refuse("Only " .. math.max(0, rolled - STEP) .. " m clear ahead.", base)
+		end
+		if not scan.traffic and occupied(x, y, gz, 45) then scan.traffic = rolled end
+		previous, d, retries = gz, d + STEP, 0
+		scan.progress = 0.3 + 0.7 * math.min(1, rolled / length)
+		return false
+	end
+	function scan.step()
+		waited = waited + 1
+		if scan.set then return path_step() end
+		return pad_step()
 	end
 	return scan
 end

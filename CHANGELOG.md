@@ -1,5 +1,93 @@
 # Changelog
 
+## 0.8.0 - 2026-12-22
+
+### Added
+- Delays and diversions, on the ground and in the air: ground stops, caution lights, closed runways, go-arounds, storm cells, fuel stops, full hospitals, patrol planes and more. Each has its own way out, and unplanned time is paid. **Settings > Delays and Diversions** turns them off or up.
+- What you decide on the ground matters later. Have the engine checked and it won't fail. Skip the extra fuel and you may have to stop.
+- Every freight run, low run, escort and medevac has a load or a priority. Value and risk set the pay, how fast radar finds you, how many police come and how many attackers you meet.
+- Named clients for VIP and charter jobs, with their own look, words and wishes. They wait by the aircraft or are already aboard, then get out and are met at the other end.
+- Families of four on private jets.
+- Radio callsigns, and the wind in the departure briefing.
+
+### Changed
+- Low runs start from a lower base, since the load now sets the rest.
+- Events no longer happen on the way to pick somebody up.
+
+## 0.7.0 - 2026-12-22
+
+### Added
+- Arrival scenes for every job that brings people to the aircraft. Casualties limp, stagger or get helped over, clients stroll, run late or arrive tipsy, security checks the aircraft first, and crews scramble. No scene plays twice in a row.
+- A medic flies out with you on medevacs, and the hospital sends somebody to meet the patient.
+- Your partner has something to say about it when they fly along.
+
+### Changed
+- Anyone who gets stuck on the way in is helped into their seat, so boarding no longer hangs at 95%.
+
+## 0.6.4 - 2026-12-22
+
+### Fixed
+- A passenger can no longer end up flying the aircraft and leave you behind. If it ever happens, you get the controls back.
+- On medevac and low cargo runs, anyone slow to climb in is seated after 6 seconds instead of 13.
+
+## 0.6.3 - 2026-12-22
+
+### Fixed
+- Escort attackers come from ahead and keep up with the plane. Before, they were left behind and never seen.
+- Later waves no longer wait for attackers that were left behind.
+- Escort Buzzards are now the armed military version. The plain one has no weapons.
+
+### Changed
+- The flight strip shows how many attackers there are and how far away the nearest one is.
+- Air cargo escorts are longer.
+
+## 0.6.2 - 2026-12-22
+
+### Fixed
+- Escorts and cargo jobs used two vehicles that were not what their names suggest: the "boat" was a camper trailer and the "cargo plane" a train car. Both are replaced with a real boat and a real plane.
+- If an escort crew can't take the controls, the next try uses a different vehicle.
+
+## 0.6.1 - 2026-12-22
+
+### Fixed
+- Military Escort no longer ends with "Escort pilot could not take control". Pilots get time to take their seat, and a fresh crew is sent if one doesn't.
+- The same mistake could stop enemy helicopters, passenger flights and slow boarders. Those are fixed too.
+
+## 0.6.0 - 2026-12-21
+
+### Added
+- Boarding stories: a late runner, a nervous flyer, an overbooked seat, a famous passenger or a rowdy one. Hold the button to act, or let it pass.
+- Welcome the passengers from the flight deck before you go.
+
+### Changed
+- Getting up and walking around inside a flying aircraft no longer counts as abandoning it.
+
+## 0.5.4 - 2026-12-21
+
+### Added
+- Airliner setting: fly the four-engine Bottcher 020 (default), the two-engine 015A, or a mix.
+
+### Fixed
+- Aircraft are set down on their wheels. The two-engine jet hung above the ground and the four-engine one sank into it.
+- Long flight titles fit in the flight strip.
+
+## 0.5.3 - 2026-12-21
+
+### Fixed
+- Landing while the tower has you holding now finishes the job, without the hold bonus, instead of getting stuck.
+- The hold says to circle the airfield and counts down the seconds.
+
+## 0.5.2 - 2026-12-21
+
+### Fixed
+- Jumbo lineup only needs the patch under the jet to be open. Landed planes, a car beside you and ground that hasn't loaded no longer stop it.
+- If a plane is on the spot, the jet appears a little further along or waits for it to move. A refused spot can be used anyway.
+- No wanted level at airfields, in the air or around your aircraft during a contract, or for a short while after.
+- Getting into a helicopter or plane yourself starts the contract with it instead of asking for the elevator.
+- Rooftop pickups use a helicopter already standing there. A roof with no room moves the pickup instead of ending the contract.
+- Blocked rooftops are forgotten when the game restarts.
+- Notes appear inside the flight strip instead of underneath it, and long messages are no longer cut off.
+
 ## 0.5.1 - 2026-12-21
 
 ### Changed

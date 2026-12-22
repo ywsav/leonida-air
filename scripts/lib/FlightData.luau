@@ -4,16 +4,15 @@
 -- `sure = false` marks a place those lists call unconfirmed.
 local D = {}
 
-D.VERSION = "0.5.1"
+D.VERSION = "0.8.0"
 
 -- size: footprint radius in metres kept clear around the aircraft. run: metres of clear strip it wants ahead.
 -- speed: cruise m/s used for time budgets and AI pilots.
 D.aircraft = {
-	jet = { hash = "0x719E595BD68E4625", label = "Bottcher 020", kind = "plane", size = 34, run = 520, speed = 95, big = true }, -- vise-validate: model-hash
+	jet = { hash = "0x719E595BD68E4625", label = "Bottcher 020", kind = "plane", size = 34, lift = 9, run = 520, speed = 95, big = true }, -- vise-validate: model-hash
 	jet2 = { hash = "0xC4B9356855245200", label = "Bottcher 015A", kind = "plane", size = 34, run = 520, speed = 95, big = true }, -- vise-validate: model-hash
 	shamal = { hash = "0xA12D0ADFB58E0BC1", label = "Buckingham Shamal", kind = "plane", size = 14, run = 240, speed = 85 }, -- vise-validate: model-hash
 	nimbus = { hash = "0xE083106878133705", label = "Lapwing Nimbus", kind = "plane", size = 14, run = 240, speed = 85 }, -- vise-validate: model-hash
-	airmule = { hash = "0x36D5B35F2DB4DECF", label = "Airmule", kind = "plane", size = 18, run = 240, speed = 60 }, -- vise-validate: model-hash
 	streamer = { hash = "0xA10BB1F7EDA7D841", label = "Streamer 216-C", kind = "plane", size = 13, run = 200, speed = 60 }, -- vise-validate: model-hash
 	mammatus = { hash = "0x67A1CBFE0ADDFD54", label = "Lapwing Mammatus", kind = "plane", size = 10, run = 160, speed = 50 }, -- vise-validate: model-hash
 	dodo = { hash = "0xAFBE251620DAF34D", label = "Mammoth Dodo", kind = "plane", size = 11, run = 160, speed = 50 }, -- vise-validate: model-hash
@@ -29,9 +28,19 @@ D.aircraft = {
 }
 
 D.units = {
-	boat = { hash = "0x2D3AD15FD56BCBC0", label = "Voyager" }, -- vise-validate: model-hash
-	boat2 = { hash = "0x13BE53D008CE965F", label = "Yakuruna" }, -- vise-validate: model-hash
+	-- Checked against two model lists: "voyager" and "airmule" sound right but are a camper trailer and a train car.
+	boat = { hash = "0x13BE53D008CE965F", label = "Calder Yakuruna" }, -- vise-validate: model-hash
+	boat2 = { hash = "0x14B868D41CBF2B96", label = "Rugger Fortune" }, -- vise-validate: model-hash
+	boat3 = { hash = "0x12AD0BECCB5DE87C", label = "Dingus Garda" }, -- vise-validate: model-hash
 	truck = { hash = "0x813B4B530E463889", label = "Hauners Brigade" }, -- vise-validate: model-hash
+}
+
+-- A plain Buzzard is the unarmed civilian one. These kits make it the military version (joaat of "buzzard_military_preset0" to 6).
+D.armed = { model = "0x964E35F77D2E6F77", kits = { 0x063B3046, 0xD7E55393, 0xE9B1F72C, 0x6D4AFE64, 0x4010A3F0, 0x109AC505, 0x2395EAFB } } -- vise-validate: model-hash
+
+-- Helicopters the mod never brings itself but accepts when you fly in with one or find it on the roof.
+D.other_helis = {
+	{ hash = "0xA71A14DE62ABC578", label = "Nagasaki Sea Sparrow", kind = "heli", size = 7, run = 0, speed = 50 }, -- vise-validate: model-hash
 }
 
 -- Characters by role.
@@ -45,6 +54,10 @@ D.people = {
 	vip = { "0x5E71AA00C46D8770", "0xD610B36A27C02818", "0xFD8BE3600D59CC8B", "0x7CA631FEDD1F9B70", "0xA2EFDCFD54060A34" }, -- vise-validate: model-hash
 	guard = { "0x4C526F3BBA2D8444", "0x338C29CB996D7D58" }, -- vise-validate: model-hash
 	tourist = { "0x57703B892E19BFB7", "0x97B7F23250C42101", "0xA7B8976C35D998B8", "0x3CBFCE2AD8D44D7A" }, -- vise-validate: model-hash
+	family = { "0xBBF66301592A7E7B", "0xE913EF7DC1E531BA", "0xBA0D6ADB776DB4E3", "0x99EA21C3B0BE2844" }, -- vise-validate: model-hash
+	assistant = { "0xBEB10DB4355073C8", "0x2BB2B91B64B55801" }, -- vise-validate: model-hash
+	valet = { "0x72203D01DECD2655", "0x2BB2B91B64B55801" }, -- vise-validate: model-hash
+	mechanic = { "0x203B84A16BA6BC77", "0x1C7D4A140580EC40" }, -- vise-validate: model-hash
 	hostile = { "0xDFED216B39D75100" }, -- vise-validate: model-hash
 }
 

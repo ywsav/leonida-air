@@ -8,7 +8,7 @@
 <p align="center"><sub>A free, unofficial fan mod for single-player story mode in GTA VI. Not affiliated with or endorsed by Rockstar Games or Take-Two Interactive.</sub></p>
 
 <p align="center">
-  <img alt="Version 0.5.1" src="https://img.shields.io/badge/version-0.5.1-FF2D92?style=for-the-badge&labelColor=1E0A33">
+  <img alt="Version 0.8.0" src="https://img.shields.io/badge/version-0.8.0-FF2D92?style=for-the-badge&labelColor=1E0A33">
   <img alt="Status: pre-release" src="https://img.shields.io/badge/status-pre--release-FF8552?style=for-the-badge&labelColor=1E0A33">
   <img alt="Needs VISE 0.9.5 or later" src="https://img.shields.io/badge/VISE-0.9.5%2B-4169E1?style=for-the-badge&labelColor=1E0A33">
   <img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-8E2BC4?style=for-the-badge&labelColor=1E0A33">
@@ -24,7 +24,7 @@
 </p>
 
 > [!WARNING]
-> **Pre-release.** A full cargo contract has been flown from start to payday in the game. The wardrobe, co-pilot, jumbo flights and other contracts have only been tested in a simulator so far. Keep a save you can go back to.
+> **Pre-release.** Cargo, private charter, airline and air cargo escort contracts have been flown from start to payday in the game. The other contracts have only been tested in a simulator so far. Keep a save you can go back to.
 
 <img src="docs/img/departures.png" alt="Departures board listing nine contracts: Commercial Airline, VIP Helicopter, Private Jet Charter, Military Escort, Cargo and Smuggling, Medevac, Storm Recon, Sky Tour and Fly as a Passenger" width="100%">
 
@@ -41,7 +41,7 @@ Crew meet you at the aircraft and passengers board in groups. Then come the door
 <td width="50%" valign="top">
 
 ### Things go wrong
-Turbulence, bird strikes, failing engines, sick passengers, unruly ones, and clients who change their minds. Weather comes with the contract.
+Turbulence, failing engines and clients who change their minds. Ground stops, closed runways, go-arounds and diversions too, with every unplanned minute paid. Switch any of it off.
 
 </td>
 </tr>
@@ -56,6 +56,20 @@ Eight uniforms, from airline captain to flight suit. Keep one, or let it change 
 
 ### Fly together
 With Jason and Lucia together, your partner takes the front seat, wears the uniform and handles the radio.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### Somebody is waiting
+Your VIP stands by the helicopter or is already in the back seat. Families board the jet together. Everybody gets out at the other end and is met there.
+
+</td>
+<td valign="top">
+
+### Cargo with a price
+Fruit pays like fruit. Gold, art and riskier loads pay more, and bring more trouble with them.
 
 </td>
 </tr>
@@ -81,16 +95,27 @@ Skilled flying is worth your time, and no job makes you rich overnight. Pay foll
 
 | Leonida Air job | Flawless payout | Flawless, per hour |
 | --- | --- | --- |
-| Military Escort | $2,320 | $28,000 |
+| Military Escort | $2,280 | $29,000 |
 | Commercial Airline | $1,535 | $26,000 |
 | Storm Recon | $3,990 | $25,000 |
-| Medevac | $2,080 | $24,000 |
-| VIP Helicopter | $1,145 | $24,000 |
-| Private Jet Charter | $1,275 | $23,000 |
-| Sky Tour | $3,870 | $19,000 |
-| Cargo | $1,435 | $18,000 |
+| Medevac | $2,055 | $24,000 |
+| VIP Helicopter | $1,215 | $24,000 |
+| Private Jet Charter | $1,310 | $23,000 |
+| Cargo & Smuggling | $1,395 | $22,000 |
+| Sky Tour | $3,915 | $19,000 |
 
-*Simulated, rank 1, typical job, Normal pay, no back-to-back repeats. These are not timed in-game runs. Careless flying earns about $4,000 to $7,000 an hour; a flawless rank 30 pilot tops out near $36,000.*
+*Simulated, rank 1, typical job, Normal pay, no back-to-back repeats. These are not timed in-game runs. Careless flying earns about $4,000 to $7,000 an hour; a flawless rank 30 pilot makes about $37,000 on a typical escort.*
+
+**The load sets the price.** The same table by what is aboard:
+
+| Job | Safest load | Riskiest load |
+| --- | --- | --- |
+| Freight | citrus, $16,000 an hour | gallery paintings, $24,000 |
+| Low runs | untaxed cigarettes, $19,000 | the top of the list, $31,000 |
+| Escort | hurricane relief, $24,000 | military hardware, $33,000 |
+| Medevac | stable patient, $20,000 | critical patient, $29,000 |
+
+Riskier means faster radar and more police on a low run, more attackers on an escort, and less time on a medevac.
 
 ### Pick your pay
 
@@ -98,9 +123,9 @@ Skilled flying is worth your time, and no job makes you rich overnight. Pay foll
 
 | Preset | Flawless, rank 1, per hour | Flawless, rank 30, best job |
 | --- | --- | --- |
-| Low (25% less) | about $14,000 to $21,000 | about $27,000 |
-| **Normal** | about $18,000 to $28,000 | about $36,000 |
-| High (25% more) | about $23,000 to $35,000 | about $45,000 |
+| Low (25% less) | about $14,000 to $22,000 | about $28,000 |
+| **Normal** | about $19,000 to $29,000 | about $37,000 |
+| High (25% more) | about $24,000 to $36,000 | about $46,000 |
 
 Ticket prices don't change with the preset.
 
@@ -116,7 +141,7 @@ Ticket prices don't change with the preset.
 | Hunting | about $8,000 an hour | [MMOGAH][m] |
 | Phone tip events (random) | about $10,000 an hour | [MMOGAH][m] |
 | Car fence orders | about $12,000 to $20,000 an hour | [MMOGAH][m] |
-| **Leonida Air, flawless, rank 1** | **about $18,000 to $28,000 an hour** | simulator |
+| **Leonida Air, flawless, rank 1** | **about $19,000 to $29,000 an hour** | simulator |
 | Pilot Pete's drops | $10,000 to $20,000 a run (run time not given) | [Red Bull][r] |
 
 Other figures are third-party estimates, checked 21 December 2026, and were not measured by this project. In short: flawless flying pays more than most side activities, while the game's biggest scores pay far more.

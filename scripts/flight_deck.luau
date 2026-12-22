@@ -1,5 +1,5 @@
 --!nonstrict
--- Leonida Air 0.5.1: a pilot career for GTA VI story mode (VISE 0.9.x, build 1.0.2.1).
+-- Leonida Air 0.8.0: a pilot career for GTA VI story mode (VISE 0.9.x, build 1.0.2.1).
 -- Page Up opens the menu (RB + D-pad Left on a pad). Hold Y (or D-pad Right) for the action on screen.
 local MENU_KEY, MENU_PAD = "PAGEUP", { "RB", "DPAD_LEFT" }
 local ACTION_KEY, ACTION_PAD = "Y", "DPAD_RIGHT"
@@ -9,7 +9,7 @@ local Nav = require("world_nav")
 local D = require("FlightData")
 local W = require("FlightWorld")
 
-local defaults = { weather = true, events = "normal", strict = 1, pay = 1, clearance = true, metric = false, hud = true, map = true, uniform = "default", look = "captain", crew = true }
+local defaults = { weather = true, events = "normal", situations = "some", strict = 1, pay = 1, clearance = true, metric = false, hud = true, map = true, jumbo = "big", uniform = "default", look = "captain", crew = true }
 local saved = vise.storage.get("settings")
 local settings = {}
 for k, v in pairs(defaults) do
@@ -20,19 +20,24 @@ end
 settings.pay = settings.pay < 1 and 0.75 or settings.pay > 1 and 1.25 or 1
 local store = vise.storage.get("career")
 if type(store) ~= "table" then store = {} end
+store.bad = nil -- rooftops found blocked: only for this session, what stood there may be gone
 
 local H = require("FlightHud")(UI, settings)
 local talk = UI.subtitles()
 local goal_text = UI.objective("", { time = 0.01 })
 
 local notice_time = 0
-local host = { store = store, settings = settings, rnd = math.random, alt = H.alt }
+local host = { store = store, settings = settings, rnd = math.random, alt = H.alt, dist = H.dist }
 function host.save()
 	if not vise.storage.set("career", store) then vise.log("flight_deck: career not saved") end
 end
 function host.save_settings() vise.storage.set("settings", settings) end
 function host.say(who, text) talk:say(who, text) end
-function host.note(text) notice_time = 5 UI.notify(text, { title = "Leonida Air" }) end
+function host.note(text)
+	if H.note(text) then return end
+	notice_time = 5
+	UI.notify(text, { title = "Leonida Air" })
+end
 function host.objective(text) goal_text:set(text, 8) end
 function host.result(r) H.result(r) end
 function host.where()
@@ -89,7 +94,7 @@ local NEEDS = {
 	"MISC::_GET_VEHICLE_FROM_INDEXED_ITEM", "MISC::GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD", "TASK::TASK_PLANE_MISSION", "TASK::TASK_HELI_MISSION",
 	"TASK::TASK_HELI_CHASE", "TASK::TASK_BOAT_MISSION", "TASK::TASK_VEHICLE_DRIVE_TO_COORD", "PED::SET_PED_INTO_VEHICLE",
 	"VEHICLE::SET_PLANE_TURBULENCE_MULTIPLIER", "ENTITY::SET_ENTITY_VELOCITY", "MISC::SET_WEATHER_TYPE",
-	"PLAYER::_GET_PARTNER_PED", "VISE::_LOAD_OUTFIT_COLLECTION", "VISE::_GET_OUTFIT_COLLECTION_ITEM", "INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED",
+	"PLAYER::_GET_PARTNER_PED", "PLAYER::GET_MAX_WANTED_LEVEL", "PLAYER::SET_MAX_WANTED_LEVEL", "PLAYER::CLEAR_PLAYER_WANTED_LEVEL", "VISE::_LOAD_OUTFIT_COLLECTION", "VISE::_GET_OUTFIT_COLLECTION_ITEM", "INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED",
 }
 function host.check()
 	local missing = {}
@@ -142,6 +147,11 @@ vise.on_tick(function(dt)
 	if not started then
 		if not W.player() or W.switching() then return end
 		started = true
+		if store.cap then
+			W.restore_cap(store.cap)
+			store.cap = nil
+			host.save()
+		end
 		host.refresh_map()
 		Wardrobe.start()
 		vise.log("flight_deck: ready v" .. D.VERSION)
@@ -162,6 +172,8 @@ vise.on_tick(function(dt)
 	end
 	local ok_crew, crew_err = pcall(J.crew.tick, d)
 	if not ok_crew then vise.log("flight_deck: crew " .. tostring(crew_err)) end
+	local ok_law, law_err = pcall(J.law, d)
+	if not ok_law then vise.log("flight_deck: law " .. tostring(law_err)) end
 	if asleep then return end
 	wake, notice_time = math.max(0, wake - d), math.max(0, notice_time - d)
 	local ok, err = pcall(J.tick, d, J.busy() and held())

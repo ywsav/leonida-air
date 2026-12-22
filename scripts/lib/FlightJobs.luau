@@ -7,19 +7,30 @@ local W = require("FlightWorld")
 local Runway = require("FlightRunway")
 local Escort = require("FlightEscort")
 local Departure = require("FlightDeparture")
+local Boarding = require("FlightBoarding")
+local Scenes = require("FlightScenes")
+local Party = require("FlightParty")
+local Goods = require("FlightGoods")
+local Situations = require("FlightSituations")
 
 return function(host)
 	-- host: say(who, text), note(text), objective(text), result(r), blip(key, x, y, z, style, gps), blip_entity(key, h, style),
 	--       unblip(key), store (table), save(), rnd(), settings (table)
 	local J = { phase = "idle", T = {}, black = 0, dark = 0 }
 	local store, set, rnd = host.store, host.settings, host.rnd
-	local LIFT = { [34] = 5.5, [18] = 2.6, [14] = 1.9, [13] = 1.9 }
+	local LIFT = { [34] = 5.5, [14] = 1.9, [13] = 1.9 }
 
 	local function d2(ax, ay, bx, by) return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2) end
 	J.blip_entity, J.unblip = host.blip_entity, host.unblip
 	J.crew = require("FlightCrew")(host, J)
 	function J.say(who, text) host.say(J.crew.voice(who), text) end
 
+	J.rnd = rnd
+	function J.level() return set.events end
+	function J.set_weather(secs)
+		if set.weather and J.c then W.weather(D.weather[J.c.weather], secs) end
+	end
+	function J.situations() return set.situations end
 	function J.bonus(label, v) table.insert(J.score.bonus, { label, v }) end
 	function J.mark(x, y, z, label) J.marker = { x = x, y = y, z = z, label = label } end
 	function J.ask(label, fn, secs) J.action = { label = label, fn = fn, left = secs, held = 0 } end
@@ -71,9 +82,51 @@ return function(host)
 		W.invincible(me, false)
 	end
 
+	-- The law ---------------------------------------------------------------------
+	-- On a contract there are no stars at airfields, in the air or around your aircraft. On the ground elsewhere the
+	-- law works as usual. It holds a little after the contract, so you can leave the field in peace.
+	function J.law_off()
+		if W.shielded() then W.shield(false) end
+		if store.cap then store.cap = nil host.save() end
+	end
+	local function near_field(x, y)
+		for _, f in ipairs(D.fields) do
+			if d2(x, y, f.x, f.y) < f.r + 700 then return true end
+		end
+		return false
+	end
+	local function flying(me)
+		local v = W.vehicle_of(me)
+		return v ~= nil and W.in_air(v) and J.aircraft_def(W.model(v)) ~= nil
+	end
+	local function covered(me)
+		if not set.clearance or J.busted or W.in_story() or W.switching() then return false end
+		if J.phase == "idle" and (J.law_left or 0) <= 0 then return false end
+		if J.phase ~= "idle" and J.phase ~= "travel" then return true end
+		local x, y = W.pos(me)
+		return x ~= nil and (near_field(x, y) or flying(me))
+	end
+	function J.law(dt)
+		if J.phase == "idle" then
+			if not W.shielded() then return end
+			J.law_left = (J.law_left or 0) - dt
+		end
+		J.law_wait = (J.law_wait or 0) - dt
+		if J.law_wait > 0 then return end
+		J.law_wait = 0.5
+		local me = W.player()
+		if not me then return end
+		if covered(me) then
+			local cap = W.shield(true)
+			if cap and store.cap ~= cap then store.cap = cap host.save() end
+		else J.law_off() end
+	end
+
 	-- Puts everything back. keep: leave the aircraft to the player.
 	local function wrap(keep)
 		Departure.stop(J)
+		Party.stop(J)
+		J.sit, J.deadline, J.blind, J.callsign = nil, nil, nil, nil
 		J.aiming, J.runway = nil, nil
 		if J.ride and J.ride.paid and not J.held then
 			local me = W.player()
@@ -111,7 +164,7 @@ return function(host)
 			W.delete(J.ride.jet, "vehicle")
 			J.ride = nil
 		end
-		if J.cleared then W.police_ignore(false) J.cleared = nil end
+		J.law_left, J.law_wait, J.force, J.settle = 180, 0, nil, nil
 		W.weather_reset()
 		J.ac, J.def, J.c, J.leg, J.search, J.marker, J.event, J.queue_events = nil, nil, nil, nil, nil, nil, nil, nil
 		J.dark = 0
@@ -140,11 +193,15 @@ return function(host)
 	end
 	function J.shutdown()
 		if J.phase ~= "idle" then wrap(true) end
+		J.law_off()
 		W.cleanup()
 	end
 
 	local function aircraft_def(model)
 		for _, a in pairs(D.aircraft) do
+			if a.hash == model then return a end
+		end
+		for _, a in ipairs(D.other_helis) do
 			if a.hash == model then return a end
 		end
 		local kind = W.kind_of(model)
@@ -180,12 +237,27 @@ return function(host)
 		host.objective(text)
 	end
 	local function insert_leg(leg) table.insert(J.c.legs, J.leg_i, leg) begin_leg(J.leg_i) end
+	local function lose_bonus(name)
+		for k = #J.score.bonus, 1, -1 do
+			if J.score.bonus[k][1] == name then table.remove(J.score.bonus, k) return end
+		end
+	end
+	-- Takes the inserted leg you are on out again, and what it would have earned.
+	local function drop_leg()
+		if not J.leg.extra or not J.c.legs[J.leg_i + 1] then return end
+		if J.leg.bonus then lose_bonus(J.leg.bonus) end
+		table.remove(J.c.legs, J.leg_i)
+		J.leg, J.bar = J.c.legs[J.leg_i], nil
+	end
 
 	local function finish()
 		local c, s = J.c, J.score
 		s.time = J.clock
 		s.health = J.ac and math.min(W.body_health(J.ac), 1) or 1
 		if J.engine_out then J.bonus("Landed on a failing engine", 350) end
+		Boarding.settle(J)
+		local dl = J.deadline
+		if dl and J.clock <= (dl.at or c.budget * dl.f) then J.bonus(dl.label, dl.points) end
 		local streak = store.last_mode == c.mode and (store.streak or 0) + 1 or 0
 		local r = R.settle(c, s, set.pay, R.rank(store.xp or 0), streak)
 		store.last_mode, store.streak = c.mode, streak
@@ -220,14 +292,54 @@ return function(host)
 	end
 
 	-- People ----------------------------------------------------------------------
-	local SERVICE = { deboard = "Everyone off", unload = "Unloading freight", data = "Handing over the data", medical = "Paramedics aboard", load = "Loading up", debrief = "Debrief" }
+	local SERVICE = { deboard = "Everyone off", unload = "Unloading freight", data = "Handing over the data", fuel = "Refueling", medical = "Paramedics aboard", load = "Loading up", debrief = "Debrief" }
 	local function service(leg)
 		J.phase, J.t = "service", 0
 		no_ask()
-		J.serve, J.service_elapsed = leg, 0
+		J.serve, J.service_elapsed, J.met = leg, 0, nil
 		if leg.act == "deboard" then
 			for _, g in ipairs(J.guests or {}) do
 				if W.valid(g.ped) and W.sitting(g.ped, J.ac) then W.leave(g.ped, J.ac) end
+			end
+		end
+		-- The hospital sends somebody out to meet the patient.
+		J.nurse = nil
+		local client = J.c.client
+		local role = leg.act == "deboard" and (J.c.patient and "emt" or client and #J.guests > 0 and #J.guests < 4 and (J.c.mode == "vip" and "assistant" or "valet")) or leg.act == "fuel" and #J.guests < 4 and "ground"
+		J.meet_line = leg.act == "deboard" and client and #J.guests > 0 and { client.label, client.bye } or nil
+		if role then
+			local x, y, z, h = Scenes.place(J.ac, J.def.size, role == "emt" and 14 or 10, 1, 0, false)
+			if x then
+				local c = J.c
+				table.insert(J.pending, W.spawn("ped", D.people[role], x, y, z + 1, h, function(p)
+					if not p then return end
+					if J.c ~= c or J.phase ~= "service" then W.delete(p, "ped") return end
+					W.calm(p)
+					J.nurse = p
+					table.insert(J.guests, { ped = p })
+					if role == "emt" then J.say("Paramedic", "We've got him from here. Good flying.")
+					elseif role == "ground" then W.approach(p, J.ac, math.max(2.5, J.def.size * 0.4), 1.4) end
+				end))
+			end
+		end
+	end
+	local function meet_tick()
+		if J.c.client and not J.nurse and not J.met and J.service_elapsed > 4 then
+			-- nobody to meet them: they head off on their own
+			J.met = true
+			for _, g in ipairs(J.guests) do if W.valid(g.ped) and not W.sitting(g.ped, J.ac) then W.wander(g.ped) end end
+		end
+		if J.meet_line and J.service_elapsed > 3 then
+			J.say(J.meet_line[1], J.meet_line[2])
+			J.meet_line = nil
+		end
+		if J.nurse and not J.met and J.service_elapsed > 2.4 then
+			J.met = true
+			for _, g in ipairs(J.guests) do
+				if (g.hurt or J.c.client and g.seat) and W.valid(g.ped) and W.valid(J.nurse) then
+					W.approach(J.nurse, g.ped, 1.5, 2)
+					if not W.sitting(g.ped, J.ac) then W.approach(g.ped, J.nurse, 1.2, 1) end
+				end
 			end
 		end
 	end
@@ -235,10 +347,25 @@ return function(host)
 		if J.service_elapsed > 45 then J.fail("Ground service timed out.", true) return end
 		if W.speed(J.ac) > 3 then J.t = 0 J.line = "Hold still." return end
 		J.line = SERVICE[J.serve.act] or "On the ground"
-		J.bar = { math.min(1, J.t / 4.5), J.line, nil }
-		if J.t < 4.5 then return end
+		local long = J.serve.act == "deboard" and (J.c.patient or J.c.client and #J.guests > 0) and 7.5 or J.serve.act == "fuel" and 7.5 or 4.5
+		J.bar = { math.min(1, J.t / long), J.line, nil }
+		if J.serve.act == "deboard" then meet_tick() end
+		if J.t < long then return end
 		J.bar = nil
-		if J.serve.act == "deboard" then
+		if J.serve.act == "fuel" then
+			-- the fueller goes back to work, the passengers stay
+			for i = #J.guests, 1, -1 do
+				if J.guests[i].ped == J.nurse then table.remove(J.guests, i) end
+			end
+			if J.nurse then
+				if W.valid(J.nurse) then W.wander(J.nurse) end
+				W.release(J.nurse)
+				J.nurse = nil
+			end
+		elseif J.serve.act == "deboard" then
+			if J.c.client then
+				for _, g in ipairs(J.guests) do if W.valid(g.ped) and not W.sitting(g.ped, J.ac) then W.wander(g.ped) end end
+			end
 			-- Released passengers are under the game AI once off the aircraft.
 			guests_out(false)
 		end
@@ -314,7 +441,7 @@ return function(host)
 			local l = J.leg
 			J.say("Tower", "Your gear light looks unsafe. Fly past low so we can look.")
 			J.bonus("Tower fly-by", 150)
-			insert_leg({ t = "fly", name = "Tower fly-by", x = l.x, y = l.y, z = l.z, r = 520, max_agl = 150, extra = true, done = "Gear looks down from here. Cleared to land." })
+			insert_leg({ t = "fly", name = "Tower fly-by", x = l.x, y = l.y, z = l.z, r = 520, max_agl = 150, extra = true, bonus = "Tower fly-by", done = "Gear looks down from here. Cleared to land." })
 			return {}
 		end,
 		tick = function() return true end,
@@ -323,10 +450,10 @@ return function(host)
 		start = function()
 			if J.leg.t ~= "land" then return nil end
 			local l = J.leg
-			J.say("Tower", "Runway's busy. Hold near the field, above 120 meters.")
+			J.say("Tower", "Runway's busy. Circle the airfield above " .. host.alt(120) .. " and wait for clearance.")
 			J.bonus("Held for traffic", 100)
 			J.c.budget = J.c.budget + 60
-			insert_leg({ t = "orbit", name = "Hold: " .. l.name, x = l.x, y = l.y, z = l.z, r = 1700, secs = 35, extra = true, min_agl = 110, done = "Runway's clear. Cleared to land." })
+			insert_leg({ t = "orbit", name = l.name, hold = l.name, x = l.x, y = l.y, z = l.z, r = 1700, secs = 35, extra = true, min_agl = 110, bonus = "Held for traffic", done = "Runway's clear. Cleared to land." })
 			return {}
 		end,
 		tick = function() return true end,
@@ -369,7 +496,10 @@ return function(host)
 		end,
 		tick = function() return true end,
 	}
+	Situations.install(J, EV, host, { insert_leg = insert_leg, drop_leg = drop_leg, begin_leg = begin_leg })
 	J.EV = EV
+	-- What a low run has to deal with while it is down low. Everything else needs some height.
+	local DOWN_LOW = { patrol = true, drop = true, shift = true }
 
 	local function events_tick(dt)
 		if J.event then
@@ -384,10 +514,14 @@ return function(host)
 			return
 		end
 		J.quiet = (J.quiet or 0) - dt
-		local q = J.queue_events and J.queue_events[1]
-		if not q or J.quiet > 0 or not J.T.air or J.T.agl < 60 or J.leg.t == "escort" or J.leg.extra then return end
-		if J.progress < q.at then return end
-		table.remove(J.queue_events, 1)
+		if not J.queue_events or J.quiet > 0 or not J.T.air or J.leg.t == "escort" or J.leg.extra or J.leg.initial then return end
+		local q, at
+		for i, w in ipairs(J.queue_events) do
+			if not EV[w.id].ready or EV[w.id].ready() then q, at = w, i break end
+		end
+		if not q or J.progress < q.at or J.T.agl < (J.leg.low and DOWN_LOW[q.id] and 10 or 60) then return end
+		table.remove(J.queue_events, at)
+		if q.situation then J.last_air = q.id vise.log("flight_deck: situation " .. q.id) end
 		local ok, data = pcall(EV[q.id].start)
 		if ok and data then J.event = { id = q.id, data = data }
 		elseif not ok then vise.log("flight_deck: event " .. q.id .. ": " .. tostring(data)) end
@@ -397,13 +531,14 @@ return function(host)
 	local function low_run(leg, dt)
 		local s = J.c.start
 		local out = d2(J.T.x, J.T.y, s.x, s.y) > (s.r or 600) * 1.2 and d2(J.T.x, J.T.y, leg.x, leg.y) > leg.r * 1.2
-		if J.T.air and out and J.T.agl > 70 then J.heat = J.heat + dt * 0.045 else J.heat = math.max(0, J.heat - dt * 0.03) end
+		if J.T.air and out and J.T.agl > 70 then J.heat = J.heat + dt * 0.045 * (Goods.radar(J.c)) else J.heat = math.max(0, J.heat - dt * 0.03) end
 		J.score.heat = math.max(J.score.heat or 0, J.heat)
 		if J.heat > 0.5 and not J.warned then J.warned = true J.say("Fixer", "You're showing up on radar. Get down on the deck!") end
 		if J.heat >= 1 and not J.busted then
 			J.busted = true
-			if J.cleared then W.police_ignore(false) J.cleared = nil end
-			W.wanted(3)
+			J.law_off()
+			local _, stars = Goods.radar(J.c)
+			W.wanted(stars)
 			J.say("Fixer", "They've made you. Lose them before you land.")
 		end
 	end
@@ -440,7 +575,9 @@ return function(host)
 			end
 		end
 		if leg.t == "escort" then
-			J.line = J.escort and J.escort.state == "wait" and "Get airborne. The cargo plane joins above 60 meters." or "Protect " .. leg.name
+			J.line = J.escort and J.escort.state == "wait" and J.c.escort == "plane" and "Climb above " .. host.alt(61) .. ". The plane joins you there." or "Protect " .. leg.name
+			local who, near = Escort.status(J)
+			if who then J.line = who .. (near and ", nearest " .. host.dist(near) or " inbound") end
 			if Escort.tick(J, dt) == "done" then
 				local e = J.escort
 				J.score.hull = math.max(0, e.hull)
@@ -455,6 +592,15 @@ return function(host)
 		end
 		local dist = d2(T.x, T.y, leg.x, leg.y)
 		J.dist = dist
+		-- Landed at the field instead of flying the extra bit first: that part is over, and so is its bonus.
+		local after_it = leg.extra and leg.t ~= "land" and J.c.legs[J.leg_i + 1]
+		if after_it and after_it.t == "land" and not T.air and T.speed < 1.6 and d2(T.x, T.y, after_it.x, after_it.y) < after_it.r then
+			if leg.bonus then lose_bonus(leg.bonus) end
+			J.bar = nil
+			J.say("Tower", "You're down already. Carry on.")
+			next_leg()
+			return
+		end
 		J.progress = R.clamp(1 - dist / J.leg_total, 0, 1)
 		if leg.low then low_run(leg, dt) end
 		if leg.t == "fly" then
@@ -463,22 +609,23 @@ return function(host)
 				if leg.max_agl and T.agl > leg.max_agl then J.line = "Lower. Under " .. host.alt(leg.max_agl)
 				elseif leg.min_agl and T.agl < leg.min_agl then J.line = "Higher. Above " .. host.alt(leg.min_agl)
 				else
-					if leg.done then J.say("Tower", leg.done) end
+					if leg.done then J.say(leg.from or "Tower", leg.done) end
 					if J.c.mode == "storm" then W.lightning() J.flash = { "Reading taken", 3 } end
 					next_leg()
 					return
 				end
 			end
 		elseif leg.t == "orbit" then
-			J.line = "Circle " .. leg.name
+			local place = leg.hold or leg.name
+			J.line = "Fly to " .. place .. " and circle it"
 			local inside = dist < leg.r and T.air
 			if inside and leg.max_agl and T.agl > leg.max_agl then J.line = "Lower, so they can see. Under " .. host.alt(leg.max_agl)
-			elseif inside and leg.min_agl and T.agl < leg.min_agl then J.line = "Higher. Above " .. host.alt(leg.min_agl)
+			elseif inside and leg.min_agl and T.agl < leg.min_agl then J.line = "Climb above " .. host.alt(leg.min_agl)
 			elseif inside then
 				J.hold = J.hold + dt
-				J.line = "Stay near " .. leg.name
+				J.line = "Circling. " .. math.max(0, math.ceil(leg.secs - J.hold)) .. " seconds left"
 			end
-			J.bar = { math.min(1, J.hold / leg.secs), leg.name, nil }
+			J.bar = { math.min(1, J.hold / leg.secs), "Circle " .. place, nil }
 			if J.hold >= leg.secs then
 				J.bar = nil
 				if leg.done then J.say("Tower", leg.done) end
@@ -516,7 +663,18 @@ return function(host)
 		if not W.valid(J.ac) or not W.read(J.ac, J.T, 0) then J.fail("No aircraft position.", true) return end
 		J.score = { comfort = 100, bonus = {} }
 		J.clock, J.heat, J.progress, J.quiet = 0, 0, 0, 10
-		J.queue_events = R.schedule(J.c.events, rnd)
+		local list, ours = {}, {}
+		for _, id in ipairs(J.c.events) do table.insert(list, id) end
+		for _, id in ipairs(J.sit and J.sit.air or {}) do ours[id] = true table.insert(list, math.floor(rnd() * (#list + 1)) + 1, id) end
+		J.queue_events = R.schedule(list, rnd)
+		for _, q in ipairs(J.queue_events) do
+			q.situation = ours[q.id]
+			q.at = EV[q.id].at or q.at
+		end
+		table.sort(J.queue_events, function(a, b) return a.at < b.at end)
+		local client = J.c.client
+		if client and client.wants == "fast" then J.deadline = { f = 0.9, label = client.label .. " on time", points = 160 }
+		elseif client then J.promise = { (client.family and "Family" or client.label) .. "'s tip", 160, 88 } end
 		local w = D.weather[J.c.weather]
 		if set.weather then W.weather(w, 25) end
 		if J.def.kind == "plane" then W.chop(J.ac, w.chop) end
@@ -524,27 +682,63 @@ return function(host)
 		J.leg_i = 0
 		next_leg()
 	end
+	-- You brought or found an aircraft of the right kind: fly the contract with it. True when it is taken on.
+	local function own_ride(me)
+		local c, s = J.c, J.c.start
+		local v = W.vehicle_of(me)
+		if not v or v == J.ac or c.mode == "passenger" or W.driver(v) ~= me then return false end
+		local def, need = aircraft_def(W.model(v)), D.aircraft[c.aircraft[1]]
+		if not def or def.kind ~= need.kind or def.big or need.big then return false end
+		local x, y, z = W.pos(v)
+		if not x then return false end
+		if J.ac then
+			host.unblip("ac")
+			W.release(J.ac)
+		end
+		no_ask()
+		J.search, J.marker, J.stage_hint = nil, nil, nil
+		J.ac, J.def = v, def
+		W.read(v, J.T, 0)
+		local there = not W.in_air(v) and d2(x, y, s.x, s.y) <= (s.r or 45) and (c.start_kind ~= "roof" or math.abs(z - s.z) < 15)
+		if there then
+			host.unblip("goal")
+			Departure.begin(J, start_flight)
+		else
+			-- the first leg is to go and pick them up
+			table.insert(c.legs, 1, { t = "land", name = s.name, x = s.x, y = s.y, z = s.z, r = s.r or 45, place = s.id, initial = true, act = c.pax > 0 and "board" or "load" })
+			start_flight()
+		end
+		vise.log("flight_deck: using the pilot's own " .. def.label)
+		return true
+	end
 	local function got_aircraft(h, def)
 		J.ac, J.def, J.spawning = h, def, false
 		host.blip_entity("ac", h, "goal")
 		host.unblip("goal")
 		go("board")
 		host.objective("Your **" .. def.label .. "** is ready. Get in.")
+		Party.begin(J)
 	end
 
+	local realign
 	local function bring(spot, saved_key, after)
 		J.spawning = true
 		local first = D.aircraft[J.c.aircraft[1]]
-		local lift = LIFT[first.size] or 1.5
+		local lift = first.lift or LIFT[first.size] or 1.5
 		local c = J.c
 		table.insert(J.pending, W.spawn("vehicle", hashes(J.c.aircraft), spot.x, spot.y, spot.z + lift, spot.h or 0, function(h, why)
 			if J.c ~= c then W.delete(h, "vehicle") return end
 			if not W.valid(h) then
 				J.spawning = false
+				if why == "runway no longer clear" then
+					realign("Something moved into the spot. Line up again.")
+					goal(c.start.x, c.start.y, c.start.z, c.start.name, true)
+					return
+				end
 				J.fail("The game would not bring an aircraft (" .. tostring(why) .. ").", true)
 				return
 			end
-			W.call("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", h, true, 0, false)
+			J.settle = { down = W.set_down(h, spot.z), armed = c.mode == "escort" and W.arm(h, D.armed, math.floor(rnd() * 7)) }
 			if saved_key then
 				store.stands = store.stands or {}
 				store.stands[saved_key] = { x = spot.x, y = spot.y, z = spot.z, h = spot.h or 0 }
@@ -579,7 +773,7 @@ return function(host)
 	end
 
 	local ride_start
-	local function realign(reason)
+	realign = function(reason)
 		J.bar, J.runway, J.marker = nil, nil, nil
 		go("travel")
 		if reason then
@@ -588,10 +782,33 @@ return function(host)
 		end
 	end
 
+	local function use_spot(spot)
+		J.force, J.aiming, J.marker = nil, nil, nil
+		vise.log(string.format("flight_deck: runway %s x=%.1f y=%.1f z=%.1f heading=%.4f rad", J.c.start.id, spot.x, spot.y, spot.z, spot.h))
+		if J.c.mode == "passenger" then ride_start(spot) return end
+		go("stage")
+		host.unblip("goal")
+		bring(spot)
+	end
+	-- A spot the check did not like can still be used, from the same place and facing the same way.
+	local function insisting(aim)
+		local f = J.force
+		if f and d2(aim.x, aim.y, f.x, f.y) < 8 and math.cos(aim.h - f.h) > 0.98 then return f.spot end
+		return nil
+	end
+
 	local function check_runway()
 		local me = W.player()
 		local aim, why = Runway.aim(me, J.c.start)
 		if not aim then return false, why end
+		local anyway = insisting(aim)
+		if anyway then
+			if not anyway.guard() then J.force = nil return false, "A vehicle is in the way. Move along the runway." end
+			vise.log("flight_deck: runway used at the pilot's request")
+			use_spot(anyway)
+			return true
+		end
+		J.force, J.aimed = nil, { x = aim.x, y = aim.y, h = aim.h }
 		J.aiming, J.marker = nil, nil
 		go("stage")
 		J.runway = Runway.scan(aim, D.aircraft[J.c.aircraft[1]].run)
@@ -625,20 +842,26 @@ return function(host)
 
 	local function stage_tick(dt)
 		if J.spawning then J.line = "Your aircraft is on its way" return end
+		if not J.runway and own_ride(W.player()) then return end
 		if J.runway then
 			local done, reason = J.runway.step()
 			if not done then
 				J.bar = { J.runway.progress, "Takeoff path" }
+				J.line = J.runway.busy and "Waiting for traffic to move" or "Checking runway clearance"
 				return
 			end
-			local spot = J.runway.best
+			local scan = J.runway
+			local spot, aimed = scan.best, J.aimed
+			if scan.unloaded then vise.log(string.format("flight_deck: runway ground not loaded past %d m, %s", scan.unloaded, spot and "accepted" or "refused")) end
+			if scan.fallback then reason = reason .. " Realign, or hold again to use it anyway." end
 			realign(reason)
-			if not spot then return end
-			vise.log(string.format("flight_deck: runway %s x=%.1f y=%.1f z=%.1f heading=%.4f rad", J.c.start.id, spot.x, spot.y, spot.z, spot.h))
-			if J.c.mode == "passenger" then ride_start(spot) return end
-			go("stage")
-			host.unblip("goal")
-			bring(spot)
+			if spot then
+				if scan.traffic then host.note("Aircraft ahead. Let it clear before you roll.")
+				elseif scan.short then host.note("Short strip: about " .. scan.short .. " m. Use full power.") end
+				use_spot(spot)
+			elseif scan.fallback then
+				J.force = { x = aimed.x, y = aimed.y, h = aimed.h, spot = scan.fallback }
+			end
 			return
 		end
 		local s = J.search
@@ -661,6 +884,37 @@ return function(host)
 	end
 
 	-- Rooftops --------------------------------------------------------------------
+	-- A helicopter already standing on the roof, with nobody at the controls.
+	local function parked_heli(roof)
+		local best, def, bd = nil, nil, 1e9
+		for _, v in ipairs((W.near(roof.x, roof.y, roof.z, 45, 2))) do
+			local x, y, z = W.pos(v)
+			local a = x and math.abs(z - roof.z) < 15 and aircraft_def(W.model(v)) or nil
+			if a and a.kind == "heli" and not W.driver(v) and W.driveable(v) then
+				local d = d2(x, y, roof.x, roof.y)
+				if d < bd then best, def, bd = v, a, d end
+			end
+		end
+		return best, def
+	end
+	-- The roof is no use: carry on from the nearest other one instead of ending the contract.
+	local function other_roof()
+		local c, old = J.c, J.c.start
+		local last = c.legs[#c.legs].place
+		J.moves = (J.moves or 0) + 1
+		local new = J.moves <= 2 and R.nearest(D.roofs, old.x, old.y, 1, function(f)
+			return f.id ~= old.id and f.id ~= last and not (store.bad or {})[f.id]
+		end)[1]
+		if not new then J.fail("No room for a helicopter on " .. old.name .. ". Fly one there yourself, or pick another job.", true) return end
+		c.start = new
+		c.title = new.name .. " to " .. c.legs[#c.legs].name
+		vise.log("flight_deck: no room on " .. old.id .. ", moved to " .. new.id)
+		goal(new.x, new.y, new.z, new.name, true)
+		go("travel")
+		host.note("No room on that roof. Pickup moved to " .. new.name .. ".")
+	end
+	-- Search passes: a proper pad first, then tighter and rougher ones.
+	local PASSES = { { nil, 0.6 }, { 6, 1.0 }, { 4, 1.5 } }
 	local function roof_up()
 		local me = W.player()
 		local c = J.c
@@ -674,59 +928,84 @@ return function(host)
 			if W.player() ~= me then J.fail("Player changed.", true) return end
 			hold_player(me, ox, oy, oz)
 			W.place(me, roof.x, roof.y, roof.z + 3)
-			local r = { t = 0 }
+			local r = { t = 0, pass = 1 }
 			J.roof = r
 			local def = D.aircraft[c.aircraft[1]]
 			local function out(ok)
 				free_player(not ok)
 				J.roof = nil
+				if ok then
+					-- the clients are up there before the lights come on
+					local t = 0
+					J.roof = { tick = function(dt)
+						t = t + dt
+						if not Party.tick(J, dt) and t < 3.5 then return end
+						J.roof = nil
+						J.show()
+					end }
+					return
+				end
 				J.show()
-				if ok then return end
 				store.bad = store.bad or {}
 				store.bad[roof.id] = true
 				host.save()
-				J.fail("No safe pad on " .. roof.name .. ". It's off the list now.", true)
+				other_roof()
+			end
+			-- Stand the pilot, and the partner, next to the helicopter.
+			local function beside(h, b, size)
+				if W.player() ~= me then J.fail("Player changed.", true) return end
+				local placed, second = false, nil
+				for i = 0, 11 do
+					local a = i * math.pi / 6
+					local px, py = b.x + math.cos(a) * (size + 2), b.y + math.sin(a) * (size + 2)
+					local gz = W.ground(px, py, b.z + 3)
+					if gz and math.abs(gz - b.z) < 0.8 then
+						if not placed then
+							W.place(me, px, py, gz + 1.05)
+							W.face(me, math.atan2(-(b.x - px), b.y - py))
+							placed = true
+							if not mate then break end
+						else
+							second = { x = px, y = py, z = gz + 1.05 }
+							break
+						end
+					end
+				end
+				if not placed then W.seat(me, h, -1) end
+				J.crew.lift(mate, h, second)
+				out(true)
 			end
 			r.tick = function(dt)
 				r.t = r.t + dt
 				W.load_ground(roof.x, roof.y, roof.z)
-				if J.spawning then return end
-				if not r.find then
-					if r.t < 1.5 then return end
-					local saved = (store.stands or {})[roof.id .. ":heli"]
-					local at = saved or roof
-					r.find = W.find_stand({ x = at.x, y = at.y, z = at.z, size = def.size, run = 0, reach = 60, center = true, top = 60, band = 32, tol = 0.6,
-						rings = { 15, 20, 26, 33, 41, 50 } })
-				elseif r.find.step(1) then
-					local b = r.find.best
-					if not b then
-						r.find = nil
-						if r.t > 9 then out(false) end
+				if J.spawning or r.t < 1.5 then return end
+				if not r.looked then
+					r.looked = true
+					local v, d = parked_heli(roof)
+					if v then
+						local x, y, z = W.pos(v)
+						vise.log("flight_deck: using the " .. d.label .. " already on " .. roof.id)
+						W.own(v)
+						got_aircraft(v, d)
+						beside(v, { x = x, y = y, z = W.ground(x, y, z + 1) or z - 1 }, d.size)
 						return
 					end
-					bring(b, roof.id .. ":heli", function(h)
-						if W.player() ~= me then J.fail("Player changed.", true) return end
-						local placed, second = false, nil
-						for i = 0, 11 do
-							local a = i * math.pi / 6
-							local px, py = b.x + math.cos(a) * (def.size + 2), b.y + math.sin(a) * (def.size + 2)
-							local gz = W.ground(px, py, b.z + 3)
-							if gz and math.abs(gz - b.z) < 0.8 then
-								if not placed then
-									W.place(me, px, py, gz + 1.05)
-									W.face(me, math.atan2(-(b.x - px), b.y - py))
-									placed = true
-									if not mate then break end
-								else
-									second = { x = px, y = py, z = gz + 1.05 }
-									break
-								end
-							end
-						end
-						if not placed then W.seat(me, h, -1) end
-						J.crew.lift(mate, h, second)
-						out(true)
-					end)
+				end
+				if not r.find then
+					local saved = (store.stands or {})[roof.id .. ":heli"]
+					local at = r.pass == 1 and saved or roof
+					local p = PASSES[r.pass]
+					r.find = W.find_stand({ x = at.x, y = at.y, z = at.z, size = p[1] or def.size, run = 0, reach = 60, center = true, top = 60, band = 32, tol = p[2],
+						rings = { 12, 15, 20, 26, 33, 41, 50 } })
+				elseif r.find.step(8) then
+					local b = r.find.best
+					r.find = nil
+					if not b then
+						r.pass = r.pass + 1
+						if not PASSES[r.pass] then out(false) end
+						return
+					end
+					bring(b, roof.id .. ":heli", function(h) beside(h, b, def.size) end)
 				end
 			end
 		end)
@@ -810,14 +1089,23 @@ return function(host)
 		J.ask("Skip departure", function() ride.skip = true end)
 	end
 
-	local function ride_prepare()
+	local function ride_prepare(dt)
 		local r = J.ride
+		if r.wheel then
+			local ok = r.wheel.step(dt)
+			if ok then
+				r.wheel = nil
+				Departure.begin(J, ride_launch)
+				J.departure.skip = r.skip
+			elseif ok == false then J.fail("The pilot could not board.", true) end
+			return
+		end
 		if J.t > 50 then J.fail("Gate timed out.", true) return end
 		local spot = r.spot
 		if not spot then return end
 		r.spot = nil
 		local function spawn(keys, last)
-			table.insert(J.pending, W.spawn("vehicle", hashes(keys), spot.x, spot.y, spot.z + (last and 2 or 5.5), spot.h, function(v)
+			table.insert(J.pending, W.spawn("vehicle", hashes(keys), spot.x, spot.y, spot.z + (last and 2 or D.aircraft[keys[1]].lift or 5.5), spot.h, function(v)
 				if J.ride ~= r then W.delete(v, "vehicle") return end
 				if not W.valid(v) then J.fail("No aircraft at the gate.", true) return end
 				r.jet = v
@@ -830,15 +1118,13 @@ return function(host)
 				end
 				J.def = aircraft_def(W.model(v))
 				if not J.def then J.fail("Unknown passenger aircraft.", true) return end
-				W.call("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", v, true, 0, false)
-				W.freeze(v, true)
+				J.settle = { down = W.set_down(v, spot.z), hold = true }
 				table.insert(J.pending, W.spawn("ped", D.people.pilot, spot.x + J.def.size * 0.65, spot.y, spot.z + 1, 0, function(p)
 					if J.ride ~= r then W.delete(p, "ped") return end
 					r.pilot = p
-					if not W.seat(p, v, -1) then J.fail("The pilot could not board.", true) return end
+					if not W.valid(p) then J.fail("The pilot could not board.", true) return end
 					W.calm(p)
-					Departure.begin(J, ride_launch)
-					J.departure.skip = r.skip
+					r.wheel = W.take_wheel(p, v)
 				end))
 			end, spot.guard))
 		end
@@ -892,33 +1178,19 @@ return function(host)
 		if W.in_story() or W.switching() then return false, "Finish the story mission first." end
 		local me = W.player()
 		if not me then return false, "Not ready yet." end
+		if D.aircraft[c.aircraft[1]].big and set.jumbo ~= "any" then
+			c.aircraft = set.jumbo == "small" and { "jet2", "jet" } or { "jet", "jet2" }
+		end
 		vise.log("flight_deck: accept " .. c.mode .. (c.escort and " " .. c.escort or "") .. " from " .. c.start.id)
 		J.c, J.pending, J.guests, J.T = c, {}, {}, {}
 		J.lead = me
 		J.pay, J.leg_i, J.slow, J.story_in, J.read_lost, J.absent = set.pay, nil, 0, 0, 0, 0
 		J.line, J.dist, J.skip_lock = nil, nil, false
+		J.law_wait, J.force, J.moves, J.promise, J.back = 0, nil, 0, nil, nil
 		J.warned, J.busted, J.engine_out, J.event, J.rough, J.flash, J.bar, J.heat, J.score = nil, nil, nil, nil, nil, nil, nil, 0, { comfort = 100, bonus = {} }
 		J.spawning, J.airtime, J.gone = false, 0, 0
-		-- already flying something that fits? then the first leg is to go and pick them up.
-		local v = W.vehicle_of(me)
-		if v and c.mode ~= "passenger" and W.driver(v) == me then
-			local def = aircraft_def(W.model(v))
-			local need = D.aircraft[c.aircraft[1]]
-			if def and def.kind == need.kind and not def.big and not need.big then
-				local s = c.start
-				local x, y = W.pos(v)
-				if not x then J.c = nil return false, "Cannot locate your aircraft." end
-				J.ac, J.def = v, def
-				W.read(v, J.T, 0)
-				if W.in_air(v) or d2(x, y, s.x, s.y) > (s.r or 45) or c.start_kind == "roof" then
-					table.insert(c.legs, 1, { t = "land", name = s.name, x = s.x, y = s.y, z = s.z, r = s.r or 45, place = s.id, initial = true, act = c.pax > 0 and "board" or "load" })
-					start_flight()
-				else
-					Departure.begin(J, start_flight)
-				end
-				return true
-			end
-		end
+		Situations.plan(J, set.situations, rnd)
+		if own_ride(me) then return true end
 		local s = c.start
 		goal(s.x, s.y, s.z, s.name, true)
 		go("travel")
@@ -931,6 +1203,7 @@ return function(host)
 	end
 
 	local function travel_tick(me)
+		if own_ride(me) then return end
 		local c, s = J.c, J.c.start
 		local x, y = W.pos(me)
 		if not x then return end
@@ -939,15 +1212,15 @@ return function(host)
 		if D.aircraft[c.aircraft[1]].big then
 			J.aiming, J.marker = nil, nil
 			if J.dist >= s.r then no_ask() return end
-			if set.clearance and not J.cleared then W.police_ignore(true) J.cleared = true end
 			local a, why = Runway.aim(me, s)
 			J.dist = nil
 			if not a then J.line = why no_ask() return end
 			J.line = "At runway start, face down strip"
 			J.aiming = true
 			J.mark(a.x + a.dx*200, a.y + a.dy*200, a.z+2, "Takeoff direction")
-			if not J.action then
-				J.ask(c.ticket and ("Line up and board $" .. c.ticket) or "Line up jet", function()
+			local label = insisting(a) and "Use this spot anyway" or c.ticket and ("Line up and board $" .. c.ticket) or "Line up jet"
+			if not J.action or J.action.label ~= label then
+				J.ask(label, function()
 					local ok, reason = check_runway()
 					if not ok then host.note(reason) end
 				end)
@@ -957,11 +1230,13 @@ return function(host)
 		local near = J.dist < (c.start_kind == "roof" and 75 or s.meet)
 		if not near then no_ask() return end
 		if c.start_kind == "roof" then
-			J.line = "Take the elevator to the roof"
+			local _, _, z = W.pos(me)
+			local up = z and math.abs(z - s.z) < 15
+			J.line = up and "Get in a helicopter, or call one" or "Take the elevator to the roof"
+			local label = up and "Call a helicopter" or "Elevator to the roof"
 			if W.vehicle_of(me) then J.line = "Get out and take the elevator" no_ask()
-			elseif not J.action then J.ask("Elevator to the roof", roof_up) end
+			elseif not J.action or J.action.label ~= label then J.ask(label, roof_up) end
 		else
-			if set.clearance and not J.cleared then W.police_ignore(true) J.cleared = true end
 			go("stage")
 			host.unblip("goal")
 			J.marker = nil
@@ -977,11 +1252,12 @@ return function(host)
 		if x and ax and d2(x, y, ax, ay) < J.def.size + 14 then W.seat(p, J.ac, -1) end
 	end
 
-	local function board_tick(me)
+	local function board_tick(me, dt)
+		if own_ride(me) then return end
+		Party.tick(J, dt)
 		if not W.valid(J.ac) or not W.driveable(J.ac) then J.fail("Your aircraft was wrecked before take-off.") return end
 		if W.vehicle_of(me) == J.ac and W.driver(J.ac) == me then
 			no_ask()
-			if set.clearance and not J.cleared then W.police_ignore(true) J.cleared = true end
 			Departure.begin(J, start_flight)
 			return
 		end
@@ -991,11 +1267,46 @@ return function(host)
 		J.dist = d2(x, y, ax, ay)
 		J.mark(ax, ay, az + 4, J.def.label)
 		J.line = "Get in the " .. J.def.label
+		if J.settle then
+			J.line = "Your " .. J.def.label .. " is being set down"
+			no_ask()
+			return
+		end
 		if J.dist < J.def.size + 14 and not W.vehicle_of(me) then
 			if not J.action then J.ask("Take the controls", take_controls) end
 		else
 			no_ask()
 		end
+	end
+
+	-- A passenger at the controls: back to a seat with them, and you get yours. True while it is being sorted out.
+	local function win_back(me, dt)
+		local thief = W.driver(J.ac)
+		local b = J.back
+		local guest = false
+		for _, g in ipairs(J.guests or {}) do if g.ped == thief then guest = true end end
+		if not b then
+			if not guest then return false end
+			b = { t = 0, wait = 0 }
+			J.back = b
+			vise.log("flight_deck: a passenger took the controls, putting you back")
+			J.say("Dispatch", "Hey! Hands off the controls!")
+		end
+		b.t, b.wait = b.t + dt, b.wait - dt
+		J.line = "Taking the controls back"
+		if b.t > 6 or thief and not guest then J.back = nil return false end
+		if b.wait > 0 then return true end
+		b.wait = 0.3
+		if thief then
+			local seat
+			for i = 0, W.seats(J.ac) - 1 do if W.seat_free(J.ac, i) then seat = i break end end
+			if seat then W.seat(thief, J.ac, seat)
+			else
+				for i = #J.guests, 1, -1 do if J.guests[i].ped == thief then table.remove(J.guests, i) end end
+				W.delete(thief, "ped")
+			end
+		else W.seat(me, J.ac, -1) end
+		return true
 	end
 
 	-- The tick --------------------------------------------------------------------
@@ -1055,14 +1366,28 @@ return function(host)
 		J.story_in = J.story_in - dt
 		if J.story_in <= 0 then
 			J.story_in = 0.5
-			if W.in_story() or W.switching() then J.fail("Story mission or character switch.", true) return end
+			local story = W.in_story()
+			if story or W.switching() then
+				J.fail(story and "A story mission started." or "Character switch.", true)
+				return
+			end
+		end
+		if J.settle then
+			local s = J.settle
+			-- once the pilot has the controls it is theirs, unless it is a jet they ride in
+			if J.phase == "fly" or J.phase == "ride" or (s.down.t > 1 and not s.hold and W.driver(s.down.v) == me) then J.settle = nil
+			elseif s.down.step(dt) then
+				J.settle = nil
+				if s.hold and W.valid(s.down.v) then W.freeze(s.down.v, true) end
+				if s.armed and W.valid(s.down.v) then vise.log("flight_deck: military kit fitted, weapons " .. (W.has_weapons(s.down.v) and "yes" or "no")) end
+			end
 		end
 		if J.roof and J.roof.tick then J.roof.tick(dt) return end
 		local p = J.phase
 		if p == "travel" then travel_tick(me) return
 		elseif p == "stage" then stage_tick(dt) return
-		elseif p == "board" then board_tick(me) return
-		elseif p == "depart" then if not J.on_black then ride_prepare() end return
+		elseif p == "board" then board_tick(me, dt) return
+		elseif p == "depart" then if not J.on_black then ride_prepare(dt) end return
 		elseif p == "ride" then ride_tick(dt, me) return
 		elseif p == "load" then Departure.tick(J, dt, me) return
 		elseif p ~= "fly" and p ~= "service" then return end
@@ -1074,7 +1399,14 @@ return function(host)
 			return
 		end
 		J.read_lost = 0
+		if W.driver(J.ac) ~= me and win_back(me, dt) then return end
 		if W.vehicle_of(me) ~= J.ac then
+			-- Up and about in the cabin while it flies is not leaving it.
+			local mx, my, mz = W.pos(me)
+			if J.T.air and mx and d2(mx, my, J.T.x, J.T.y) < J.def.size + 4 and math.abs(mz - J.T.z) < 9 then
+				J.line = W.driver(J.ac) and "You're in the cabin" or "Nobody is flying. Take the controls!"
+				return
+			end
 			J.gone = J.gone + dt
 			J.line = "Get back to the aircraft (" .. math.max(0, math.ceil(45 - J.gone)) .. ")"
 			if J.gone > 45 then J.fail("You abandoned the aircraft.") return end
@@ -1084,6 +1416,7 @@ return function(host)
 			end
 			return
 		end
+		J.back = nil
 		if J.gone > 0 then J.gone = 0 no_ask() end
 		if p == "service" then J.service_elapsed = J.service_elapsed + dt service_tick()
 		else fly_tick(dt) end
@@ -1098,12 +1431,13 @@ return function(host)
 		v.line = J.flash and J.flash[1] or J.line
 		v.dist = (J.phase == "fly" or J.phase == "travel" or J.phase == "ride" or J.phase == "board") and J.dist or nil
 		v.fly = J.phase == "fly" or J.phase == "ride"
+		if J.blind and v.fly then v.fly, v.dist = false, nil end
 		v.leg = J.phase == "fly" and #c.legs > 1 and (J.leg_i .. "/" .. #c.legs) or nil
 		if J.bar then v.bar = { J.bar[1], J.bar[2] }
 		elseif J.phase == "fly" then
 			if J.escort and J.escort.state == "run" then v.bar = { math.max(0, J.escort.hull), J.leg.name, warn = J.escort.hull < 0.4 }
 			elseif J.leg.low then v.bar = { math.min(1, J.heat), "Radar", warn = J.heat > 0.5 }
-			elseif R.TERMS[c.mode].comfort > 0 then v.bar = { J.score.comfort / 100, "Comfort", warn = J.score.comfort < 55 } end
+			elseif R.comfort(c) > 0 then v.bar = { J.score.comfort / 100, c.mode == "cargo" and "Load condition" or "Comfort", warn = J.score.comfort < 55 } end
 		end
 		return v
 	end

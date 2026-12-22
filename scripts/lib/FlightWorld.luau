@@ -86,8 +86,33 @@ function W.seat(ped, v, i)
 	return true
 end
 function W.sitting(ped, v) return call("PED::IS_PED_SITTING_IN_VEHICLE", "h,h->b", ped, v) == true end
-function W.approach(ped, v, distance)
-	call("TASK::TASK_GO_TO_ENTITY", "h,h,i32,f32,f32->", ped, v, 6500, distance, 1.2)
+-- Turns a plain Buzzard into the military one. kit: which of the military kits, any number.
+function W.arm(v, armed, kit)
+	if not W.valid(v) or W.model(v) ~= armed.model then return false end
+	call("VEHICLE::_APPLY_VEHICLE_PRESET_BY_HASH", "h,u32->", v, armed.kits[(kit or 0) % #armed.kits + 1])
+	return true
+end
+function W.has_weapons(v) return call("VEHICLE::DOES_VEHICLE_HAVE_WEAPONS", "h->b", v) == true end
+-- Puts somebody at the controls. The game shows a seat change a frame or more later, so never check it on the spot:
+-- step this until it says true (in control) or false (it did not work).
+function W.take_wheel(ped, v)
+	local s = { t = 0, again = 0 }
+	function s.step(dt)
+		s.t = s.t + dt
+		if not W.valid(ped) or not W.valid(v) then return false end
+		if W.driver(v) == ped then return true end
+		if s.t > 7 then return false end
+		s.again = s.again - dt
+		if s.again <= 0 then
+			s.again = 1.2
+			W.seat(ped, v, -1)
+		end
+		return nil
+	end
+	return s
+end
+function W.approach(ped, v, distance, pace)
+	call("TASK::TASK_GO_TO_ENTITY", "h,h,i32,f32,f32->", ped, v, pace and 9000 or 6500, distance, pace or 1.2)
 end
 function W.shut(v) call("VEHICLE::SET_VEHICLE_DOORS_SHUT", "h,b->", v, false) end
 function W.seat_free(v, i) return call("VEHICLE::IS_VEHICLE_SEAT_FREE", "h,i32->b", v, i) == true end
@@ -99,6 +124,36 @@ function W.set_engine_health(v, f) call("VEHICLE::SET_VEHICLE_ENGINE_HEALTH", "h
 function W.body_health(v) return call("VEHICLE::GET_VEHICLE_BODY_HEALTH", "h->f32", v) or 1 end
 function W.in_air(v) return call("ENTITY::IS_ENTITY_IN_AIR", "h->b", v) == true end
 function W.in_water(v) return call("ENTITY::IS_ENTITY_IN_WATER", "h->b", v) == true end
+-- Sets a fresh vehicle on its wheels at ground height gz. The game's own "on ground" call only settles one that is already
+-- at the ground, and a new one can hang where it was made, so it is pressed down until it stops sinking, and lowered by
+-- hand if it will not move. Step it a few times a second; true when it is down.
+-- Do not measure the model with GET_MODEL_DIMENSIONS here: on a model that was just spawned it can crash the game.
+local function on_wheels(v) call("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", v, false, 0, false) end
+function W.set_down(v, gz)
+	local s = { v = v, t = 0, calm = 0 }
+	call("PHYSICS::ACTIVATE_PHYSICS", "h->", v)
+	function s.step(dt)
+		s.t = s.t + dt
+		if not W.valid(v) then return true end
+		local x, y, z = W.pos(v)
+		if not x then return s.t > 8 end
+		if s.z and s.z - z < 0.03 then s.calm = s.calm + 1 else s.calm = 0 end
+		s.z = z
+		if (s.calm >= 2 or s.lowered) and W.in_air(v) and z > gz + 0.8 and s.t < 8 then
+			W.place(v, x, y, z - 0.25)
+			s.lowered = (s.lowered or 0) + 0.25
+			return false
+		end
+		if s.calm >= 2 or s.t > 8 then
+			on_wheels(v)
+			vise.log(string.format("flight_deck: set down %.2f m above the ground in %.1f s, lowered %.2f", z - gz, s.t, s.lowered or 0))
+			return true
+		end
+		W.push(v, 0, 0, -2)
+		return false
+	end
+	return s
+end
 function W.push(v, dx, dy, dz) call("ENTITY::SET_ENTITY_VELOCITY", "h,v3->", v, dx, dy, dz) end
 
 local function handle_buf(h)
@@ -230,7 +285,10 @@ function W.pump(dt)
 		end
 		q.before = {}
 		local nearby, complete = W.near(q.x, q.y, q.z, 16, q.kind == "vehicle" and 2 or 1)
-		if not complete then finish(q, nil, "incomplete area check") return end
+		if not complete then
+			if q.t > 16 then finish(q, nil, "incomplete area check") end
+			return
+		end
 		for _, e in ipairs(nearby) do q.before[e] = true end
 		q.phase, q.t, q.retry = "create", 0, nil
 		vise.log("flight_deck: step spawn " .. q.kind .. " " .. q.model)
@@ -293,8 +351,8 @@ function W.water(x, y, z)
 end
 -- True when nothing solid stands between two points.
 local hit, ea, eb, ec = buffer.create(16), buffer.create(16), buffer.create(16), buffer.create(16)
-function W.clear_line(x1, y1, z1, x2, y2, z2, skip)
-	local id = call("SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE", "v3,v3,i32,h,i32->i32", x1, y1, z1, x2, y2, z2, 19, skip or NONE, 7)
+function W.clear_line(x1, y1, z1, x2, y2, z2, skip, flags)
+	local id = call("SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE", "v3,v3,i32,h,i32->i32", x1, y1, z1, x2, y2, z2, flags or 19, skip or NONE, 7)
 	if type(id) ~= "number" or id <= 0 then return false end
 	buffer.fill(hit, 0, 0)
 	local state = call("SHAPETEST::GET_SHAPE_TEST_RESULT", "i32,buf,buf,buf,buf,b->u32", id, hit, ea, eb, ec, false)
@@ -412,7 +470,11 @@ function W.find_stand(o)
 end
 
 -- People and pilots ---------------------------------------------------------------
-function W.enter(ped, v, i) call("TASK::TASK_ENTER_VEHICLE", "h,h,i32,i32,f32,i32->", ped, v, 12000, i, 1.0, 0) end
+function W.enter(ped, v, i, pace) call("TASK::TASK_ENTER_VEHICLE", "h,h,i32,i32,f32,i32->", ped, v, 25000, i, pace or 1.0, 0) end
+-- The game's own injured walk, drunk walk and wounds.
+function W.limp(ped, amount) call("PED::_FAKE_SET_PED_LOCO_INJURED", "h,b,f32->", ped, true, amount) end
+function W.stagger(ped, amount) call("PED::_SET_PED_DRUNKNESS", "h,b,f32->", ped, true, amount) end
+function W.wound(ped, pack, amount) call("PED::APPLY_PED_DAMAGE_PACK", "h,u32,f32,f32->", ped, pack, amount, 1.0) end
 function W.leave(ped, v) call("TASK::TASK_LEAVE_VEHICLE", "h,h,i32,h,u64,i32->", ped, v, 0, NONE, 0, 0) end
 function W.wander(ped) call("TASK::TASK_WANDER_STANDARD", "h,f32,i32->", ped, 10, 10) end
 function W.keep(ped) call("PED::SET_PED_KEEP_TASK", "h,b->", ped, true) end
@@ -437,9 +499,38 @@ function W.gear_up(v) call("VEHICLE::CONTROL_LANDING_GEAR", "h,i32->", v, 1) end
 function W.chop(v, f) call("VEHICLE::SET_PLANE_TURBULENCE_MULTIPLIER", "h,f32,b->", v, f, false) end
 
 -- Law, money, story ---------------------------------------------------------------
-function W.police_ignore(on)
+-- Clearance: no stars at all while it is on. Ignoring police alone does not stop the game handing them out.
+-- The cap is global, so the old one is remembered and put back. A cap of 0 belongs to another mod: leave it.
+local shielded, cap = nil, nil
+function W.shield(on)
 	local me = W.player()
-	if me then call("PLAYER::SET_POLICE_IGNORE_PLAYER", "h,b->", me, on) end
+	if on then
+		if not me then return cap end
+		if shielded ~= me then
+			if not shielded then
+				cap = call("PLAYER::GET_MAX_WANTED_LEVEL", "->i32")
+				if cap and cap <= 0 then cap = nil end
+			end
+			shielded = me
+			call("PLAYER::SET_POLICE_IGNORE_PLAYER", "h,b->", me, true)
+		end
+		if (call("PLAYER::GET_PLAYER_WANTED_LEVEL", "h->i32", me) or 0) > 0 then
+			call("PLAYER::CLEAR_PLAYER_WANTED_LEVEL", "h->", me)
+		end
+		if cap and (call("PLAYER::GET_MAX_WANTED_LEVEL", "->i32") or 0) > 0 then
+			call("PLAYER::SET_MAX_WANTED_LEVEL", "i32->", 0)
+		end
+		return cap
+	end
+	if not shielded then return end
+	if W.valid(shielded) then call("PLAYER::SET_POLICE_IGNORE_PLAYER", "h,b->", shielded, false) end
+	if cap then call("PLAYER::SET_MAX_WANTED_LEVEL", "i32->", cap) end
+	shielded, cap = nil, nil
+end
+function W.shielded() return shielded ~= nil end
+-- After a crash or reload in mid-contract: put back a cap that was never returned.
+function W.restore_cap(old)
+	if call("PLAYER::GET_MAX_WANTED_LEVEL", "->i32") == 0 then call("PLAYER::SET_MAX_WANTED_LEVEL", "i32->", old) end
 end
 function W.wanted(level)
 	local me = W.player()

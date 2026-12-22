@@ -2,6 +2,11 @@
 -- One clock and one manifest for every departure, including pickups.
 local W = require("FlightWorld")
 local D = require("FlightData")
+local Boarding = require("FlightBoarding")
+local Scenes = require("FlightScenes")
+local Party = require("FlightParty")
+local Situations = require("FlightSituations")
+local Goods = require("FlightGoods")
 local A = {}
 
 -- Role at the stand, loading time, checklist and clearance.
@@ -51,44 +56,18 @@ local function manifest(J, d, me)
 		if not d.skip then W.approach(me, v, math.max(4, J.def.size * 0.4)) end
 	end
 	J.crew.reserve(d, v, seats)
+	if not d.pickup and Party.board(J, d, seats) then return true end
 	if d.skip then return true end
-	local limit = J.ride and 3 or 4
-	local function add(role, rider)
-		if #d.people >= limit then return end
-		local seat = rider and table.remove(seats, 1) or nil
-		local i = #d.people + 1
-		local off, side = J.def.size * 0.65 + 4 + i, (i - 2.5) * 1.6
-		local px, py = x + rx * off - ry * side, y + ry * off + rx * side
-		local gz = W.ground(px, py, z + 5)
-		if not gz or math.abs(gz - z) > (J.def.big and 10 or 4) then return end
-		local g = { seat = seat, rider = rider, delay = i <= 2 and 0 or 1.2 }
-		table.insert(d.people, g)
-		local pool = D.people[role]
-		local first = (i - 1) % #pool + 1
-		local models = {pool[first]}
-		for k, model in ipairs(pool) do if k ~= first then table.insert(models, model) end end
-		local q = W.spawn("ped", models, px, py, gz + 1, h + math.pi / 2, function(p)
-			g.done = true
-			if not p then return end
-			if J.departure ~= d or not W.valid(v) or not W.valid(p) then W.delete(p, "ped") return end
-			g.ped = p
-			W.calm(p)
-			if not rider then W.approach(p, v, math.max(3, J.def.size * 0.5)) end
-		end)
-		table.insert(d.requests, q)
-	end
-	local m = c.mode
-	if d.pickup then
-		add("tourist", true)
-		add("emt", false)
-	elseif m == "vip" or m == "charter" then
-		add("vip", true)
-		add("guard", c.pax >= 2)
-		if c.pax > 2 then add("vip", true) end
-		add(d.plan[1], false)
-	else
-		add(d.plan[1], false)
-		for i = 1, math.min(3, c.pax) do add("tourist", true) end
+	-- a late passenger needs a place of their own
+	local limit = (J.ride or d.story and d.story.s.id == "late") and 3 or 4
+	local job = c.low and "low" or c.mode
+	J.last_scene = J.last_scene or {}
+	local key = d.pickup and "pickup" or job
+	local scene = Scenes.pick({ job = job, pickup = d.pickup, pax = c.pax, story = d.story and d.story.s.id, last = J.last_scene[key], family = c.client and c.client.family }, J.rnd)
+	if scene then
+		J.last_scene[key] = scene.id
+		vise.log("flight_deck: scene " .. scene.id)
+		Scenes.cast(J, d, scene, seats, limit)
 	end
 	return true
 end
@@ -100,14 +79,18 @@ function A.begin(J, after, pickup)
 		after = after, pickup = pickup, elapsed = 0, fast = c.patient or c.low }
 	J.departure, J.phase, J.t, J.marker, J.flash = d, "load", 0, nil, nil
 	local dest = c.legs[(J.leg_i or 0) + 1] or c.legs[1]
-	local load = c.low and "Unmarked freight" or c.mode == "cargo" and "Freight" or
+	local load = c.load and not pickup and c.load.label or c.low and "Unmarked freight" or c.mode == "cargo" and "Freight" or
 		c.patient and (pickup and "One patient" or "Medical response") or
 		c.escort and ("Escort / " .. c.escort) or c.mode == "storm" and "Sensor package" or (c.pax .. " passengers")
 	d.brief = { "From  " .. (pickup and J.leg.name or c.start.name), "To  " .. (dest.dest or dest).name,
-		D.weather[c.weather].label .. "   /   " .. load,
+		D.weather[c.weather].label .. ", wind " .. math.floor(D.weather[c.weather].wind * 1.94 + 0.5) .. " kt",
+		load .. (c.load and (c.mode == "cargo" or c.mode == "escort") and "   /   " .. Goods.RISK[c.load.risk] or ""),
 		c.ticket and ("Ticket  $" .. c.ticket) or ("Base pay  $" .. math.floor(c.pay * J.pay + 0.5)) }
 	stage(J, d, "brief", J.ride and "Boarding at the gate" or c.escort and "Mission briefing" or "Departure briefing")
-	J.ask("Skip departure", function() d.skip = true end)
+	function d.offer_skip() J.ask("Skip departure", function() d.skip = true end) end
+	if not J.ride and not pickup then Boarding.plan(d, c.mode, J.rnd, J.level(), J.last_story) end
+	d.offer_skip()
+	if c.load and c.load.line and not pickup then J.say(c.low and "Fixer" or c.mode == "escort" and "Command" or c.patient and "Dispatch" or "Loadmaster", c.load.line) end
 end
 
 local function seated(p, v, seat, force)
@@ -115,7 +98,7 @@ local function seated(p, v, seat, force)
 	if force and W.seat(p, v, seat) then return W.sitting(p, v) end
 	return false
 end
-local function board(J, d, me, force)
+local function board(J, d, me, force, dt)
 	local ready = true
 	if J.ride and not seated(me, d.v, d.seat, force) then
 		if not d.entered and not force and W.seat_free(d.v, d.seat) then
@@ -125,24 +108,11 @@ local function board(J, d, me, force)
 		ready = false
 	end
 	if not J.crew.board(d, d.v, force) then ready = false end
+	if #(d.todo or {}) > 0 then ready = false end
 	for _, g in ipairs(d.people) do
-		if g.rider and not g.seat and not g.sent and d.t >= g.delay and W.valid(g.ped) then
-			-- Some large aircraft expose no usable cabin. Walk each group to the aircraft.
-			g.sent = true
-			W.approach(g.ped, d.v, math.max(3, J.def.size * 0.3))
-		end
-		if g.seat then
-			if not g.done then ready = false
-			elseif g.ped and W.valid(g.ped) and not W.ped_dead(g.ped) then
-				if not seated(g.ped, d.v, g.seat, force) then
-					ready = false
-					if not force and not g.sent and d.t >= g.delay and W.seat_free(d.v, g.seat) then
-						g.sent = true
-						W.enter(g.ped, d.v, g.seat)
-					end
-				end
-			end
-		end
+		if g.late then
+			-- the runner from a boarding story looks after themselves
+		elseif not Scenes.move(J, d, g, dt or 0, force) then ready = false end
 	end
 	return ready
 end
@@ -151,14 +121,20 @@ local function checks(J, d)
 	for _, g in ipairs(d.people) do
 		if g.ped then
 			if g.seat and W.valid(g.ped) and W.sitting(g.ped, d.v) then
-				-- Hand seated cabin passengers back to the game. Keep a weak handle for deboarding.
-				if not J.ride then table.insert(J.guests, {ped = g.ped, seat = g.seat}) end
-				W.release(g.ped)
+				-- Passengers stay ours until they get out. Handed back to the game, one can slide over and take the controls.
+				if J.ride then W.release(g.ped)
+				else
+					W.calm(g.ped)
+					W.keep(g.ped)
+					table.insert(J.guests, { ped = g.ped, seat = g.seat, hurt = g.hurt or g.dizzy })
+				end
 			elseif not g.rider and W.valid(g.ped) then
 				W.wander(g.ped)
 				W.release(g.ped)
-			else
-				W.delete(g.ped, "ped")
+			elseif W.valid(g.ped) then
+				-- no seat for this one: they walk off instead of vanishing in front of you
+				W.wander(g.ped)
+				W.release(g.ped)
 			end
 			g.ped = nil
 		end
@@ -166,12 +142,24 @@ local function checks(J, d)
 	W.shut(d.v)
 	W.engine(d.v, true)
 	stage(J, d, "checks", J.c.mode == "storm" and "Sensors and engine check" or "Doors and engine check")
-	if not d.skip then J.say(J.ride and "Cabin crew" or "Ground", d.plan[3]) end
+	if not d.skip then
+		J.say(J.ride and "Cabin crew" or "Ground", d.plan[3])
+		Boarding.greet(J, d)
+	end
 end
 local function launch(J, d)
 	J.crew.last_call(d.v)
 	J.action, J.departure, J.bar = nil, nil, nil
+	for _, g in ipairs(d.people) do
+		if g.extra and g.ped then
+			if W.valid(g.ped) then W.wander(g.ped) end
+			W.release(g.ped)
+			g.ped = nil
+		end
+	end
 	d.after()
+	Boarding.apply(J, d)
+	if not d.pickup and not J.ride then Situations.apply(J) end
 end
 
 -- Called on the slow job tick. The elapsed deadline never resets when the aircraft moves.
@@ -179,7 +167,7 @@ function A.tick(J, dt, me)
 	local d, c = J.departure, J.c
 	local v = d.v
 	d.t, d.elapsed = d.t + dt, d.elapsed + dt
-	if d.elapsed > 32 then J.fail("Departure timed out. Park before boarding.", true) return end
+	if d.elapsed > 32 + (d.extra or 0) + math.max(0, math.min(d.longest or 0, 24) - 10) then J.fail("Departure timed out. Park before boarding.", true) return end
 	if not W.valid(v) or not W.driveable(v) or W.dead(v) then J.fail("Aircraft unavailable.", true) return end
 	if J.ride then
 		if not W.valid(J.ride.pilot) or W.driver(v) ~= J.ride.pilot then J.fail("The pilot is unavailable.", true) return end
@@ -188,11 +176,20 @@ function A.tick(J, dt, me)
 	if J.ride and boarded and not W.sitting(me, v) then J.fail("You left your seat.", true) return end
 	if W.speed(v) > 2.5 or W.in_air(v) then
 		if not J.ride and (d.step == "clearance" or d.step == "takeoff") then launch(J, d) return end
+		if d.delay and d.step == "checks" and W.in_air(v) and not J.ride then
+			-- off without waiting for the answer
+			table.insert(J.sit.bonus, { "Left without clearance", -100 })
+			J.say("Tower", "You were not cleared for that!")
+			launch(J, d)
+			return
+		end
 		if not boarded then J.line = "Stop for boarding" return end
 	end
+	if d.todo and #d.todo > 0 and not d.skip then Scenes.arrive(J, d) end
+	if d.step ~= "brief" and not boarded then Scenes.speak(J, d, dt) end
 	if d.step == "brief" then
 		if not d.skip and d.t < (d.fast and 1.2 or 3.5) then return end
-		if not d.skip or J.ride then
+		if not d.skip or J.ride or J.party then
 			if not manifest(J, d, me) then J.fail("No safe boarding position.", true) return end
 		end
 		stage(J, d, "walk", J.ride and "Walk to the aircraft" or c.escort and "Meet the ground crew" or "Crew approaching")
@@ -204,18 +201,27 @@ function A.tick(J, dt, me)
 			c.patient and "Medical kit aboard" or c.mode == "storm" and "Fitting sensors" or "Boarding")
 	end
 	if d.step == "boarding" then
-		local force = d.skip or d.t >= 13
-		local ready = board(J, d, me, force)
-		local progress = math.min(ready and 1 or 0.95, d.t / d.plan[2])
+		local held = Boarding.tick(J, d, dt)
+		if d.scene and d.scene.wait and not held then J.line = d.scene.wait end
+		local force = d.skip or d.t >= math.max(d.fast and 6 or 13, math.min(d.longest or 0, 24))
+		local ready = board(J, d, me, force, dt)
+		local progress = math.min(ready and 1 or 0.95, d.t / math.max(d.plan[2], ready and 0 or (d.longest or 0)))
 		J.bar = { progress, c.pax > 0 and (math.floor(c.pax * progress) .. " / " .. c.pax .. " aboard") or J.line }
+		if held and not d.skip then return end
+		-- Somebody put straight into a seat only counts as seated a moment later. Wait for it, or they are sent home.
+		if force and not ready then
+			d.forced = (d.forced or 0) + dt
+			if d.forced < 0.7 then return end
+		end
 		if not force and (not ready or d.t < d.plan[2]) then return end
 		if J.ride and not W.sitting(me, v) then
-			if d.t >= 14 or d.seatRetry then J.fail("Could not confirm your seat.", true)
-			else d.seatRetry = true end
+			d.seatRetry = (d.seatRetry or 0) + 1
+			if d.seatRetry > 4 then J.fail("Could not confirm your seat.", true) end
 			return
 		end
 		checks(J, d)
 	elseif d.step == "checks" and d.t >= (d.fast and 0.8 or 2.2) then
+		if Situations.ground(J, d, dt) then return end
 		stage(J, d, "clearance", c.low and "Strip clear" or "Departure clearance")
 		J.say(c.low and "Fixer" or "Tower", d.plan[4])
 	elseif d.step == "clearance" and d.t >= (d.fast and 0.8 or 2.1) then

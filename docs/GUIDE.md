@@ -36,12 +36,84 @@ The mod only seats, moves and dresses your partner. It never deletes them, and n
 Commercial Airline and Fly as a Passenger run between **Vice City International** and **Mile Zero Air Station**. Mile Zero is a military field. H J Edwards remains open for smaller jobs.
 
 1. Follow the Leonida Air pin to the airport. It marks the field, not a surveyed runway end.
-2. Stand on foot on the painted centerline near one end of the longest clear runway. Turn your character until **Takeoff direction** is centered down the runway. The preview is 200 m ahead.
-3. Hold **Y** or **D-pad Right** for **Line up jet** or the displayed ticket price. Release and stand still. Use **Realign** to stop the check, or cancel the contract from the menu.
-4. If the check passes, the plane appears 52 m ahead, facing the preview. Walk toward it and hold **Take the controls** when prompted. In passenger mode the pilot flies. A failed check lets you line up again without a fare.
-5. Visually check the whole runway before starting the roll. Terrain and obstacle samples cannot identify pavement, guarantee full takeoff distance or exclude moving traffic. If a jet faces the wrong way, cancel and keep the runway line in vise.log for diagnosis.
+2. Stand on foot on the runway near one end and look down it. **Takeoff direction** marks where the jet will point.
+3. Hold **Y** or **D-pad Right** for **Line up jet**, or the ticket price, then stay near that spot.
+4. The jet appears about 50 m ahead of you, or a little further if something is parked there. Walk to it and hold **Take the controls**. As a passenger, the pilot flies.
+5. Look down the runway before you roll. Planes further along don't stop the jet from appearing, so let them clear first.
+
+If the check doesn't like the spot, it says why. Move and try again, or hold again from the same place for **Use this spot anyway**. The one thing it never does is put a jet on top of another vehicle: it waits up to 20 seconds for it to move.
 
 Commercial flights always use a fresh lineup. Existing jumbo parking spots and occupied aircraft are ignored. Smaller aircraft retain their usual parking search and saved spots.
+
+## Boarding stories
+
+On airline flights, charters and tours, something often comes up while passengers board. You get one question and eight seconds: hold **Y** or **D-pad Right** to act, or let it pass.
+
+| Story | If you act | If you let it pass |
+| --- | --- | --- |
+| Late passenger | Hold the door for a bonus, with less time to fly | Leave on time for a small bonus |
+| Nervous flyer | Bonus if comfort ends at 85 or more | Comfort starts lower |
+| Overbooked seat | Pay a little for the upgrade, bonus if comfort ends at 75 or more | Comfort starts lower |
+| Famous passenger | Big tip if comfort ends at 92 or more | Nothing |
+| Rowdy passenger | Refuse him for a small bonus | He may cause trouble in the air |
+
+As the doors close you can also **Welcome the passengers**. Setting **In-Flight Events** to None turns the stories off.
+
+## Arrival scenes
+
+Everybody who flies with you walks to the aircraft and climbs in, and each job has several ways that can go:
+
+| Job | What you may see |
+| --- | --- |
+| Medevac | A medic runs out and flies with you. The casualty limps, staggers, leans on a friend or insists on walking. A paramedic meets you at the hospital. |
+| VIP and charter | Security checks the aircraft first, a client strolls, runs late or has had a few, or a whole group turns up |
+| Airline | A calm queue, a last-minute dash, or somebody with a sprained ankle |
+| Sky Tour | Excited guests, a couple on their anniversary, or two people who each want the other to go first |
+| Cargo, storm and escort | Loaders, technicians and soldiers, walking or running |
+
+The same scene never plays twice in a row. If your partner is aboard, they take the front seat and may comment. Anyone who gets stuck is helped into their seat. Hold still while people board, or hold the button to skip.
+
+## Clients
+
+VIP and charter contracts name your client: an art dealer, a hotel heiress, a family of four and others. All of them are invented. Some want a smooth ride, some are in a hurry, and both pay a tip when they get it.
+
+Often they are there before you are, beside the aircraft or already in the back. At the other end they get out, say goodbye and are met by an assistant or a valet.
+
+## Delays and diversions
+
+Something real can hold you up on the ground, in the air, or both. You get one question. Doing nothing is always a valid answer.
+
+| On the ground | If you act | If you don't |
+| --- | --- | --- |
+| Ground stop | Ask for an earlier slot, and maybe get one | Wait, paid |
+| Engine caution light | A mechanic checks it, and the engine won't fail | You leave now, and it might |
+| Weather on the runway | Wait, and fly in better weather | Leave now for a bonus and a rough ride |
+| Headwinds | Take extra fuel | You may need a fuel stop |
+| Bags without a passenger | Extra hands, for a small cost | Wait, paid |
+| Forgotten briefcase | Wait for it, for a bonus | Leave with an unhappy client |
+| Patrol car (low runs) | Go early for a bonus, already half noticed | Sit tight |
+
+| In the air | What you can do |
+| --- | --- |
+| Destination closed | Circle until it opens, or divert |
+| Go-around | Climb away, turn back and land again |
+| Storm ahead | Fly around it, or straight through for a bonus |
+| Burning too much fuel | Stop on the way, or stretch it |
+| Detour, or a meeting moved up | Say yes for a bonus |
+| Load shifting, patient crashing | Hold it level for a few seconds |
+| Hospital full | Fly to the next one |
+| Patrol plane, burned drop (low runs) | Stay low. Move the drop, or hold your nerve |
+| Lightning, bad reading (storm recon) | Fly without instruments. Go back for the reading |
+| Escorts | The plane is sent to another field, or the convoy stops for repairs |
+
+Taking off during a ground delay costs you a little.
+
+## Rooftop pickups
+
+- Take the elevator from the street, or get to the roof your own way.
+- If a helicopter is already standing up there, the job uses it. Otherwise one is brought in.
+- Getting into any helicopter yourself starts the job with it. If you aren't on the roof yet, land there first.
+- If a roof has no room, the pickup moves to the nearest other one.
 
 ## Airport map
 
@@ -85,7 +157,9 @@ If the automatic parking search for a smaller aircraft fails, stand near a clear
 | Cargo | $190 |
 | Sky Tour | $180 |
 
-A low cargo run pays 1.5 times as much, and storm or hurricane weather adds 15%.
+A low cargo run pays 1.2 times as much before its load is counted, and storm or hurricane weather adds 15%. What you carry then moves it from 0.85 to 1.4 times. The contract list shows the load and its risk.
+
+Unplanned time (a ground stop, a hold, a diversion) is paid at the same rate, up to 60% on top.
 
 **Your flying** moves that up or down: landing, time, passenger comfort, damage, escort condition, radar heat and event bonuses. The result stays between 25% and 135% of base pay.
 
@@ -93,7 +167,11 @@ A low cargo run pays 1.5 times as much, and storm or hurricane weather adds 15%.
 
 **Rank** adds 1% each, up to 29% at rank 30. Experience never drops.
 
-In the simulator, a flawless pilot makes roughly $18,000 to $28,000 an hour at rank 1, and a careless one $4,000 to $7,000. [How that compares with other jobs](../README.md#the-economy).
+In the simulator, a flawless pilot makes roughly $19,000 to $29,000 an hour at rank 1, and a careless one $4,000 to $7,000. [How that compares with other jobs](../README.md#the-economy).
+
+## Wanted level
+
+During a contract you can't get stars at an airfield, in the air or around your aircraft, and any you bring to an airfield are cleared. Elsewhere on the ground the law works as usual. The cover lasts up to three minutes after the contract while you leave the airfield. One exception: a low cargo run that maxes out its radar meter still gets you two to four stars, depending on the load.
 
 ## Settings
 
@@ -101,9 +179,11 @@ In the simulator, a flawless pilot makes roughly $18,000 to $28,000 an hour at r
 | --- | --- |
 | Contracts Set the Weather | On or off |
 | In-Flight Events | None, Normal or Busy |
+| Delays and Diversions | Off, Sometimes or Often |
 | Passengers | Easygoing, Normal or Picky |
 | Pay | Low, Normal or High ([what each pays](../README.md#the-economy)) |
-| Airfield Clearance | On keeps the police off you at airfields during a contract |
+| No Wanted Level On Contracts | On means no stars at airfields, in the air or around your aircraft during a contract |
+| Airliner | Four Engines, Two Engines or Mix |
 | Fly With Your Partner | On or off |
 | Metric Units | On or off |
 | Flight Strip | Shows or hides the flight display |
@@ -115,7 +195,7 @@ In the simulator, a flawless pilot makes roughly $18,000 to $28,000 an hour at r
 
 **No aircraft appears.** Stand near a clear stretch of runway, face along it, and use **Airfield Tools > Bring My Aircraft Here**.
 
-**The jumbo runway check fails.** Move back onto the centerline and face straight down the runway. Traffic on the runway also stops it.
+**The jumbo runway check fails.** Move to an open stretch, face straight down the runway and try again, or hold again to use the spot anyway.
 
 **The uniform didn't change.** You need to be on foot. Try **Wardrobe > Try It On** somewhere quieter.
 

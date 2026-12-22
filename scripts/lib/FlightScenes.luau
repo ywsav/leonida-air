@@ -1,0 +1,267 @@
+--!nonstrict
+-- Who comes to the aircraft, and how. One scene is picked for every boarding, never the same twice in a row.
+-- Everything is the game's own behaviour: walking, running, the injured walk, the drunk walk, wounds, getting in.
+-- At most four people, brought in one a step, and nobody can hold up a departure: whoever gets stuck is helped into their seat.
+local W = require("FlightWorld")
+local D = require("FlightData")
+local S = {}
+
+-- A person: role, rider (takes a seat), dist (metres out from the aircraft), pace (1 walk, 2 run), delay (seconds),
+-- after (waits for that person), with (walks beside that person), hurt / dizzy (0 to 1), blood, side (1 or -1).
+-- A scene: jobs it suits, pax it needs, say { who, line }, mate (what your partner says if they are aboard), wait (strip text).
+local SCENES = {
+	-- picking up a casualty
+	{ id = "limp", pickup = true, wait = "He's limping over. Hold still", say = { "Medic", "Easy. He can walk, but only just. Give us a moment." }, mate = "Come on, man. Nearly there. I got you.",
+		{ role = "tourist", rider = true, dist = 8, hurt = 1, blood = 1 }, { role = "emt", with = 1, dist = 9 } },
+	{ id = "hurry", pickup = true, wait = "Medic coming, patient behind", say = { "Medic", "Keep it running! He's losing blood!" }, mate = "He looks bad. We gotta move.",
+		{ role = "emt", dist = 15, pace = 2.2 }, { role = "tourist", rider = true, dist = 9, hurt = 0.8, blood = 1, delay = 0.6 } },
+	{ id = "dazed", pickup = true, wait = "He's dazed. Give him room", say = { "Medic", "He hit his head. Don't let him wander off." }, mate = "Hey. Hey! This way, buddy.",
+		{ role = "tourist", rider = true, dist = 8, dizzy = 0.6, blood = 2 }, { role = "emt", with = 1, dist = 10 } },
+	{ id = "friend", pickup = true, wait = "A friend is helping him over", say = { "Bystander", "That's my brother. Please, get him to a doctor!" }, mate = "We'll take care of him. Back up from the rotors.",
+		{ role = "tourist", rider = true, dist = 9, hurt = 0.9, blood = 3 }, { role = "tourist", with = 1, dist = 10 } },
+	{ id = "proud", pickup = true, wait = "He insists on walking", say = { "Patient", "I'm fine, I can walk. ...Okay. Maybe not that fine." }, mate = "Tough guy. Sit down before you fall down.",
+		{ role = "tourist", rider = true, dist = 12, hurt = 0.4, blood = 2 }, { role = "emt", dist = 17, pace = 2, delay = 2 } },
+	-- the medical team going out
+	{ id = "scramble", jobs = { medevac = true }, wait = "Medic running to you", say = { "Medic", "Go, go! I'm right behind you!" },
+		{ role = "emt", rider = true, dist = 13, pace = 2.4 } },
+	{ id = "handover", jobs = { medevac = true }, wait = "Medic boarding", say = { "Medic", "Kit's packed. Get us there and I'll do the rest." },
+		{ role = "emt", rider = true, dist = 9, pace = 1.6 }, { role = "emt", with = 1, dist = 11, pace = 1.6 } },
+	-- VIPs and charters
+	{ id = "sweep", jobs = { vip = true, charter = true }, pax = 2, wait = "Security is checking first", say = { "Security", "Hold there. Let me check the aircraft. ...Clear." }, mate = "Fancy. Do we get one of those?",
+		{ role = "guard", rider = true, dist = 9, pace = 1.4 }, { role = "vip", rider = true, dist = 17, after = 1 } },
+	{ id = "late", jobs = { vip = true, charter = true }, wait = "Client running late", say = { "Client", "Wait! Wait for me! Sorry, lunch ran long." }, mate = "Must be nice, being late to your own flight.",
+		{ role = "vip", rider = true, dist = 22, pace = 2.2, delay = 1.2 } },
+	{ id = "stroll", jobs = { vip = true, charter = true }, wait = "Client on the way", say = { "Client", "No rush. They can't start without me." },
+		{ role = "vip", rider = true, dist = 13 }, { role = "crew", dist = 8, delay = 0.5 } },
+	{ id = "tipsy", jobs = { vip = true, charter = true }, wait = "Client is a little unsteady", say = { "Client", "Lovely party. Which one of these is mine?" }, mate = "If they throw up, you're cleaning it.",
+		{ role = "vip", rider = true, dist = 11, dizzy = 0.45 }, { role = "guard", rider = true, pax = 2, with = 1, dist = 12, side = 1 } },
+	{ id = "entourage", jobs = { charter = true, vip = true }, pax = 2, wait = "Clients boarding", say = { "Client", "Phones off, everybody. This one's a holiday." },
+		{ role = "vip", rider = true, dist = 11, pace = 1.2 }, { role = "vip", rider = true, dist = 14, delay = 1.4 }, { role = "guard", rider = true, pax = 3, dist = 17, delay = 2.4, pace = 1.4 } },
+	{ id = "outing", family = true, jobs = { charter = true }, pax = 4, wait = "The family is boarding", say = { "Client", "Everybody wave at the house! Grandpa, that's not our house." }, mate = "Man, I want a grandpa like that.",
+		{ role = "family", rider = true, dist = 8 }, { role = "family", rider = true, with = 1, dist = 9 }, { role = "family", rider = true, dist = 10, delay = 1, pace = 0.8 }, { role = "family", rider = true, dist = 11, delay = 2.6, pace = 0.9 } },
+	{ id = "straggler", family = true, jobs = { charter = true }, pax = 4, wait = "One of them forgot the camera", say = { "Client", "Go on without Dad, he'll catch up. He always catches up." }, mate = "There he goes. Run, old man!",
+		{ role = "family", rider = true, dist = 18, delay = 2, pace = 2.2 }, { role = "family", rider = true, dist = 8 }, { role = "family", rider = true, dist = 9, delay = 0.8, pace = 0.8 }, { role = "family", rider = true, dist = 10, delay = 1.6, pace = 0.8 } },
+	-- airline cabins
+	{ id = "queue", jobs = { airline = true, passenger = true }, wait = "Passengers boarding", say = { "Cabin crew", "Good day. Straight to your seats, please." },
+		{ role = "crew", dist = 5 }, { role = "tourist", rider = true, dist = 6 }, { role = "tourist", rider = true, dist = 8, delay = 1.2 }, { role = "tourist", rider = true, dist = 10, delay = 2.2 } },
+	{ id = "dash", jobs = { airline = true, passenger = true }, wait = "Last ones are running", say = { "Gate", "Two more coming! They ran the whole terminal!" },
+		{ role = "crew", dist = 5 }, { role = "tourist", rider = true, dist = 6 }, { role = "tourist", rider = true, dist = 13, delay = 1.8, pace = 2.3 }, { role = "tourist", rider = true, dist = 15, delay = 2.4, pace = 2 } },
+	{ id = "sprain", jobs = { airline = true }, wait = "Helping a passenger aboard", say = { "Cabin crew", "This gentleman turned his ankle. We'll walk him up." },
+		{ role = "tourist", rider = true, dist = 6, hurt = 0.5 }, { role = "crew", with = 1, dist = 7 }, { role = "tourist", rider = true, dist = 9, delay = 1.5 } },
+	{ id = "rowdy", jobs = { airline = true }, story = "drunk", wait = "Boarding", say = { "Cabin crew", "Watch the one on the end, Captain." },
+		{ role = "crew", dist = 5 }, { role = "tourist", rider = true, dist = 6 }, { role = "tourist", rider = true, dist = 9, delay = 1.2, dizzy = 0.7 } },
+	-- sightseeing
+	{ id = "eager", jobs = { tour = true }, pax = 2, wait = "Your guests are excited", say = { "Guest", "Front seat! I called it! I called it!" }, mate = "Front seat's taken, kid.",
+		{ role = "tourist", rider = true, dist = 14, pace = 2.2 }, { role = "tourist", rider = true, dist = 11, delay = 1 }, { role = "pad", dist = 7 } },
+	{ id = "couple", jobs = { tour = true }, pax = 2, wait = "Guests boarding", say = { "Guest", "It's our anniversary. Make it a pretty one." }, mate = "Aw. Okay, that's kinda sweet.",
+		{ role = "tourist", rider = true, dist = 11 }, { role = "tourist", rider = true, with = 1, dist = 12 }, { role = "pad", dist = 7, delay = 1 } },
+	{ id = "nerves", jobs = { tour = true }, pax = 2, wait = "One of them needs a minute", say = { "Guest", "You go first. No, you go first." },
+		{ role = "tourist", rider = true, dist = 9 }, { role = "tourist", rider = true, dist = 14, after = 1 }, { role = "pad", dist = 7 } },
+	-- work crews
+	{ id = "loaders", jobs = { cargo = true }, wait = "Ground crew loading", say = { "Loadmaster", "Straps on, weight's good. Don't bounce it." },
+		{ role = "ground", dist = 8, pace = 1.4 }, { role = "ground", dist = 11, delay = 0.8 } },
+	{ id = "signoff", jobs = { cargo = true, storm = true }, wait = "Ground crew signing off", say = { "Ground crew", "Walked it twice. She's ready when you are." },
+		{ role = "ground", dist = 10 } },
+	{ id = "quiet", jobs = { low = true }, wait = "Loading, quick and quiet", say = { "Fixer", "No names, no lights. Two minutes and we were never here." },
+		{ role = "ground", dist = 12, pace = 2 }, { role = "ground", dist = 14, pace = 2, delay = 0.7, side = -1 } },
+	{ id = "sensors", jobs = { storm = true }, wait = "Technician fitting sensors", say = { "Technician", "Sensors are live. You're really flying into that?" }, mate = "That's what I said.",
+		{ role = "ground", dist = 13, pace = 2 } },
+	{ id = "alert", jobs = { escort = true }, wait = "Crew running out", say = { "Crew chief", "Move, move! Your unit's already rolling!" },
+		{ role = "military", dist = 15, pace = 2.4 }, { role = "military", dist = 17, pace = 2.2, delay = 0.6, side = -1 } },
+	{ id = "briefing", jobs = { escort = true }, wait = "Crew chief on the way", say = { "Crew chief", "Weapons are hot. Bring everybody home." },
+		{ role = "military", dist = 10, pace = 1.3 } },
+}
+S.SCENES = SCENES
+
+-- o: job, pickup, pax, story, last, family
+function S.pick(o, rnd)
+	local pool, spare = {}, nil
+	for _, s in ipairs(SCENES) do
+		local fits = o.pickup and s.pickup or not o.pickup and s.jobs and s.jobs[o.job]
+		if fits and (s.family or false) == (o.family or false) and (s.pax or 0) <= (o.pax or 0) then
+			if s.story then
+				if s.story == o.story then return s end
+			elseif s.id == o.last then spare = s
+			else table.insert(pool, s) end
+		end
+	end
+	if #pool == 0 then return spare end
+	return pool[math.min(#pool, math.floor(rnd() * #pool) + 1)]
+end
+
+local function d2(ax, ay, bx, by) return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2) end
+
+-- Somewhere level, dry and open to stand, about that far out. Closer in, or on the other side, when there is not.
+function S.place(v, size, dist, side, lane, big)
+	local x, y, z = W.pos(v)
+	if not x then return nil end
+	local h = W.heading(v)
+	local rx, ry, fx, fy = math.cos(h), math.sin(h), -math.sin(h), math.cos(h)
+	for _, k in ipairs({ 1, 0.6, 0.3 }) do
+		for _, sd in ipairs({ side, -side }) do
+			local off = size * 0.6 + math.max(3, dist * k)
+			local px, py = x + rx * off * sd + fx * lane, y + ry * off * sd + fy * lane
+			local gz = W.ground(px, py, z + 5)
+			if gz and math.abs(gz - z) <= (big and 12 or 4) then
+				local water = W.water(px, py, gz + 1)
+				if not (water and water > gz + 0.4) and W.clear_line(px, py, gz + 1.2, x + rx * size * 0.6 * sd, y + ry * size * 0.6 * sd, gz + 1.2, v, 17) then
+					return px, py, gz, math.atan2(-(x - px), y - py)
+				end
+			end
+		end
+	end
+	return nil
+end
+
+local BLOOD = { 0x34299488, 0xECDB5427, 0xD7D636E5 }
+local function effects(g)
+	if g.hurt then W.limp(g.ped, g.hurt) end
+	if g.dizzy then W.stagger(g.ped, g.dizzy) end
+	if g.blood then W.wound(g.ped, BLOOD[g.blood] or BLOOD[1], 1) end
+end
+
+-- d.people gets everyone who is coming; they appear one a step.
+function S.cast(J, d, scene, seats, limit)
+	d.scene, d.todo, d.longest = scene, {}, 0
+	local taken = 0
+	for i, p in ipairs(scene) do
+		if #d.people < limit and (p.pax or 0) <= (J.c.pax or 0) then
+			local g = { rider = p.rider, role = p.role, dist = J.def.big and math.min(p.dist, 9) or p.dist, pace = p.pace or 1, delay = p.delay or 0,
+				after = p.after, beside = p.with, hurt = p.hurt, dizzy = p.dizzy, blood = p.blood, side = p.side or 1, lane = (i - 2) * 1.7, n = i, t = 0, still = 0, tries = 0 }
+			if p.rider then
+				g.seat = table.remove(seats, 1)
+				taken = taken + 1
+				-- how long they may take before everyone still outside is helped in
+				local speed = (g.hurt or g.dizzy) and 0.9 or g.pace >= 2 and 3 or 1.3
+				local lead = g.after and 7 or 0
+				d.longest = math.max(d.longest, g.delay + lead + (g.dist + 4) / speed + 6)
+			end
+			table.insert(d.people, g)
+			table.insert(d.todo, g)
+		end
+	end
+	return taken
+end
+
+local function find(d, n)
+	for _, g in ipairs(d.people) do if g.n == n then return g end end
+	return nil
+end
+
+-- Who plays a role. The client looks like their part, and whoever comes along is somebody else.
+function S.models(J, g)
+	local client = J.c.client
+	local pool = D.people[g.role]
+	local first
+	if g.role == "vip" and client and client.models then
+		pool = client.models
+		J.c.face = J.c.face or math.floor(J.rnd() * #pool)
+		first = (J.c.face + g.n - 1) % #pool + 1
+	elseif g.role == "family" then first = (g.n - 1) % #pool + 1
+	else first = math.floor(J.rnd() * #pool) + 1 end
+	local models = { pool[first] or pool[1] }
+	for _, m in ipairs(pool) do if m ~= models[1] then table.insert(models, m) end end
+	return models
+end
+
+function S.arrive(J, d)
+	local g = table.remove(d.todo, 1)
+	if not g then return end
+	local px, py, gz, h = S.place(d.v, J.def.size, g.dist, g.side, g.lane, J.def.big)
+	if not px then g.done = true return end
+	table.insert(d.requests, W.spawn("ped", S.models(J, g), px, py, gz + 1, h, function(p)
+		g.done = true
+		if not p then return end
+		if J.departure ~= d or not W.valid(d.v) then W.delete(p, "ped") return end
+		g.ped = p
+		W.calm(p)
+		effects(g)
+	end))
+end
+
+-- The first words of the scene, then your partner's, if they are sitting next to you.
+function S.speak(J, d, dt)
+	local s = d.scene
+	if not s or d.skip then return end
+	d.talk = (d.talk or 0) + dt
+	if not d.said and d.talk > 0.4 then
+		d.said = true
+		if s.say then J.say(s.say[1] == "Client" and J.c.client and not J.c.client.family and J.c.client.label or s.say[1], s.say[2]) end
+	elseif d.said and not d.answered and d.talk > 4.6 then
+		d.answered = true
+		local who = J.crew.voice("Co-pilot")
+		if s.mate and who ~= "Co-pilot" and not d.story then J.say(who, s.mate) end
+	end
+end
+
+-- One person, one step. True when nobody has to wait for them.
+function S.move(J, d, g, dt, force)
+	if not g.done then return not g.rider end
+	if not g.ped or not W.valid(g.ped) or W.ped_dead(g.ped) then return true end
+	local v = d.v
+	g.t = g.t + dt
+	if g.rider and g.seat and W.sitting(g.ped, v) then g.seated = true return true end
+	if g.t < g.delay and not force then return not g.rider end
+	if g.after and not force then
+		local o = find(d, g.after)
+		if o and o.ped and not o.near and not o.seated and g.t < 9 then
+			local x, y = W.pos(o.ped)
+			local vx, vy = W.pos(v)
+			if x and vx and d2(x, y, vx, vy) > J.def.size * 0.6 + 3 then return false end
+			o.near = true
+		end
+	end
+	-- beside somebody: keep pace with them until they are in
+	if g.beside and not g.rider then
+		local o = find(d, g.beside)
+		if o and o.ped and W.valid(o.ped) and not o.seated then
+			g.again = (g.again or 0) - dt
+			if g.again <= 0 then
+				g.again = 3
+				W.approach(g.ped, o.ped, 1.4, math.max(1, g.pace))
+			end
+		end
+		return true
+	end
+	if not g.rider or not g.seat then
+		if not g.sent then
+			g.sent = true
+			W.approach(g.ped, v, math.max(3, J.def.size * (g.rider and 0.3 or 0.5)), g.pace)
+		end
+		return true
+	end
+	if force then
+		if not g.helped then
+			g.helped = true
+			vise.log("flight_deck: helped a " .. g.role .. " into seat " .. g.seat)
+		end
+		W.seat(g.ped, v, g.seat)
+		return false
+	end
+	if not g.sent then
+		if W.seat_free(v, g.seat) then
+			g.sent = true
+			W.enter(g.ped, v, g.seat, g.pace)
+		end
+		return false
+	end
+	-- not getting anywhere: ask again, then help them in
+	local x, y = W.pos(g.ped)
+	if x and g.x and d2(x, y, g.x, g.y) < 0.12 then g.still = g.still + dt else g.still = 0 end
+	g.x, g.y = x, y
+	if g.still > 3.5 then
+		g.still = 0
+		g.tries = g.tries + 1
+		if g.tries <= 1 then W.enter(g.ped, v, g.seat, g.pace)
+		else
+			if not g.helped then
+				g.helped = true
+				vise.log("flight_deck: a " .. g.role .. " was stuck, helped into seat " .. g.seat)
+			end
+			W.seat(g.ped, v, g.seat)
+		end
+	end
+	return false
+end
+
+return S

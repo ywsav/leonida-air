@@ -1,6 +1,7 @@
 --!nonstrict
 -- Leonida Air: contracts, events, scoring and career. Pure logic: no game calls, so all of it is tested offline.
 local D = require("FlightData")
+local Goods = require("FlightGoods")
 local R = {}
 
 local function clamp(v, lo, hi)
@@ -165,9 +166,9 @@ function R.contract(mode, x, y, rnd, opts)
 		local p = opts.escort or (rnd() < 0.4 and "plane" or rnd() < 0.5 and "boat" or "convoy")
 		c.escort = p
 		if p == "plane" then
-			local to = R.pick(filter(D.fields, function(f) return f ~= field and ok_field(f) and km(f, field) > 3 end), rnd)
+			local to = R.pick(filter(D.fields, function(f) return f ~= field and ok_field(f) and km(f, field) > 5 end), rnd)
 			c.aircraft = { "lazer", "buzzard", "annihilator" }
-			c.legs = { { t = "escort", unit = "plane", name = "the Airmule", x = field.x, y = field.y, z = field.z, r = 0, dest = to } }
+			c.legs = { { t = "escort", unit = "plane", name = "the cargo plane", x = field.x, y = field.y, z = field.z, r = 0, dest = to } }
 			c.title = "Air cargo to " .. to.name
 		else
 			local route = R.pick(p == "boat" and D.lanes or D.convoys, rnd)
@@ -187,7 +188,7 @@ function R.contract(mode, x, y, rnd, opts)
 		local to = R.pick(filter(D.fields, function(f) return f ~= from and not f.military and ok_field(f) and km(f, from or f) > 2 end), rnd)
 		if not from or not to then return nil end
 		c.start, c.start_kind = from, "field"
-		c.aircraft = c.low and { "dodo", "streamer", "mammatus" } or { "airmule", "streamer" }
+		c.aircraft = c.low and { "dodo", "streamer", "mammatus" } or { "streamer", "mammatus" }
 		c.legs = { stop(to, "land", to.r, { act = "unload", low = c.low }) }
 		c.title = (c.low and "Low run to " or "Freight to ") .. to.name
 	elseif mode == "medevac" then
@@ -245,9 +246,22 @@ function R.contract(mode, x, y, rnd, opts)
 	local t = TERMS[mode]
 	local ac = D.aircraft[c.aircraft[1]]
 	c.budget = math.floor(c.km * 1000 / (ac.speed * 0.62) + 90 * #c.legs + 60)
-	local risk = (c.low and 1.5 or 1) * ((c.weather == "storm" or c.weather == "hurricane") and 1.15 or 1)
-	c.pay = math.floor(t.rate * c.budget / 60 * risk / 10) * 10
+	-- What is aboard sets the rest of the price: value and danger, never a jackpot.
+	local worth = Goods.assign(c, rnd, opts.load)
+	if c.load and c.load.rush then c.budget = math.floor(c.budget * c.load.rush) end
+	local risk = (c.low and 1.2 or 1) * worth * ((c.weather == "storm" or c.weather == "hurricane") and 1.15 or 1)
+	c.pay = math.floor(t.rate * c.budget / 60 / (c.load and c.load.rush or 1) * risk / 10) * 10
 	return c
+end
+
+-- How much the ride itself is worth on this contract: fragile freight counts for more.
+function R.comfort(c) return math.max(TERMS[c.mode].comfort, c.load and c.load.care or 0) end
+
+-- Time that was not in the plan is paid like the rest of the job, up to 60% on top.
+function R.overtime(c, secs)
+	c.base = c.base or { pay = c.pay, budget = c.budget }
+	c.budget = c.budget + secs
+	c.pay = math.min(math.floor(c.base.pay * 1.6), math.floor((c.pay + c.base.pay / c.base.budget * secs) / 10) * 10)
 end
 
 function R.offers(mode, x, y, rnd, n, opts)
@@ -304,7 +318,8 @@ function R.settle(c, s, mult, rank, streak)
 			pay = pay + v
 		end
 	end
-	if t.comfort > 0 then add("Comfort", c.pay * t.comfort * 0.6 * (clamp(s.comfort, 0, 100) - 70) / 100) end
+	local ride = R.comfort(c)
+	if ride > 0 then add(c.mode == "cargo" and "Load condition" or "Comfort", c.pay * ride * 0.6 * (clamp(s.comfort, 0, 100) - 70) / 100) end
 	if s.landing then add("Landing", c.pay * (s.landing - 1)) end
 	if c.budget and s.time then
 		local f = s.time / c.budget

@@ -18,16 +18,25 @@ local function rng(seed) local s = seed return function() s = (s * 1103515245 + 
 local J, host
 local function boot(o, seed)
   G.reset(o)
-  G.storage = (o and o.storage) or {}
-  for _, m in ipairs({ "FlightRunway", "FlightMap", "FlightDeparture", "FlightWardrobe", "FlightCrew", "FlightJobs", "FlightWorld", "FlightEscort", "FlightHud", "FlightMenu", "FlightData", "FlightRules" }) do package.loaded[m] = nil end
+  G.storage = (o and o.storage) or { settings = { situations = SIT or "off" } }
+  for _, m in ipairs({ "FlightGoods", "FlightParty", "FlightSituations", "FlightScenes", "FlightBoarding", "FlightRunway", "FlightMap", "FlightDeparture", "FlightWardrobe", "FlightCrew", "FlightJobs", "FlightWorld", "FlightEscort", "FlightHud", "FlightMenu", "FlightData", "FlightRules" }) do package.loaded[m] = nil end
   G.trackers = {}
   local real = dofile("scripts/lib/FlightJobs.luau")
-  package.loaded["FlightJobs"] = function(h) h.rnd = rng(seed or 7) host = h J = real(h) return J end
+  package.loaded["FlightJobs"] = function(h) h.rnd = rng(seed or 7) host = h
+    local note, res = h.note, h.result
+    h.note = function(t) G.notes[#G.notes + 1] = t return note(t) end
+    h.result = function(r) G.result = r return res(r) end
+    J = real(h) return J end
   dofile("scripts/flight_deck.luau")
   G.tick(0.03)
   assert(table.concat(G.logs, "\n"):find("ready v"), "mod did not start")
 end
+local function settle_law() -- the grace after a contract runs out
+  if J.phase == "idle" then J.law_left = 0 for _ = 1, 14 do G.step(0.05) end end
+end
 local function clean(what)
+  settle_law()
+  assert(G.maxw == 6 and not host.store.cap, what .. ": wanted cap left at " .. G.maxw)
   for _, e in pairs(G.ents) do
     assert(not e.mission, what .. ": left a " .. e.kind .. " "..e.model.." as a mission entity")
   end
@@ -54,7 +63,7 @@ OWN = "jason.bag jason.beard jason.boots jason.hair jason.head jason.jeans jason
 local function pilot(dt)
   local v = G.veh_of(G.me.id)
   G.keys["Y"] = false
-  if J.action and not (style.refuse and J.action.label:find("Divert")) and not (style.noskip and J.action.label:find("Skip")) then G.keys["Y"] = true end
+  if J.action and not (style.refuse_story and J.departure and J.departure.story and J.departure.story.step=="ask") and not (style.refuse and J.action.label:find("Divert")) and not (style.noskip and J.action.label:find("Skip")) then G.keys["Y"] = true end
   local p = J.phase
   if p == "travel" and not v then
     local s = J.c.start
@@ -159,8 +168,8 @@ end)
 for _, m in ipairs({ "airline", "vip", "charter", "cargo", "medevac", "storm", "tour" }) do
   test("fly: " .. m .. " start to payday, 12 seeds", function()
     for seed = 1, 12 do
-      style = {}
-      boot({}, seed)
+      style = {} SIT = seed % 2 == 0 and "often" or "some"
+      boot({}, seed) SIT = nil
       fly(m, seed * 91, { level = seed % 3 == 0 and "busy" or nil })
       assert(host.store.flights == 1, m .. " seed " .. seed .. " not counted: " .. tostring(G.logs[#G.logs]))
       assert(G.cash > 5000, m .. " not paid")
@@ -170,8 +179,8 @@ end
 for _, u in ipairs({ "plane", "boat", "convoy" }) do
   test("fly: escort " .. u .. ", 6 seeds", function()
     for seed = 1, 6 do
-      style = {}
-      boot({}, seed)
+      style = {} SIT = "often"
+      boot({}, seed) SIT = nil
       fly("escort", seed * 17, { escort = u })
       assert(host.store.flights == 1, u .. " seed " .. seed .. ": " .. tostring(G.logs[#G.logs]))
     end
@@ -185,6 +194,68 @@ test("escort: survives an AI that will not fly (steered by hand)", function()
     assert(host.store.flights == 1, u .. " " .. tostring(G.logs[#G.logs]))
     assert(table.concat(G.logs, "\n"):find("steered by hand"))
   end
+end)
+test("escort: attackers reach the plane even when it outruns them, and every wave comes", function()
+  for seed = 1, 4 do
+    boot({ slow_chase = true }, seed) style = {}
+    local c = contract("escort", seed + 30, { escort = "plane" })
+    assert(c.km > 5 and J.accept(c))
+    local best, waves, said = {}, 0, false
+    play(1500, function()
+      local e = J.escort
+      if e then
+        waves = math.max(waves, e.wave)
+        for _, f in ipairs(e.foes) do if f.best then best[f.key] = f.best end end
+        if J.line and J.line:find("attacker") then said = true end
+      end
+      return J.phase == "idle"
+    end)
+    local n = 0
+    for k, b in pairs(best) do n = n + 1 assert(b < 260, k .. " only got within " .. b) end
+    assert(waves == c.waves and n >= 2 * waves - 1 and said, "waves " .. waves .. " of " .. c.waves .. ", attackers " .. n)
+    assert(host.store.flights == 1, J.phase .. " " .. tostring(J.line)) clean("waves")
+  end
+end)
+test("escort: Buzzards are the military version, yours and theirs, but only on escorts", function()
+  boot({}, 3) style = {}
+  local c = contract("escort", 5, { escort = "boat" })
+  assert(J.accept(c))
+  local mine, foes = nil, 0
+  play(1500, function()
+    if J.ac and G.ents[J.ac] then mine = G.ents[J.ac] end
+    if J.escort then foes = 0 for _, f in ipairs(J.escort.foes) do if f.v and G.ents[f.v] then foes = foes + 1 assert(G.ents[f.v].kit, "unarmed attacker") end end if foes > 0 then return true end end
+  end)
+  assert(mine and mine.kit and foes > 0 and table.concat(G.logs, " "):find("weapons yes"), "kit missing")
+  J.cancel() for _ = 1, 60 do G.step(0.05) end clean("armed")
+  boot({}, 3) assert(J.accept(contract("vip", 5))) play(100, function() return J.phase == "board" end)
+  assert(not G.calls["VEHICLE::_APPLY_VEHICLE_PRESET_BY_HASH"]) J.cancel()
+end)
+test("escort: a pilot who will not sit is replaced, then it is called off kindly", function()
+  for _, bad in ipairs({ 1, 99 }) do
+    local n, seen = 0, {}
+    boot({ noseat = function(p, v, i) if i == -1 and p ~= G.me.id and J.escort and J.escort.state == "spawning" then if not seen[p] then seen[p] = true n = n + 1 end return n <= bad end end }, 3)
+    style = {}
+    local c = contract("escort", 5, { escort = "boat" })
+    assert(J.accept(c))
+    if bad == 1 then
+      play(900, function() return J.escort and J.escort.state == "run" end)
+      assert(J.escort and J.escort.state == "run" and n == 2, J.phase .. " tries " .. n)
+      J.cancel()
+    else
+      play(900)
+      assert(J.phase == "idle" and n == 3 and not host.store.failed and G.result.why:find("take the controls"), "tries " .. n)
+    end
+    for _ = 1, 60 do G.step(0.05) end
+    clean("no pilot")
+  end
+end)
+test("boarding: passengers seated by the fallback fly with you instead of vanishing", function()
+  boot({ lazy = true }, 3) style = { noskip = true }
+  local c = contract("charter", 7) c.pax = 2 c.events = {}
+  assert(J.accept(c))
+  play(300, function() return J.phase == "fly" end)
+  assert(J.phase == "fly" and G.ents[J.ac].seats[0] and #J.guests >= 1, "guests " .. #J.guests)
+  J.cancel() clean("fallback")
 end)
 test("escort: ignoring the attackers loses it", function()
   boot({}, 4)
@@ -279,19 +350,122 @@ test("missing models fall through to the next aircraft", function()
   fly("vip", 5)
   assert(host.store.flights == 1)
 end)
-test("a roof with no pad sends you back down and off the list", function()
+local function on_roof(r, dx) G.me.x, G.me.y, G.me.z = r.x + (dx or 6), r.y, r.z end
+local function roof_heli(r, model, dx) return G.add("vehicle", D.aircraft[model or "maverick"] and D.aircraft[model or "maverick"].hash or model, r.x + (dx or 0), r.y, r.z, 0, { nseats = 6 }) end
+test("roof: blocked roofs move the pickup, then end the contract kindly", function()
   boot({}, 3)
   style = {}
   G.roofs = {}
   local c = contract("vip", 5)
-  c.start.z = 900
+  local first = c.start.id
+  for _, r in ipairs(data().roofs) do r.z0 = r.z r.z = 900 end
   assert(J.accept(c))
-  play(200)
+  local starts = {}
+  play(400, function() starts[c.start.id] = true return J.phase == "idle" end)
   for _ = 1, 40 do G.step(0.05, pilot) end
+  for _, r in ipairs(data().roofs) do r.z = r.z0 end
   G.roofs = D.roofs
-  assert(J.phase == "idle" and host.store.bad[c.start.id], "not listed")
+  local n = 0 for _ in pairs(starts) do n = n + 1 end
+  assert(J.phase == "idle" and host.store.bad[first] and n == 3, "roofs tried " .. n)
+  assert(not host.store.failed and table.concat(G.notes, " "):find("Pickup moved to"))
   assert(G.me.z < 10, "left at " .. G.me.z)
   clean("bad roof")
+  boot({ storage = { career = { bad = { peacockn = true } } } }, 3)
+  assert(not host.store.bad, "a roof stayed closed after a restart")
+end)
+test("roof: a moved pickup still flies to payday", function()
+  boot({}, 3) style = {}
+  local c = contract("vip", 5)
+  local first, dest = c.start.id, c.legs[1].place
+  G.roofs = {} for _, r in ipairs(D.roofs) do if r.id ~= first then table.insert(G.roofs, r) end end
+  local z = c.start.z c.start.z = 900
+  assert(J.accept(c)) play(1500)
+  local start = c.start.id data().find(data().roofs, first).z = z G.roofs = D.roofs
+  assert(host.store.flights == 1 and start ~= first and start ~= dest, J.phase .. " " .. tostring(J.line))
+  clean("moved")
+end)
+test("roof: the elevator uses a helicopter already standing there", function()
+  for _, model in ipairs({ "maverick", "0xA71A14DE62ABC578" }) do
+    boot({}, 3) style = {}
+    local c = contract("vip", 5)
+    local v = roof_heli(c.start, model)
+    assert(J.accept(c))
+    play(100, function() return J.phase == "board" end)
+    assert(J.phase == "board" and J.ac == v.id and not G.calls["VISE::_CREATE_VEHICLE"], J.phase)
+    assert(math.abs(G.me.z - c.start.z) < 4, "not on the roof")
+    play(1500) assert(host.store.flights == 1, J.phase .. " " .. tostring(J.line)) clean("parked")
+  end
+end)
+test("roof: a car or an occupied helicopter up there is not taken", function()
+  boot({}, 3) style = {}
+  local c = contract("vip", 5)
+  roof_heli(c.start, "car", 25)
+  local busy = roof_heli(c.start, "swift", -25) busy.seats[-1] = G.add("ped", "x", 0, 0, 0).id
+  assert(J.accept(c)) play(100, function() return J.phase == "board" end)
+  assert(J.phase == "board" and G.calls["VISE::_CREATE_VEHICLE"] and J.ac ~= busy.id)
+  J.cancel() clean("not taken")
+end)
+test("roof: getting in the helicopter yourself starts the contract, no elevator", function()
+  for _, how in ipairs({ "travel", "accept", "board" }) do
+    boot({}, 3) style = {}
+    local c = contract("vip", 5)
+    local v = roof_heli(c.start, "swift", how == "board" and 25 or 0)
+    on_roof(c.start)
+    if how == "accept" then v.seats[-1] = G.me.id end
+    assert(J.accept(c))
+    if how == "travel" then
+      for _ = 1, 20 do G.step(0.05) end
+      assert(J.phase == "travel" and J.action.label == "Call a helicopter", J.action and J.action.label)
+      v.seats[-1] = G.me.id
+      for _ = 1, 10 do G.step(0.05) end
+    elseif how == "board" then
+      v.seats[-1] = G.add("ped", "x", 0, 0, 0).id
+      play(100, function() return J.phase == "board" end)
+      assert(J.ac ~= v.id)
+      v.seats[-1] = G.me.id
+      for _ = 1, 90 do G.step(0.05) end
+    end
+    assert(J.ac == v.id and J.phase == "load", how .. " " .. J.phase .. " " .. tostring(J.line))
+    play(1500) assert(host.store.flights == 1, how .. " " .. J.phase .. " " .. tostring(J.line)) clean(how)
+  end
+  -- flown up from the street
+  boot({}, 3) style = {}
+  local c = contract("vip", 5) assert(J.accept(c))
+  local v = G.add("vehicle", D.aircraft.maverick.hash, c.start.x + 300, c.start.y, 60, 0, { nseats = 6 }) v.seats[-1] = G.me.id
+  for _ = 1, 10 do G.step(0.05) end
+  assert(J.phase == "fly" and J.leg.initial, J.phase) play(1500) assert(host.store.flights == 1) clean("flown up")
+end)
+test("hold: landing during it finishes the job without the bonus, circling keeps it", function()
+  for _, land in ipairs({ true, false }) do
+    boot({}, 3) style = {}
+    local c = contract("charter", 5) c.events = { "hold" }
+    assert(J.accept(c))
+    play(1500, function() return J.leg and J.leg.hold ~= nil end)
+    assert(J.leg.hold, "no hold")
+    G.step(0.2)
+    if land then
+      local v, l = G.ents[J.ac], c.legs[J.leg_i + 1]
+      v.x, v.y, v.z, v.vx, v.vy, v.vz = l.x, l.y, G.top(l.x, l.y) + 1, 0, 0, 0
+      for _ = 1, 10 do v.vx, v.vy, v.vz = 0, 0, 0 G.step(0.05) end
+      assert(J.phase == "service" or J.leg.t == "land", J.phase .. " " .. J.leg.t)
+    end
+    play(1500)
+    assert(host.store.flights == 1, J.phase .. " " .. tostring(J.line))
+    local paid = false
+    for _, r in ipairs(G.result.lines) do if r[1] == "Held for traffic" then paid = true end end
+    assert(paid == not land, "bonus " .. tostring(paid))
+    clean("hold")
+  end
+end)
+test("notes and results: nothing is cut off or drawn under the strip", function()
+  boot({}, 3) style = {}
+  local c = contract("vip", 5) assert(J.accept(c)) for _ = 1, 10 do G.step(0.05) end
+  local shown = G.UI.notify local n = 0 G.UI.notify = function() n = n + 1 end
+  host.note("No room on that roof. Pickup moved to General Something Long Tower.")
+  G.UI.notify = shown assert(n == 0, "native notice under the strip")
+  for _ = 1, 200 do G.step(0.05) end
+  J.fail("No room for a helicopter on Peacock Bay North Tower. Fly one there yourself, or pick another job.", true)
+  for _ = 1, 10 do G.step(0.05) end clean("notes")
 end)
 test("rough ground: search says so, then Bring Aircraft Here works", function()
   local rough = true
@@ -499,7 +673,7 @@ test("menu builds, offers and accepts; system check runs", function()
   for _, r in ipairs(home.rows) do if r.label == "Career" then r.a() end end
   for _, r in ipairs(G.menus["Airfield Tools"].rows) do if r.kind == "action" then r.a() G.tick(0.05) end end
   local n = G.notes[#G.notes]
-  assert(n:find("20 of 20") and n:find("Uniforms 8 of 8"), n)
+  assert(n:find("23 of 23") and n:find("Uniforms 8 of 8"), n)
 end)
 test("route: waypoint when far, none when already there, cleared after, player's own kept", function()
   boot({}, 3)
@@ -588,7 +762,7 @@ test("departure: held input does not skip twice, fresh hold skips",function()
   assert(J.phase=="load","held input leaked through")
   G.keys.Y=false G.step(.05)
   G.keys.Y=true
-  for i=1,18 do G.step(.05) end
+  for i=1,50 do G.step(.05) end
   assert(J.phase=="fly" and G.pos().engine)
   J.cancel()
 end)
@@ -622,24 +796,68 @@ test("departure: moving during boarding times out",function()
   assert(J.phase=="idle" and not host.store.failed)
   clean("moving")
 end)
-test("departure: ground crew, VIP guard and low-run timing",function()
-  local times={}
-  for _,m in ipairs({"cargo","low","vip","charter","escort","storm","tour"}) do
-    at_departure(m=="low" and "cargo" or m,"brief",{}, {low=m=="low"})
-    local start=G.t
-    local seen={}
-    play(start+30,function()
-      for _,e in pairs(G.ents) do if e.kind=="ped" and e.mission then seen[e.model]=true end end
-      return J.phase=="fly"
-    end)
-    times[m]=G.t-start
-    local pool=(m=="vip" or m=="charter") and D.people.guard or m=="escort" and D.people.military or m=="tour" and D.people.tourist or {"0x1C7D4A140580EC40"}
-    local found=false
-    for _,h in ipairs(pool) do if seen[h] then found=true end end
-    assert(found,m.." missing actor")
-    J.cancel()
+test("scenes: every one plays on every job it suits, alone and together, and the flight goes on", function()
+  local S = require("FlightScenes")
+  local seen = 0
+  for _, scene in ipairs(S.SCENES) do
+    local jobs = {}
+    for job in pairs(scene.jobs or { medevac = true }) do jobs[#jobs + 1] = job end
+    for _, job in ipairs(jobs) do for _, lazy in ipairs({ false, true }) do
+      boot({ lazy = lazy }, 3) style = { noskip = true } J.no_party = true
+      local real = package.loaded["FlightScenes"]
+      local pick = real.pick
+      real.pick = function(o, r) if (o.pickup == true) == (scene.pickup == true) then for _, s in ipairs(real.SCENES) do if s.id == scene.id then return s end end end return pick(o, r) end
+      if job == "passenger" then style.noskip = true end
+      local c = contract(job == "low" and "cargo" or job, 7, job == "low" and { low = true } or job == "cargo" and { low = false } or nil)
+      c.events = {} c.pax = math.max(c.pax or 0, scene.pax or 0)
+      assert(J.accept(c))
+      local said, limped, t0, longest = false, false, nil, 0
+      play(900, function()
+        local d = J.departure
+        if d and d.scene and d.scene.id == scene.id then
+          t0 = t0 or G.t longest = G.t - t0
+          for _, g in ipairs(d.people) do local e = g.ped and G.ents[g.ped] if e then
+            if g.hurt then assert(e.limp, "no limp") limped = true end
+            if g.dizzy then assert(e.drunk) end
+          end end
+          if d.said then said = true end
+        end
+        assert(G.peakPeople <= 4, scene.id .. " people " .. G.peakPeople)
+        return t0 and not J.departure
+      end)
+      assert(t0 and J.phase ~= "idle", scene.id .. " on " .. job .. ": " .. J.phase .. " " .. tostring(G.result and G.result.why))
+      assert(said and longest < 48, scene.id .. " took " .. longest)
+      if lazy then for _, g in ipairs(J.guests or {}) do assert(G.veh_of(g.ped), scene.id .. ": left outside") end end
+      seen = seen + 1
+      style.noskip = nil
+      play(3000) for _ = 1, 40 do G.step(0.05) end
+      if J.phase ~= "idle" then J.cancel() end
+      clean(scene.id .. " " .. job)
+    end end
   end
-  assert(times.low<times.cargo)
+  assert(seen > 60, seen)
+end)
+test("scenes: no repeats in a row, and the medevac tells the whole story", function()
+  boot({}, 3)
+  local S = package.loaded["FlightScenes"]
+  local r, last, kinds = rng(5), nil, {}
+  for _ = 1, 200 do local s = S.pick({ pickup = true, last = last }, r) assert(s and s.id ~= last) last = s.id kinds[last] = true end
+  local n = 0 for _ in pairs(kinds) do n = n + 1 end assert(n == 5, n)
+  style = { noskip = true }
+  local c = contract("medevac", 5) c.events = {} assert(J.accept(c))
+  local aboard, nurse = 0, false
+  play(1500, function() if J.leg_i == 2 and J.phase == "fly" then aboard = math.max(aboard, #J.guests) end if J.nurse then nurse = true end end)
+  assert(aboard == 2 and nurse and host.store.flights == 1, "aboard " .. aboard .. " nurse " .. tostring(nurse)) clean("medevac story")
+end)
+test("scenes: nowhere to stand means fewer people, never a stuck departure", function()
+  boot({ fence = function(p) return true end }, 3) style = { noskip = true }
+  local c = contract("charter", 7) c.events = {}
+  J.crew.near = function() return nil end
+  c.legs[1].x, c.legs[1].y = c.start.x + 3000, c.start.y
+  local v = G.add("vehicle", D.aircraft.shamal.hash, c.start.x, c.start.y, 6, 0, { nseats = 6 }) v.seats[-1] = G.me.id
+  G.me.x, G.me.y = c.start.x, c.start.y
+  assert(J.accept(c)) play(60, function() return J.phase == "fly" end)
+  assert(J.phase == "fly", J.phase) J.cancel()
 end)
 
 test("departure: passenger cancellation leaves the jet and returns to gate",function()
@@ -656,6 +874,7 @@ test("departure: mid-queue cancellation and immediate restart",function()
   play(G.t+3,function() return #G.pending>0 end)
   assert(#G.pending>0)
   J.cancel()
+  J.law_off()
   local n=G.callsTotal
   for i=1,40 do G.step(.05) end
   assert(n==G.callsTotal,"spawn work leaked into idle")
@@ -673,6 +892,7 @@ test("departure: skip from each step still checks passenger seats and flies",fun
   for _,m in ipairs({"passenger","airline"}) do
     for _,step in ipairs({"brief","walk","boarding","checks","clearance","takeoff"}) do
       at_departure(m,step)
+      if J.action and J.action.label:find("Welcome") then J.action.fn() end
       G.keys.Y=false G.step(.05)
       G.keys.Y=true
       for i=1,40 do G.step(.05) end
@@ -719,6 +939,89 @@ test("performance: flight and boarding calls at 60 Hz",function()
   J.cancel()
 end)
 
+local function with_story(mode,id,opts)
+  boot(opts or {},3) style={noskip=true,refuse_story=true}
+  local B=package.loaded["FlightBoarding"]
+  local real=B.plan
+  B.plan=function(d) d.gifts={} for _,s in ipairs(B.STORIES) do if s.id==id then d.story={s=s,step="wait"} end end end
+  local c=contract(mode,7) c.events={} c.weather="fair"
+  assert(J.accept(c))
+  play(200,function() return J.departure and J.departure.story and J.departure.story.step=="ask" end)
+  assert(J.departure and J.departure.story.step=="ask",id.." never asked in "..J.phase)
+  return c,B
+end
+test("boarding: every story can be answered or ignored, and the flight goes on",function()
+  for _,s in ipairs(require("FlightBoarding").STORIES) do for mode in pairs(s.modes) do for _,yes in ipairs({true,false}) do
+    local c=with_story(mode,s.id)
+    local budget=c.budget
+    if yes then J.action.fn() end
+    play(G.t+45,function() return J.phase=="fly" end)
+    assert(J.phase=="fly",s.id.." stuck in "..J.phase.." "..tostring(J.line))
+    assert(G.peakPeople<=4,s.id.." people "..G.peakPeople)
+    if s.id=="late" then assert((c.budget<budget)==yes) end
+    if s.id=="drunk" then assert((c.events[1]=="unruly")==not yes) end
+    style.refuse_story=nil
+    play(1500)
+    assert(host.store.flights==1,s.id.." "..J.phase.." "..tostring(J.line))
+    assert(G.result.pay<=c.pay*1.35+5)
+    clean(s.id)
+  end end end
+end)
+test("boarding: a promise only pays when the flight was smooth",function()
+  for _,smooth in ipairs({true,false}) do
+    with_story("airline","star") J.action.fn()
+    play(G.t+45,function() return J.phase=="fly" end)
+    if not smooth then J.score.comfort=50 end
+    play(1500)
+    local tip=false for _,l in ipairs(G.result.lines) do if l[1]=="Celebrity tip" then tip=true end end
+    assert(tip==smooth) assert(not J.promise)
+  end
+end)
+test("boarding: cancel or skip during a question or a late run leaves nobody behind",function()
+  for _,how in ipairs({"cancel","skip","run"}) do
+    local c=with_story("airline","late")
+    local d=J.departure
+    if how=="run" then J.action.fn() for _=1,30 do G.step(.05) end assert(d.runner,"no runner") end
+    if how=="skip" then d.skip=true for _=1,30 do G.step(.05) end assert(J.phase=="fly",J.phase) end
+    J.cancel() for _=1,90 do G.step(.05) end clean(how)
+  end
+end)
+test("boarding: no stories when events are off, on passenger trips or on cargo",function()
+  for _,mode in ipairs({"passenger","cargo","airline"}) do
+    boot({storage={settings={events=mode=="airline" and "calm" or "busy"}}},3) style={noskip=true}
+    assert(J.accept(contract(mode,7)))
+    local asked=false
+    play(150,function() if J.departure and J.departure.story then asked=true end return J.phase=="fly" or (J.ride and J.ride.flying) end)
+    assert(not asked,mode) J.cancel()
+  end
+end)
+test("cabin: a passenger who takes the controls is put back and you fly on", function()
+  for _, full in ipairs({ false, true }) do
+    boot({}, 3) style = { noskip = true }
+    local c = contract("medevac", 5) c.events = {} assert(J.accept(c))
+    play(900, function() return J.phase == "fly" and J.leg_i == 2 and J.T.agl and J.T.agl > 30 end)
+    local v = G.ents[J.ac]
+    assert(#J.guests == 2 and G.ents[J.guests[2].ped].mission, "the patient was handed back in flight")
+    local p = J.guests[2].ped
+    for k, q in pairs(v.seats) do if q == p then v.seats[k] = nil end end
+    v.seats[-1] = p
+    G.me.x, G.me.y, G.me.z = v.x + 6, v.y, 5
+    if full then for k = 0, v.nseats - 2 do v.seats[k] = v.seats[k] or G.add("ped", "x", 0, 0, 0).id end end
+    for _ = 1, 60 do G.step(0.05) v.vx, v.vy, v.vz = 0, 0, 0 end
+    assert(v.seats[-1] == G.me.id and J.phase == "fly", "never got the seat back")
+    play(1500) assert(host.store.flights == 1, J.phase .. " " .. tostring(J.line)) clean("thief")
+  end
+end)
+test("cabin: standing up in flight is not abandoning, leaving is",function()
+  boot({},3) style={}
+  local c=contract("charter",7) c.events={} assert(J.accept(c))
+  play(300,function() return J.phase=="fly" and J.T.agl and J.T.agl>80 end)
+  local v=G.ents[J.ac] v.seats[-1]=nil v.frozen=true
+  for _=1,1200 do G.me.x,G.me.y,G.me.z=v.x+2,v.y,v.z G.step(.05) end
+  assert(J.phase=="fly" and J.gone==0 and J.line:find("Nobody is flying"),J.phase.." "..J.line)
+  for _=1,1000 do G.me.x,G.me.y,G.me.z=v.x+300,v.y,5 G.step(.05) end
+  assert(J.phase=="idle","never abandoned") v.frozen=nil
+end)
 test("idle: sleep the UI kit and wake on the menu key",function()
   boot({})
   local n=G.uiFrames
@@ -865,20 +1168,145 @@ test("runway: heading preview and spawn stay on the chosen line, ignoring old pa
 end)
 test("runway: short, obstructed, flooded or unloaded strips never create a jet",function()
   for _,o in ipairs({
-    {stream=330},
-    {ground=function(x,y) return y>G.me.y+430 and 9 or 5 end},
+    {stream=60},
+    {ground=function(x,y) return y>G.me.y+330 and 9 or 5 end},
     {ground=function(x,y) return x>G.me.x+30 and 9 or 5 end},
     {ground=function(x,y) return y>G.me.y+300 and -30 or 5 end},
     {fence=function(p) return p[1]<G.me.x-32 and p[3]>9 end},
     {truck=true}
   }) do
     local s=line_up(o)
-    if o.truck then G.add("vehicle","truck",s.x+30,s.y+405,5) end
+    if o.truck then for k=0,3 do G.add("vehicle","truck",s.x+30,s.y+52+k*40,5) end end
     assert(J.bring_here())
-    for _=1,200 do G.step(.05) end
+    for _=1,700 do G.step(.05) end
     assert(not G.calls["VISE::_CREATE_VEHICLE"] and J.phase=="travel" and J.action)
     J.cancel()
     clean("blocked")
+  end
+end)
+local function lined_up(steps) for _=1,steps or 700 do G.step(.05) if J.phase=="board" then return true end end return false end
+test("runway: landed planes ahead, a car beside you and planes behind never block it",function()
+  for name,at in pairs({ahead={0,300},near={20,160},beside={5,2},behind={0,-15}}) do
+    local s=line_up({})
+    G.add("vehicle","plane",s.x+at[1],s.y+at[2],5)
+    assert(J.bring_here())
+    assert(lined_up(200),name.." blocked it: "..J.phase.." "..table.concat(G.notes," / "))
+    if name=="ahead" then assert(table.concat(G.notes," "):find("Aircraft ahead"),"no warning") end
+    J.cancel() clean(name)
+  end
+end)
+test("runway: a plane on the spot makes it slide forward, or wait until it taxies off",function()
+  local s=line_up({})
+  G.add("vehicle","plane",s.x,s.y+52,5)
+  assert(J.bring_here() and lined_up())
+  assert(math.abs(G.ents[J.ac].y-(s.y+132))<1,"at "..G.ents[J.ac].y-s.y)
+  J.cancel() clean("slide")
+  s=line_up({})
+  local all={}
+  for k=0,3 do all[k+1]=G.add("vehicle","plane",s.x+10,s.y+52+k*40,5) end
+  assert(J.bring_here())
+  for _=1,100 do G.step(.05) end
+  assert(J.phase=="stage" and J.line:find("Waiting for traffic"),J.line)
+  for _,p in ipairs(all) do p.x=p.x+500 end
+  assert(lined_up(),"never went after traffic cleared")
+  J.cancel() clean("wait")
+end)
+test("runway: a refused spot can be used anyway, but never on top of a vehicle",function()
+  for _,o in ipairs({{stream=60},{ground=function(x,y) return y>G.me.y+200 and 9 or 5 end},{fence=function(p) return p[2]>G.me.y+150 end}}) do
+    for _,mode in ipairs({"airline","passenger"}) do
+      local s=line_up(o,mode)
+      J.action.fn()
+      for _=1,400 do G.step(.05) end
+      assert(J.phase=="travel" and J.action.label=="Use this spot anyway",J.phase.." "..tostring(J.action and J.action.label))
+      G.me.h=1 for _=1,10 do G.step(.05) end
+      assert(J.action.label~="Use this spot anyway","still offered after turning away")
+      G.me.h=0 for _=1,10 do G.step(.05) end
+      local v=G.add("vehicle","truck",s.x,s.y+60,5)
+      J.action.fn() assert(J.phase=="travel" and not G.calls["VISE::_CREATE_VEHICLE"])
+      G.ents[v.id]=nil
+      for _=1,10 do G.step(.05) end
+      J.action.fn()
+      for _=1,600 do G.step(.05) if J.phase=="travel" and J.action then J.action.fn() end if G.calls["VISE::_CREATE_VEHICLE"] then break end end
+      assert(G.calls["VISE::_CREATE_VEHICLE"],"never spawned")
+      for _=1,10 do G.step(.05) end
+      J.cancel() for _=1,60 do G.step(.05) end clean("anyway")
+    end
+  end
+end)
+test("law: no stars at airfields, in the air or on the job, normal law elsewhere",function()
+  boot({},3) style={noskip=true}
+  local c=contract("cargo",5) c.events={}
+  G.me.x,G.me.y=c.start.x+6000,c.start.y+6000
+  local far=true for _,f in ipairs(data().fields) do if R.dist(G.me.x,G.me.y,f.x,f.y)<f.r+700 then far=false end end
+  assert(far and J.accept(c))
+  for _=1,20 do G.step(.05) end
+  assert(G.maxw==6 and not G.ignore,"the law should still work in town")
+  G.crime(2) for _=1,20 do G.step(.05) end assert(G.wanted==2,"stars earned in town were wiped")
+  G.me.x,G.me.y=c.start.x+c.start.r+500,c.start.y
+  for _=1,20 do G.step(.05) end
+  assert(G.wanted==0 and G.maxw==0 and G.ignore,"not covered on the way in")
+  G.me.x=c.start.x
+  local seen={}
+  play(1500,function() G.crime(4) seen[J.phase]=true assert(G.wanted==0 or J.phase=="idle",J.phase) return J.phase=="idle" end)
+  assert(host.store.flights==1 and seen.fly and seen.board and seen.service)
+  for _=1,60 do G.step(.05) G.crime(3) end
+  assert(G.wanted==0,"stars straight after payday")
+  G.me.x,G.me.y=c.start.x+6000,c.start.y+6000
+  for id,e in pairs(G.ents) do if e.kind=="vehicle" then for k,p in pairs(e.seats) do if p==G.me.id then e.seats[k]=nil end end end end
+  for _=1,40 do G.step(.05) end
+  assert(G.maxw==6 and not G.ignore,"cover did not end away from the field")
+end)
+test("law: grace runs out, setting off, other mods' cap, reload and story missions are respected",function()
+  boot({},3) style={noskip=true}
+  local c=contract("cargo",5) G.me.x,G.me.y=c.start.x,c.start.y assert(J.accept(c))
+  for _=1,20 do G.step(.05) end assert(G.maxw==0 and host.store.cap==6)
+  J.cancel() for _=1,1800*2+40 do G.step(.05) end
+  assert(G.maxw==6 and not G.ignore,"grace never ended")
+  boot({storage={settings={clearance=false}}},3) c=contract("cargo",5) G.me.x,G.me.y=c.start.x,c.start.y assert(J.accept(c))
+  for _=1,20 do G.step(.05) end assert(G.maxw==6 and not G.ignore) J.cancel()
+  boot({maxw=0},3) c=contract("cargo",5) G.me.x,G.me.y=c.start.x,c.start.y assert(J.accept(c))
+  for _=1,20 do G.step(.05) end J.cancel() settle_law() assert(G.maxw==0,"took another mod's cap")
+  boot({maxw=0,storage={career={cap=5}}},3) assert(G.maxw==5 and not host.store.cap,"cap lost by a crash was not returned")
+  boot({},3) c=contract("cargo",5) G.me.x,G.me.y=c.start.x,c.start.y assert(J.accept(c))
+  for _=1,20 do G.step(.05) end G.story=true for _=1,30 do G.step(.05) end
+  assert(J.phase=="idle" and G.maxw==6 and not G.ignore,"a story mission started without its police")
+end)
+test("jumbo: stands on the ground even when the game leaves it hanging, for both seats",function()
+  for _,stiff in ipairs({false,true}) do for _,mode in ipairs({"airline","passenger"}) do
+    line_up({hang=true,stiff=stiff},mode)
+    J.action.fn()
+    local jet
+    for _=1,900 do G.step(.05) jet=G.ents[J.ac or J.ride and J.ride.jet or 0] if jet and not J.settle then break end end
+    assert(jet and not J.settle,"never set down")
+    assert(math.abs(jet.z-G.top(jet.x,jet.y)-1)<.3,mode.." floats at "..jet.z-G.top(jet.x,jet.y)-1)
+    assert((jet.frozen==true)==(mode=="passenger"),"frozen")
+    J.cancel() for _=1,60 do G.step(.05) end clean("set down")
+  end end
+end)
+test("jumbo: the big one is never made inside the ground",function()
+  for _,mode in ipairs({"airline","passenger"}) do
+    line_up({},mode) J.action.fn()
+    local made for _=1,900 do G.step(.05) for _,p in ipairs(G.pending) do if p[2]=="vehicle" then made=p end end if made then break end end
+    assert(made and made[3]==D.aircraft.jet.hash and made[6]>=13.9,mode.." made at "..tostring(made and made[6]))
+    J.cancel() for _=1,60 do G.step(.05) end clean("lift")
+  end
+end)
+test("jumbo: the setting picks the airliner",function()
+  for want,key in pairs({big="jet",small="jet2"}) do for seed=1,4 do
+    boot({storage={settings={jumbo=want}}},seed) local c=contract("airline",seed) assert(J.accept(c))
+    assert(c.aircraft[1]==key,want) J.cancel()
+  end end
+  boot({},3) local c=contract("cargo",5) local first=c.aircraft[1] assert(J.accept(c) and c.aircraft[1]==first)
+end)
+test("runway: a jumbo still lines up when the far end is not streamed in",function()
+  for _,stream in ipairs({150,330,450}) do
+    line_up({stream=stream})
+    assert(J.bring_here())
+    for _=1,600 do G.step(.05) if J.phase=="board" then break end end
+    assert(J.ac and G.ents[J.ac],"no jet at stream "..stream..": "..J.phase)
+    assert(table.concat(G.logs,"\n"):find("not loaded past"),"not logged")
+    J.cancel()
+    clean("streamed")
   end
 end)
 test("runway: cancelling a scan cannot spawn or charge a fare",function()
@@ -1155,7 +1583,7 @@ end)
 test("together: skipping still brings them, small cabins keep their seat", function()
   local m = together({}, "charter")
   assert(run(200, function() return J.departure ~= nil end)) J.departure.skip = true
-  assert(run(200, function() return J.phase == "fly" end), J.phase) assert(seat_of(m), "left on the apron") J.cancel() whole(m, "skip")
+  assert(run(200, function() return J.phase == "fly" end), J.phase) G.step(0.05) assert(seat_of(m), "left on the apron") J.cancel() whole(m, "skip")
   local seats = {} for _, a in pairs(D.aircraft) do seats[a.hash] = 2 end
   m = together({ seats = seats }, "charter")
   assert(run(200, function() return J.phase == "fly" end), J.phase) assert(seat_of(m) == 0, "a passenger took the seat") J.cancel() whole(m, "two seats")
@@ -1185,6 +1613,169 @@ end)
 test("sprites stay inside the kit's budget", function()
   assert(G.max_sprites > 0 and G.max_sprites < 330, "max " .. G.max_sprites)
   print("     most sprites in a frame: " .. G.max_sprites)
+end)
+-- 0.8.0 ------------------------------------------------------------------------------
+test("goods: value and danger set the pay, and nothing pays too much", function()
+  local Goods = require("FlightGoods")
+  local r = rng(8)
+  for _, case in ipairs({ { "cargo", Goods.contraband, { low = true } }, { "cargo", Goods.freight, { low = false } }, { "escort", Goods.convoy, {} }, { "medevac", Goods.triage, {} }, { "vip", Goods.clients, {} }, { "charter", Goods.clients, {} } }) do
+    local last, lastr = 0, 0
+    for _, g in ipairs(case[2]) do
+      local lo, hi = 1e9, 0
+      for _ = 1, 60 do
+        local o = { load = g.id } for k, v in pairs(case[3]) do o[k] = v end
+        local c = assert(R.contract(case[1], 0, 0, r, o))
+        assert(c.load.id == g.id and #c.title < 70)
+        local perfect = { comfort = 100, health = 1, landing = 1.10, time = c.budget * 0.5, hull = case[1] == "escort" and 1 or nil, bonus = { { "a", 2000 } } }
+        for _ = 1, 3 do local h = R.settle(c, perfect, 1, 30).pay * 3600 / c.budget assert(h < 40000, g.id .. " " .. h) R.overtime(c, 200) end
+        assert(c.pay <= c.base.pay * 1.6 + 1)
+      end
+      if case[2] ~= Goods.clients then assert(g.mult >= last and g.risk >= lastr, g.id .. " out of order") end
+      last, lastr = g.mult, g.risk
+    end
+  end
+  local a, sa = Goods.radar({ load = Goods.contraband[1] }) local b, sb = Goods.radar({ load = Goods.contraband[8] })
+  assert(b > a and sa == 2 and sb == 4)
+end)
+local function with_air(mode, id, take, o, seed)
+  boot({}, seed or 3) style = {}
+  local c = assert(contract(mode, 7, o)) c.events = {}
+  assert(J.accept(c)) J.sit.air = { id } J.sit.ground = nil
+  local real = J.ask
+  local asked, seen = nil, false
+  J.ask = function(l, fn, secs) if secs then asked = l if not take then return end end real(l, fn, secs) end
+  play(2200, function()
+    if J.event and J.event.id == id then seen = true end
+    if J.last_air == id then seen = true end
+    if J.event and J.event.id == "shift" or J.event and J.event.id == "worse" then local v = G.ents[J.ac] v.roll = take and 2 or 40 elseif J.ac and G.ents[J.ac] then G.ents[J.ac].roll = 0 end
+  end)
+  return c, seen, asked
+end
+test("situations: every one in the air can be taken or left, on every job, and still pays", function()
+  local X = require("FlightSituations")
+  local hit = {}
+  for job, list in pairs(X.AIR) do for _, id in ipairs(list) do for _, take in ipairs({ true, false }) do
+    local fired = false
+    for seed = 1, 4 do if not fired then
+      local mode = job == "low" and "cargo" or job
+      boot({}, seed)
+      local c, seen = with_air(mode, id, take, job == "low" and { low = true } or job == "cargo" and { low = false } or nil, seed)
+      assert(host.store.flights == 1, job .. " " .. id .. " " .. tostring(take) .. " seed " .. seed .. ": " .. J.phase .. " " .. tostring(J.line) .. " " .. tostring(G.result and G.result.why))
+      assert(G.result.pay > 0 and G.result.pay <= c.pay * 1.35 + 5)
+      for _ = 1, 60 do G.step(0.05) end clean(job .. " " .. id)
+      fired = seen
+    end end
+    if fired then hit[id] = true end
+    if not fired then print("     never fired: " .. job .. " " .. id) end
+  end end end
+  for _, list in pairs(X.AIR) do for _, id in ipairs(list) do assert(hit[id], id .. " never happened") end end
+end)
+test("situations: every one on the ground can be taken or left, cancelled, skipped or flown away from", function()
+  local X = require("FlightSituations")
+  for _, s in ipairs(X.GROUND) do for job in pairs(s.jobs) do for _, how in ipairs({ "yes", "no", "cancel", "skip", "leave" }) do
+    boot({}, 3) style = { noskip = true }
+    local c = contract(job == "low" and "cargo" or job, 7, job == "low" and { low = true } or job == "cargo" and { low = false } or nil)
+    c.events = {} c.weather = "rain"
+    local base, paid = c.budget, c.pay
+    assert(J.accept(c)) J.sit.ground = s J.sit.air = {}
+    local ask = J.ask
+    J.ask = function(l, fn, t) if l == s.yes then G.asked = true if how == "no" or how == "leave" then J.action = nil return end end ask(l, fn, t) end
+    G.asked = false
+    play(200, function() return J.departure and J.departure.delay end)
+    assert(J.departure and J.departure.delay and G.asked, s.id .. " " .. job .. " not asked: " .. J.phase .. " " .. tostring(J.line))
+    if how == "cancel" then for _ = 1, 40 do G.step(0.05, pilot) end J.cancel()
+    elseif how == "skip" then J.departure.skip = true
+    elseif how == "leave" then local v = G.ents[J.ac] v.z = v.z + 30 v.vz = 1 end
+    if how ~= "cancel" then
+      play(G.t + 60, function() return J.phase == "fly" end)
+      assert(J.phase == "fly", s.id .. " " .. how .. " stuck in " .. J.phase .. " " .. tostring(J.line))
+      if how == "leave" then local f = false for _, b in ipairs(J.score.bonus) do if b[1] == "Left without clearance" then f = true end end assert(f, s.id) end
+      style = {} play(2500)
+      assert(host.store.flights == 1, s.id .. " " .. how .. " " .. J.phase .. " " .. tostring(J.line) .. tostring(G.result and G.result.why))
+    end
+    for _ = 1, 90 do G.step(0.05) end
+    clean(s.id .. " " .. how)
+    assert(G.peakPeople <= 4)
+  end end end
+end)
+test("situations: ground decisions come back in the air, and off means off", function()
+  local X = require("FlightSituations")
+  local function ground(id) for _, s in ipairs(X.GROUND) do if s.id == id then return s end end end
+  for _, yes in ipairs({ true, false }) do
+    boot({}, 3) style = { noskip = true }
+    local c = contract("charter", 7) c.events = { "engine" }
+    assert(J.accept(c)) J.sit.ground = ground("light") J.sit.air = {}
+    local ask = J.ask J.ask = function(l, fn, t) if l == "Have it checked" and not yes then return end ask(l, fn, t) end
+    play(200, function() return J.phase == "fly" end)
+    local has = false for _, q in ipairs(J.queue_events) do if q.id == "engine" then has = true end end
+    if yes then assert(not has, "checked and still failing") end
+    J.cancel()
+  end
+  for seed = 1, 25 do
+    boot({ storage = { settings = { situations = "off" } } }, seed)
+    for _, m in ipairs({ "airline", "vip", "cargo" }) do
+      local c = contract(m, seed) assert(J.accept(c)) assert(not J.sit.ground and #J.sit.air == 0) J.cancel()
+    end
+  end
+  local g, a = 0, 0
+  for seed = 1, 60 do
+    boot({ storage = { settings = { situations = "often" } } }, seed)
+    assert(J.accept(contract("charter", seed))) if J.sit.ground then g = g + 1 end a = a + #J.sit.air J.cancel()
+  end
+  assert(g > 40 and a > 70, g .. " " .. a)
+end)
+test("clients: they are there before you, get in, and are met at the other end", function()
+  local kinds = {}
+  for seed = 1, 24 do for _, m in ipairs({ "vip", "charter", "tour" }) do
+    boot({}, seed) style = { noskip = true }
+    local c = contract(m, seed * 7) c.events = {}
+    assert(J.accept(c))
+    local first, met, aboard, bye = nil, false, 0, false
+    play(1800, function()
+      if J.party then first = J.party.scene.id
+        if J.phase == "board" and not J.roof and J.black < 0.5 and m == "vip" then assert(J.party.ready or #J.party.todo == 0, "clients not there yet") end end
+      if J.phase == "fly" then aboard = math.max(aboard, #J.guests) end
+      if J.nurse then met = true end
+    end)
+    assert(host.store.flights == 1, m .. " " .. seed .. " " .. J.phase .. " " .. tostring(J.line) .. " " .. tostring(G.result and G.result.why))
+    kinds[(first or "walk") .. " " .. m] = (kinds[(first or "walk") .. " " .. m] or 0) + 1
+    assert(not first or aboard == math.min(4, c.pax), m .. " aboard " .. aboard .. " of " .. c.pax .. " " .. tostring(first))
+    if m ~= "tour" then
+      assert(met or c.client.family, m .. " nobody met them")
+      for _, s in ipairs(G.says) do if s:find(c.client.bye, 1, true) then bye = true end end assert(bye, "no goodbye")
+    end
+    for _ = 1, 60 do G.step(0.05) end clean(m .. " clients")
+  end end
+  assert(kinds["aboard vip"] and kinds["waiting vip"] and kinds["waiting charter"] and kinds["waiting tour"] and kinds["aboard charter"], "missing a kind")
+end)
+test("clients: cancel, skip, another helicopter or no room never leave anyone behind", function()
+  for _, m in ipairs({ "vip", "charter", "tour" }) do for seed = 1, 6 do for _, how in ipairs({ "cancel", "skip", "nopeds", "partner" }) do
+    boot({ refuse_ped = how == "nopeds", lazy = how == "skip" }, seed) style = { noskip = how ~= "skip" }
+    if how == "partner" then G.mate = G.add("ped", "0xAAAABBBBCCCCDDDD", 0, 3, 5, 0, { female = true }) G.wears(G.mate, "lucia", "head") end
+    local c = contract(m, seed * 5) c.events = {}
+    assert(J.accept(c))
+    play(100, function() return J.party and #J.party.todo == 0 or J.phase == "load" end)
+    if how == "cancel" then J.cancel()
+    elseif how == "partner" then
+      play(200, function() if J.phase ~= "load" and J.phase ~= "fly" and J.ac and G.ents[J.ac] and G.mate then local a = G.ents[J.ac] G.mate.x, G.mate.y, G.mate.z = a.x + 6, a.y + 6, a.z end return J.phase == "fly" end)
+      assert(J.phase == "fly", J.phase .. " " .. tostring(J.line)) J.cancel()
+    else play(1800) assert(host.store.flights == 1, m .. how .. J.phase .. tostring(J.line)) end
+    for _ = 1, 90 do G.step(0.05) end
+    G.mate = nil
+    clean(m .. " " .. how)
+  end end end
+end)
+test("escort: rerouted and broken down, and the convoy still gets there", function()
+  for _, u in ipairs({ "plane", "boat", "convoy" }) do
+    local seen = 0
+    for seed = 1, 6 do
+      SIT = "often" boot({}, seed) SIT = nil style = {}
+      fly("escort", seed * 13, { escort = u })
+      assert(host.store.flights == 1)
+      if table.concat(G.logs, "\n"):find("situation escort") then seen = seen + 1 end
+    end
+    assert(seen > 0, u .. " never had anything happen")
+  end
 end)
 print(pass .. " passed, " .. failn .. " failed")
 os.exit(failn == 0 and 0 or 1)

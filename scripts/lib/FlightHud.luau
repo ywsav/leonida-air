@@ -34,6 +34,27 @@ return function(UI, set)
 		UI.text(s, x, y, { size = size, color = color, align = align, max_width = max, face = bold and "bold" or "plain" })
 	end
 
+	-- Splits a sentence into lines that fit, so nothing is cut off.
+	local function wrap(s, chars)
+		local out, line = {}, ""
+		for word in string.gmatch(s or "", "%S+") do
+			if line ~= "" and #line + 1 + #word > chars then
+				table.insert(out, line)
+				line = word
+			else line = line == "" and word or line .. " " .. word end
+		end
+		if line ~= "" then table.insert(out, line) end
+		return out
+	end
+	H.wrap = wrap
+	local note = nil
+	-- While the strip is up its notes go inside it: the game's own notices would sit underneath. False when it is not up.
+	function H.note(s)
+		if not set.hud or not view then return false end
+		note = { rows = wrap(s, 40), left = 7 }
+		return true
+	end
+
 	local W0 = 430
 	local function strip()
 		local v = view
@@ -43,11 +64,12 @@ return function(UI, set)
 		if v.brief then h = h + 24 * #v.brief end
 		if v.bar then h = h + 34 end
 		if action then h = h + 40 end
+		if note then h = h + 8 + 24 * #note.rows end
 		local x, y = UI.width() - W0 - 44, 176
 		Draw.rect(x, y, W0, h, BG)
 		Draw.rect(x, y, 4, h, AMBER)
 		local cx = x + 20
-		text(v.title or "", cx, y + 11, 21, AMBER, nil, W0 - 100, true)
+		text(v.title or "", cx, y + 11, 21, AMBER, nil, W0 - (v.leg and 100 or 38), true)
 		if v.leg then text(v.leg, x + W0 - 18, y + 11, 21, DIM, "right") end
 		text(v.line or "", cx, y + 40, 24, WHITE, nil, W0 - 40)
 		local cy = y + 74
@@ -78,6 +100,10 @@ return function(UI, set)
 			local f = math.min(1, (action.held or 0) / 0.6)
 			if f > 0 then Draw.rect(cx, cy, (W0 - 38) * f, 30, { 255, 190, 92, 0.55 }) end
 			text("Hold " .. H.key .. "   " .. action.label, cx + 10, cy + 4, 20, WHITE, nil, W0 - 60, true)
+			cy = cy + 40
+		end
+		if note then
+			for i, row in ipairs(note.rows) do text(row, cx, cy + 4 + (i - 1) * 24, 19, AMBER, nil, W0 - 40) end
 		end
 	end
 
@@ -96,8 +122,8 @@ return function(UI, set)
 		text(r.sub, x + 26, y + 60, 21, DIM, nil, w - 52)
 		for i, row in ipairs(rows) do
 			local ry = y + 98 + (i - 1) * 27
-			text(row[1], x + 26, ry, 21, row[3] and WHITE or DIM, nil, 330, row[3])
-			text(row[2], x + w - 26, ry, 21, row[3] and AMBER or WHITE, "right", nil, row[3])
+			text(row[1], x + 26, ry, 21, row[3] and WHITE or DIM, nil, row.wide and w - 52 or 330, row[3])
+			if not row.wide then text(row[2], x + w - 26, ry, 21, row[3] and AMBER or WHITE, "right", nil, row[3]) end
 		end
 	end
 
@@ -133,11 +159,20 @@ return function(UI, set)
 			sub = r.stars .. " of 5 stars   +" .. r.xp .. " XP" .. (r.landing and "   " .. r.landing .. " landing" or "")
 			if r.rank_up then table.insert(rows, { "Promoted", r.rank_up, true }) end
 		end
-		result = { ok = r.ok, title = r.title, sub = sub, rows = rows, left = r.pay and 14 or 7 }
+		if not r.pay then
+			local lines = wrap(sub, 44)
+			sub = lines[1] or ""
+			for i = 2, #lines do table.insert(rows, { lines[i], "", wide = true }) end
+		end
+		result = { ok = r.ok, title = r.title, sub = sub, rows = rows, left = r.pay and 14 or 7 + #rows * 2 }
 	end
 	function H.has_result() return result ~= nil end
 
 	UI.hud(function(dt)
+		if note then
+			note.left = note.left - dt
+			if note.left <= 0 or not view then note = nil end
+		end
 		if set.hud then strip() end
 		card(dt)
 		if black > 0.003 then Draw.rect(0, 0, UI.width(), UI.height(), { 0, 0, 0, math.min(1, black) }) end

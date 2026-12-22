@@ -17,6 +17,7 @@ function G.reset(o)
   G.names={}
   G.events, G.walks, G.callsTotal, G.peakPeople, G.badSeat, G.stale = {}, {}, 0, 0, false, false
   G.cash, G.wanted, G.t = 5000, 0, 0
+  G.maxw = G.opts.maxw or 6
   G.me = G.add("ped", "0xB7431D4F0C0A634F", 0, 0, 5)
   G.colls, G.mate = {}, nil
   G.wears(G.me, "jason", "head skin hair beard tee jeans boots shades bag")
@@ -54,7 +55,10 @@ local N = {}
 N["MAP::_BLIP_SET_TEXT_BY_HASH"]=function(id,key) G.names[id]=key end
 N["ITEMSETS::IS_ITEMSET_VALID"] = function(s) return G.sets[s] ~= nil end
 N["PED::IS_PED_SITTING_IN_VEHICLE"] = function(p,v) return (veh_of(p) or {}).id == v end
-N["TASK::TASK_GO_TO_ENTITY"] = function(p,v) E(p).walkTarget = v end
+N["TASK::TASK_GO_TO_ENTITY"] = function(p,v) E(v) E(p).walkTarget = v end
+N["PED::_FAKE_SET_PED_LOCO_INJURED"] = function(p, on, a) assert(a >= 0 and a <= 1) E(p).limp = on and a G.limps = (G.limps or 0) + 1 end
+N["PED::_SET_PED_DRUNKNESS"] = function(p, on, a) assert(a >= 0 and a <= 1) E(p).drunk = on and a end
+N["PED::APPLY_PED_DAMAGE_PACK"] = function(p, k, a) assert(k > 0) E(p).blood = k end
 N["VEHICLE::SET_VEHICLE_DOORS_SHUT"] = function(v) E(v).doorsClosed = true end
 N["PLAYER::_GET_PARTNER_PED"] = function() return G.mate and G.ents[G.mate.id] and G.mate.id or NONE end
 N["PLAYER::PLAYER_PED_ID"] = function() return G.me.id end
@@ -74,7 +78,9 @@ N["ENTITY::SET_ENTITY_INVINCIBLE"] = function(h, on) E(h).inv = on end
 N["ENTITY::SET_ENTITY_COORDS_NO_OFFSET"] = function(h, x, y, z) local e = E(h) e.x, e.y, e.z = x, y, z end
 N["ENTITY::SET_ENTITY_HEADING"] = function(h, a) E(h).h = a end
 N["VEHICLE::SET_VEHICLE_ENGINE_ON"] = function(h, on) E(h).engine = on end
-N["PED::SET_PED_INTO_VEHICLE"] = function(p, v, i) E(p).enterTask=nil local o, s = veh_of(p) if o then o.seats[s] = nil end assert(E(v), "no vehicle") assert(not E(v).seats[i], "seat taken " .. i) E(v).seats[i] = p end
+-- As in the game, the new seat only shows on a later frame.
+N["PED::SET_PED_INTO_VEHICLE"] = function(p, v, i) E(p).enterTask=nil assert(E(v), "no vehicle") assert(not E(v).seats[i], "seat taken " .. i)
+  table.insert(G.events, { G.t + 0.001, function() if not E(p) or not E(v) or E(v).seats[i] or G.opts.noseat and G.opts.noseat(p, v, i) then return end local o, s = veh_of(p) if o then o.seats[s] = nil end E(v).seats[i] = p end }) end
 N["PED::_WARP_PED_OUT_OF_VEHICLE"] = function(p) local o, s = veh_of(p) if o then o.seats[s] = nil E(p).x, E(p).y, E(p).z = o.x, o.y, o.z end end
 N["VEHICLE::IS_VEHICLE_SEAT_FREE"] = function(v, i) if i < -1 or i > E(v).nseats - 2 then G.badSeat=true end return i <= E(v).nseats - 2 and E(v).seats[i] == nil end
 N["VEHICLE::GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS"] = function(v) return E(v).nseats - 1 end
@@ -83,11 +89,11 @@ N["VEHICLE::IS_VEHICLE_DRIVEABLE"] = function(v) return not E(v).dead end
 N["VEHICLE::GET_VEHICLE_ENGINE_HEALTH"] = function(v) return E(v).eh end
 N["VEHICLE::SET_VEHICLE_ENGINE_HEALTH"] = function(v, f) assert(f >= 0 and f <= 1) E(v).eh = f end
 N["VEHICLE::GET_VEHICLE_BODY_HEALTH"] = function(v) return E(v).bh end
-N["ENTITY::IS_ENTITY_IN_AIR"] = function(v) local e = E(v) return e.z > G.top(e.x, e.y) + 2.5 and not (e.x > 2300 and e.z < 1.5) end
-N["ENTITY::SET_ENTITY_VELOCITY"] = function(v, x, y, z) local e = E(v) e.vx, e.vy, e.vz, e.pushed = x, y, z, true end
+N["ENTITY::IS_ENTITY_IN_AIR"] = function(v) local e = E(v) return e.z > G.top(e.x, e.y) + (G.opts.stiff and 1.05 or 2.5) and not (e.x > 2300 and e.z < 1.5) end
+N["ENTITY::SET_ENTITY_VELOCITY"] = function(v, x, y, z) local e = E(v) if G.opts.stiff and not e.seats[-1] then return end e.vx, e.vy, e.vz, e.pushed = x, y, z, true end
 N["ENTITY::SET_ENTITY_AS_MISSION_ENTITY"] = function(h) E(h).mission = true end
 N["ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED"] = function(b) E(b.s).mission = false end
-local function del(b) local e = E(b.s) assert(e, "delete twice") assert(not G.mate or e ~= G.mate, "deleted the partner") for i, p in pairs(e.seats) do assert(p ~= G.me.id, "deleted the vehicle the player is in") assert(not G.mate or p ~= G.mate.id, "deleted the vehicle the partner is in") if E(p) then E(p).x, E(p).y, E(p).z = e.x, e.y, e.z end end G.ents[b.s] = nil end
+local function del(b) local e = E(b.s) assert(e, "delete twice") if e.kind == "ped" then local o, k = veh_of(e.id) if o then o.seats[k] = nil end end assert(not G.mate or e ~= G.mate, "deleted the partner") for i, p in pairs(e.seats) do assert(p ~= G.me.id, "deleted the vehicle the player is in") assert(not G.mate or p ~= G.mate.id, "deleted the vehicle the partner is in") if E(p) then E(p).x, E(p).y, E(p).z = e.x, e.y, e.z end end G.ents[b.s] = nil end
 N["VEHICLE::DELETE_VEHICLE"], N["PED::DELETE_PED"], N["ENTITY::DELETE_ENTITY"] = del, del, del
 N["ITEMSETS::CREATE_ITEMSET"] = function() G.nset = G.nset + 1 G.sets[G.nset] = {} return G.nset end
 N["ITEMSETS::DESTROY_ITEMSET"] = function(s) assert(G.sets[s]) G.sets[s] = nil end
@@ -107,7 +113,10 @@ N["STREAMING::HAS_MODEL_LOADED"] = function(m) return G.loaded[m] ~= nil and G.t
 N["STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED"] = function(m) G.loaded[m] = nil end
 N["VISE::_CREATE_VEHICLE"] = function(m, x, y, z, h) assert(G.loaded[m], "model not loaded") if G.opts.refuse then return -1 end table.insert(G.pending, { G.t + 0.15, "vehicle", m, x, y, z, h }) return 1 end
 N["VISE::_CREATE_PED"] = function(m, x, y, z, h) if G.opts.refuse_ped then return 0 end table.insert(G.pending, { G.t + 0.1, "ped", m, x, y, z, h }) return 1 end
-N["VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY"] = function(v) local e = E(v) e.z = G.top(e.x, e.y) + 1 return true end
+N["VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY"] = function(v) local e = E(v) if e.z < G.top(e.x, e.y) + 1.5 then e.z = G.top(e.x, e.y) + 1 end return true end
+N["VEHICLE::_APPLY_VEHICLE_PRESET_BY_HASH"] = function(v, kit) assert(type(kit) == "number" and kit > 0) E(v).kit = kit end
+N["VEHICLE::DOES_VEHICLE_HAVE_WEAPONS"] = function(v) return E(v).kit ~= nil end
+N["PHYSICS::ACTIVATE_PHYSICS"] = function(v) E(v) end
 N["MISC::GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD"] = function(x, y, z, o) if math.abs(x - G.pos().x) > (G.opts.stream or 700) or math.abs(y - G.pos().y) > (G.opts.stream or 700) then return false end local g = G.top(x, y) if g > z then return false end o.f[0] = g return true end
 N["WATER::GET_WATER_HEIGHT_NO_WAVES"] = function(x, y, z, o) if x > 2300 then o.f[0] = 0 return true end return false end
 N["SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE"] = function(x, y, z, a, b, c) G.los = { x, y, z, a, b, c } return 1 end
@@ -132,7 +141,11 @@ N["VEHICLE::SET_HELI_BLADES_FULL_SPEED"] = function() end
 N["VEHICLE::CONTROL_LANDING_GEAR"] = function() end
 N["VEHICLE::SET_PLANE_TURBULENCE_MULTIPLIER"] = function(v, f) E(v).chop = f end
 N["PLAYER::SET_POLICE_IGNORE_PLAYER"] = function(_, on) G.ignore = on end
-N["PLAYER::SET_PLAYER_WANTED_LEVEL"] = function(_, l) G.wanted = l end
+N["PLAYER::SET_PLAYER_WANTED_LEVEL"] = function(_, l) G.wanted = l G.maxw = math.max(G.maxw, l) end
+N["PLAYER::GET_MAX_WANTED_LEVEL"] = function() return G.maxw end
+N["PLAYER::SET_MAX_WANTED_LEVEL"] = function(l) G.maxw = l end
+N["PLAYER::CLEAR_PLAYER_WANTED_LEVEL"] = function() G.wanted = 0 end
+function G.crime(l) G.wanted = math.max(G.wanted, math.min(l, G.maxw)) end
 N["PLAYER::GET_PLAYER_WANTED_LEVEL"] = function() return G.wanted end
 N["VISE::_IS_MISSION_ACTIVE"] = function() return G.story end
 N["STREAMING::IS_PLAYER_SWITCH_IN_PROGRESS"] = function() return false end
@@ -277,7 +290,7 @@ function G.step(dt, control)
     if e.kind == "vehicle" and not e.frozen then
       if e.chase and G.ents[e.chase] then
         local tx, ty, tz = N["ENTITY::GET_ENTITY_COORDS"](e.chase)
-        e.goal = { tx + 30, ty, tz + 15, 62 }
+        e.goal = { tx + 30, ty, tz + 15, G.opts.slow_chase and 45 or 62 }
       end
       if e.seats[-1] and e.goal and not e.pushed then
         local dx, dy, dz = e.goal[1] - e.x, e.goal[2] - e.y, e.goal[3] - e.z
@@ -285,7 +298,7 @@ function G.step(dt, control)
         local s = math.min(e.goal[4], n)
         e.vx, e.vy, e.vz = dx / n * s, dy / n * s, math.max(-9, math.min(9, dz))
       elseif not e.pushed and not (control and e.id == (veh_of(G.me.id) or {}).id) then
-        e.vz = e.z > G.top(e.x, e.y) + 1.1 and e.vz - 9.8 * dt or 0
+        e.vz = e.z > G.top(e.x, e.y) + 1.1 and (G.opts.hang and e.vz or e.vz - 9.8 * dt) or 0
       end
       e.pushed = nil
     end

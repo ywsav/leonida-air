@@ -8,10 +8,10 @@
 <p align="center"><sub>A free, unofficial fan mod for single-player story mode in GTA VI. Not affiliated with or endorsed by Rockstar Games or Take-Two Interactive.</sub></p>
 
 <p align="center">
-  <img alt="Version 0.8.6" src="https://img.shields.io/badge/version-0.8.6-FF2D92?style=for-the-badge&labelColor=1E0A33">
+  <img alt="Version 0.8.7" src="https://img.shields.io/badge/version-0.8.7-FF2D92?style=for-the-badge&labelColor=1E0A33">
   <img alt="Status: pre-release" src="https://img.shields.io/badge/status-pre--release-FF8552?style=for-the-badge&labelColor=1E0A33">
   <img alt="Needs VISE 0.9.5 or later" src="https://img.shields.io/badge/VISE-0.9.5%2B-4169E1?style=for-the-badge&labelColor=1E0A33">
-  <img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-8E2BC4?style=for-the-badge&labelColor=1E0A33">
+  <img alt="All rights reserved" src="https://img.shields.io/badge/licence-all_rights_reserved-8E2BC4?style=for-the-badge&labelColor=1E0A33">
 </p>
 
 <p align="center">
@@ -230,6 +230,20 @@ Common fixes are in [the guide](docs/GUIDE.md#troubleshooting).
 
 Built on [VISE](https://github.com/letilav0/VISE) by letilav0, with locations from [Kerosene](https://github.com/ACDevkit/Kerosene) by ACDevkit and contributors, and native declarations from [vi-natives](https://github.com/ragetools/vi-natives). Written with help from Claude and ChatGPT. Details are in [THIRD_PARTY.md](THIRD_PARTY.md).
 
+## Not open source
+
+> [!IMPORTANT]
+> **Copyright (c) 2026 ywsav. All rights reserved.** You can read the code here, but you don't have permission to reuse it.
+
+| You may | Not without written permission |
+| --- | --- |
+| Download it here or from its official GTA 6 Mods page, and play with it for free | Re-upload, mirror or share it, whole or in part |
+| Edit your own installed copy for your own use | Publish a changed, ported, translated or renamed version |
+| Show it in videos, streams and screenshots | Use its code, art, icons or text in another mod, pack, menu or tool |
+| | Sell it, paywall it or say you made it |
+
+The full terms are in [LICENSE](LICENSE). To ask for permission, [open an issue](https://github.com/ywsav/leonida-air/issues). Parts that come from other projects keep their own licences, listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+
 ## Fair play
 
 - **Single-player only.** Please don't use it online.
@@ -238,4 +252,4 @@ Built on [VISE](https://github.com/letilav0/VISE) by letilav0, with locations fr
 - **Its own side contracts.** It doesn't edit the official story missions.
 - **Rights holders:** if anything here concerns you, please open an issue and we'll address it.
 
-Leonida Air is released under the [MIT licence](LICENSE), which covers this project's own work. It is an unofficial fan project, not affiliated with, sponsored by or endorsed by Rockstar Games or Take-Two Interactive. Grand Theft Auto and related names are trademarks of their owners.
+Leonida Air is an unofficial fan project, not affiliated with, sponsored by or endorsed by Rockstar Games or Take-Two Interactive. Grand Theft Auto and related names are trademarks of their owners.

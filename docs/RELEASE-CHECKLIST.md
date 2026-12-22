@@ -32,7 +32,7 @@ The [Mod Guidelines](https://www.rockstargames.com/community-resources/mod-guide
 ## Decide before anyone installs it
 
 - [ ] Rename `flight_deck.luau` and the `Flight*` files so they can't clash with another mod. Doing it later would lose players' careers.
-- [ ] Choose the name to publish under, and put it in `LICENSE`
+- [x] Choose the name to publish under, and put it in `LICENSE`
 - [ ] Read [Rockstar's current mod rules](https://rockstargames.com/community-resources) and check them against the mod, above all what they say about missions and characters
 - [ ] Read the upload site's rules, including any on AI-assisted work
 

@@ -1,4 +1,5 @@
 --!nonstrict
+-- Copyright (c) 2026 ywsav. All rights reserved. Not open source, do not reuse or re-upload: see LICENSE.txt.
 -- Leonida Air: the flight strip, the marker in the world, the result card and the black screen. Drawn with VISE's UI kit.
 return function(UI, set)
 	local H = { queue = {} }

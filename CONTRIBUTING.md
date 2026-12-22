@@ -1,5 +1,7 @@
 # Working on Leonida Air
 
+Leonida Air is not open source. All rights are reserved, and these notes are for its own upkeep, not permission to reuse the code. Bug reports are welcome as issues. Please ask in an issue before you send code. See [LICENSE](LICENSE).
+
 ## Layout
 
 | File | What it does |
@@ -21,7 +23,7 @@
 - Create things only through `W.spawn`, and remove them only through `W.delete`.
 - Every way out of a contract goes through `wrap()` in `FlightJobs.luau`.
 - Never own, freeze or delete the other lead.
-- Keep idle at zero game calls, and at most four extra people at once.
+- Keep idle at zero game calls, and at most four extra people at once, apart from the airliner boarding crowd.
 - Use only animations already in the game.
 
 ## Tests

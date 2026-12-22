@@ -1,4 +1,5 @@
 --!nonstrict
+-- Copyright (c) 2026 ywsav. All rights reserved. Not open source, do not reuse or re-upload: see LICENSE.txt.
 -- Leonida Air: one contract from accept to payday.
 -- idle > travel > stage > board > load > fly (legs) > service > done. Every step has a way out, and stop() puts the world back.
 local D = require("FlightData")

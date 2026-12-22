@@ -1,4 +1,5 @@
 --!nonstrict
+-- Copyright (c) 2026 ywsav. All rights reserved. Not open source, do not reuse or re-upload: see LICENSE.txt.
 -- One clock and one manifest for every departure, including pickups.
 local W = require("FlightWorld")
 local D = require("FlightData")

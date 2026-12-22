@@ -1,4 +1,5 @@
 --!nonstrict
+-- Copyright (c) 2026 ywsav. All rights reserved. Not open source, do not reuse or re-upload: see LICENSE.txt.
 -- Who comes to the aircraft, and how. One scene is picked for every boarding, never the same twice in a row.
 -- Everything is the game's own behaviour: walking, running, the injured walk, the drunk walk, wounds, getting in.
 -- At most four people, brought in one a step, and nobody can hold up a departure: whoever gets stuck is helped into their seat.

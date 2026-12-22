@@ -1,4 +1,5 @@
 --!nonstrict
+-- Copyright (c) 2026 ywsav. All rights reserved. Not open source, do not reuse or re-upload: see LICENSE.txt.
 -- Leonida Air map resources are scoped to this script. VISE releases the holds on unload.
 -- Only create styles on the script tick, once per load. Never swap a shared title sprite.
 local D = require("FlightData")

@@ -1,4 +1,5 @@
 --!nonstrict
+-- Copyright (c) 2026 ywsav. All rights reserved. Not open source, do not reuse or re-upload: see LICENSE.txt.
 -- Leonida Air: the escort leg. A cargo plane, a boat or a truck goes from A to B while hostile helicopters come for it.
 -- Two safeguards keep it playable whatever the game's own AI does: a plane or boat that stops making progress is steered
 -- by hand, and holding your aircraft close to an attacker drives it off, so it can be won without weapons.

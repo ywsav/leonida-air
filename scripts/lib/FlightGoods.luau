@@ -1,4 +1,5 @@
 --!nonstrict
+-- Copyright (c) 2026 ywsav. All rights reserved. Not open source, do not reuse or re-upload: see LICENSE.txt.
 -- What is aboard, and who. Pay follows value and danger: a crate of oranges is not a case of cash.
 -- Pure data and a little arithmetic, no game calls. risk 1 to 5. mult multiplies the contract's pay.
 local G = {}

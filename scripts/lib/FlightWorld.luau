@@ -1,4 +1,5 @@
 --!nonstrict
+-- Copyright (c) 2026 ywsav. All rights reserved. Not open source, do not reuse or re-upload: see LICENSE.txt.
 -- Leonida Air: every call into the game goes through here. Call only on the script tick.
 -- Handles and output buffers use the VISE 0.9.5 ABI for 1.0.2.1.
 local W = {}

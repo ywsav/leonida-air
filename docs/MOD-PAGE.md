@@ -10,26 +10,99 @@
 
 **Description:**
 
-Leonida Air gives you a flying career. Pick up VIPs from rooftops, fly a jumbo full of passengers, guard a military convoy, carry a casualty to hospital or take on a low, quiet freight run.
+Vice City looks better from the cockpit. Now it pays, too.
 
-- Nine kinds of contract
-- Crew, boarding, checks and tower clearance before you leave
-- Weather, turbulence and difficult passengers
-- Delays, closed runways, go-arounds and diversions, with an off switch
-- A new aircraft on request if you lose yours
-- Loads that pay by value and risk, and clients who wait for you, get in and get out
-- Eight uniforms, with your own clothes back afterward
-- Jason or Lucia as your co-pilot when they're together
-- Experience, ranks and pay that depends on how well you fly
+Leonida Air turns story mode into a full flying career. Take a call from a casino owner on a hotel rooftop, bring a four-engine jumbo down at Mile Zero, slip a cargo plane under the radar at night, or fly straight into a hurricane for the data. Nine kinds of work, your own uniform, and Jason or Lucia in the seat beside you.
 
-**Pre-release:** cargo, private charter, VIP helicopter, airline, storm recon and air cargo escort have been flown to payday in the game. The rest is tested in a simulator, so keep a save you can go back to.
+**Nine ways to earn your wings**
 
-**Requirements:** game build 1.0.2.1 and VISE 0.9.5 or later.
+- Commercial Airline: fly two- and four-engine airliners between Vice City International and Mile Zero, and keep the cabin comfortable.
+- VIP Helicopter: rooftop pickups from 12 towers across the city.
+- Private Jet Charter: business jets, demanding clients and families of four.
+- Military Escort: protect a cargo plane, a supply boat or a road convoy from armed helicopters.
+- Cargo & Smuggling: honest freight, or a low run under the radar for better money.
+- Medevac: reach the casualty, load them up, and get them to the hospital fast and smooth.
+- Storm Recon: carry sensors through thunderstorms and hurricanes.
+- Sky Tour: show tourists 10 sights around Leonida.
+- Fly as a Passenger: buy a ticket, sit back and let somebody else do the work.
 
-**Install:** close the game, then merge the `scripts` folder from the zip with the one beside `vise.ini`.
+**People you can actually see**
 
-**Open the menu:** Page Up, or RB + D-pad Left.
+Clients wait beside the aircraft or are already in the back seat. Casualties limp over with a medic. Families board together, and somebody always runs late. Big airliners draw a real boarding crowd, with an off switch. There are 27 different arrival scenes, and your VIPs are met at the other end.
 
-**Credits:** built on VISE by letilav0 (MIT). Some locations from Kerosene by ACDevkit and contributors (MIT). Written with help from Claude and ChatGPT.
+**No two flights go the same way**
 
-A free, unofficial fan mod for single-player story mode. Please don't use it online. It contains no game files and doesn't edit the official story missions. Not affiliated with, sponsored by or endorsed by Rockstar Games or Take-Two Interactive. Grand Theft Auto and related names are trademarks of their owners.
+More than 30 things can happen on the way: ground stops, closed runways, go-arounds, storms, bird strikes, sick passengers, full hospitals, patrol planes and clients who change their minds. Hold off, divert or push through. Your choices matter, and unplanned time is paid. Want a quiet flight? Turn it all down or off.
+
+**The load sets the price**
+
+Choose from 21 different loads, from crates of citrus to gallery paintings and gold bullion. Riskier cargo pays more, and brings faster radar, more police or more attackers.
+
+**Dress the part**
+
+Eight uniforms, including Airline Captain, Bush Pilot, Navy Flight Suit and Air Medic. Keep one, or let it change with the job. Your own clothes come back afterward.
+
+**Fly together**
+
+When Jason and Lucia are together, your partner takes the front seat, puts on the uniform and handles the radio.
+
+**Build a career**
+
+Climb 30 ranks, from Student Pilot to Leonida Legend. Pay depends on your landing, your timing, your passengers' comfort and the state you bring the aircraft back in. Three pay settings let you pick how generous it is.
+
+**Easy to start, deep if you want it**
+
+New to flying? Choices are one button, and you can let them pass. Know your way around a cockpit? You get briefings, wind in knots, callsigns, tower clearance and proper go-arounds. It works with keyboard and controller.
+
+**Made to stay out of your way**
+
+- Custom airport icons on your map
+- No wanted level at airfields or in the air during contracts, unless radar catches you on a low run
+- Lost your aircraft? Ask for a new one and carry on with the same job
+- Get a ride to an aircraft parked too far away
+- Settings for events, delays, pay, passengers, crowds, units and more
+
+**What you need**
+
+- Your own copy of the game, build 1.0.2.1
+- VISE 0.9.5 or later: https://github.com/letilav0/VISE
+
+**Install**
+
+1. Close the game.
+2. Merge the scripts folder from the zip with the one beside vise.ini. Don't replace the whole folder.
+3. Start the game and open the menu with Page Up, or RB + D-pad Left.
+
+To update, copy the new files over the old ones. Your career and settings are kept.
+
+**Before you fly**
+
+This is a pre-release. Cargo, private charter, VIP helicopter, airline, storm recon and air cargo escort have been flown to payday in the game. The rest has mostly been tested in a simulator, so back up your save first. If something goes wrong, close the game, copy vise.log before you start it again, and send it with your report.
+
+**Official source**
+
+https://github.com/ywsav/leonida-air
+
+That's where Leonida Air comes from: the full guide, changelog, releases and bug reports. Only trust downloads from there and from this page.
+
+**Copyright and permissions**
+
+Copyright (c) 2026 ywsav. All rights reserved. Leonida Air is NOT open source. You can read the code on GitHub, but you don't have permission to reuse it.
+
+You may play with it for free, edit your own installed copy, and show it in videos, streams and screenshots.
+
+Without my written permission, you may not:
+
+- Re-upload, mirror or share it anywhere else
+- Put it, or any part of it, in another mod, mod pack, menu or tool
+- Publish a changed, ported, translated or renamed version
+- Reuse its code, art, icons or text
+- Sell it, paywall it or say you made it
+
+To ask, open an issue on GitHub. The full terms are in LICENSE.txt. Credited parts made by others keep their own licences.
+
+**Credits**
+
+Built on VISE by letilav0 (MIT). Some locations from Kerosene by ACDevkit and contributors (MIT). Written with help from Claude and ChatGPT.
+
+Free and unofficial, for story mode only. Please don't use it online. It contains no game files and doesn't edit the official story missions. Not affiliated with or endorsed by Rockstar Games or Take-Two Interactive. Grand Theft Auto and related names are trademarks of their owners.

@@ -1,4 +1,5 @@
 --!nonstrict
+-- Copyright (c) 2026 ywsav. All rights reserved. Not open source, do not reuse or re-upload: see LICENSE.txt.
 -- Leonida Air: contracts, events, scoring and career. Pure logic: no game calls, so all of it is tested offline.
 local D = require("FlightData")
 local Goods = require("FlightGoods")

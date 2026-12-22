@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.7 - 2026-12-22
+
+### Changed
+- New licence. Leonida Air is not open source and all rights are reserved: play it for free, but don't re-upload it, repack it or reuse its code or art without permission. See [LICENSE](LICENSE). Nothing changed in the game.
+
 ## 0.8.6 - 2026-12-22
 
 ### Added

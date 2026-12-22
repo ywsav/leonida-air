@@ -27,6 +27,11 @@ REMOVE
 Delete scripts\\flight_deck.luau, the folder scripts\\LeonidaAir,
 and the files in scripts\\lib that start with "Flight".
 
+COPYRIGHT
+Copyright (c) 2026 ywsav. All rights reserved. This is not open source.
+Please don't re-upload, repack or reuse it without permission. The terms are
+in LICENSE.txt. Official source: https://github.com/ywsav/leonida-air
+
 Free, story mode only. Not affiliated with Rockstar Games or Take-Two Interactive.
 """
 out = ROOT / "dist" / f"Leonida-Air-{version}.zip"

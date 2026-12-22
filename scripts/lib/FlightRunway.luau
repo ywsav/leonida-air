@@ -1,4 +1,5 @@
 --!nonstrict
+-- Copyright (c) 2026 ywsav. All rights reserved. Not open source, do not reuse or re-upload: see LICENSE.txt.
 -- The pilot identifies the paved centreline. Ground probes alone cannot distinguish grass.
 local W = require("FlightWorld")
 local R = require("FlightRules")

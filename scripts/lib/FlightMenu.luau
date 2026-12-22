@@ -1,4 +1,5 @@
 --!nonstrict
+-- Copyright (c) 2026 ywsav. All rights reserved. Not open source, do not reuse or re-upload: see LICENSE.txt.
 -- Leonida Air: the menu. Rows are built fresh each time it opens; choices that touch the game are done on the tick.
 local D = require("FlightData")
 local R = require("FlightRules")

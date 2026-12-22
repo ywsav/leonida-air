@@ -1,4 +1,5 @@
 --!nonstrict
+-- Copyright (c) 2026 ywsav. All rights reserved. Not open source, do not reuse or re-upload: see LICENSE.txt.
 -- Small stories while passengers board: one per flight, one question, answered by holding the action or letting it pass.
 -- Every person uses the same walk as the rest of boarding, and nobody is added on top of the four-person limit.
 local W = require("FlightWorld")

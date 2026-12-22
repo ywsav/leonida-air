@@ -1,4 +1,5 @@
 --!nonstrict
+-- Copyright (c) 2026 ywsav. All rights reserved. Not open source, do not reuse or re-upload: see LICENSE.txt.
 -- Delays and diversions: the things that really happen to flights. On the ground before you leave, and in the air.
 -- Every one is a single question with a safe answer if you do nothing, or something to fly. All of it can be switched off.
 -- Unplanned time is paid (R.overtime), so a delay is never a punishment.

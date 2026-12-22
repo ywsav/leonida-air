@@ -1,4 +1,5 @@
 --!nonstrict
+-- Copyright (c) 2026 ywsav. All rights reserved. Not open source, do not reuse or re-upload: see LICENSE.txt.
 -- Leonida Air: the pilot's uniform. A real character in that uniform is brought in out of sight, only their clothes are
 -- copied over a copy of the player's own look, and the player's clothes go back on after the contract.
 -- Steps follow VISE's luau-cookbook ("Dressing a Ped From an Outfit Collection"). No game calls while there is nothing to change.

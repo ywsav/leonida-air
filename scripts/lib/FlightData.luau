@@ -1,10 +1,11 @@
 --!nonstrict
+-- Copyright (c) 2026 ywsav. All rights reserved. Not open source, do not reuse or re-upload: see LICENSE.txt.
 -- Leonida Air: world data. Pure tables, no game calls.
 -- Aircraft and character hashes: VISE's 1.0.2.1 catalogs (MIT). Places: VISE's and Kerosene's location lists (MIT).
 -- `sure = false` marks a place those lists call unconfirmed.
 local D = {}
 
-D.VERSION = "0.8.6"
+D.VERSION = "0.8.7"
 
 -- size: footprint radius in metres kept clear around the aircraft. run: metres of clear strip it wants ahead.
 -- speed: cruise m/s used for time budgets and AI pilots.

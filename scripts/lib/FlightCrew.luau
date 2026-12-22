@@ -1,4 +1,5 @@
 --!nonstrict
+-- Copyright (c) 2026 ywsav. All rights reserved. Not open source, do not reuse or re-upload: see LICENSE.txt.
 -- Leonida Air: flying together. The other lead takes the front seat, wears the uniform and speaks the co-pilot's lines.
 -- They belong to the story: this mod never owns, freezes, hands back or deletes them. It only seats, moves and dresses them.
 local W = require("FlightWorld")

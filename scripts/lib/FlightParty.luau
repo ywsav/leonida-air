@@ -1,4 +1,5 @@
 --!nonstrict
+-- Copyright (c) 2026 ywsav. All rights reserved. Not open source, do not reuse or re-upload: see LICENSE.txt.
 -- The people waiting for you. They are at the aircraft before you are: standing beside it, or already in their seats.
 -- Nobody is added on top of the four-person limit, and boarding takes over whoever is there.
 local W = require("FlightWorld")

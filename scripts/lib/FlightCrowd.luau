@@ -1,4 +1,5 @@
 --!nonstrict
+-- Copyright (c) 2026 ywsav. All rights reserved. Not open source, do not reuse or re-upload: see LICENSE.txt.
 -- The rest of the queue at a big airliner: extra passengers and ground crew who are only there to be seen.
 -- Nothing waits for them and none of them takes a seat. They come up one at a time after the people who matter, walk to
 -- the aircraft and go inside. Whoever is still out when the doors close walks off, and all are gone before it rolls.

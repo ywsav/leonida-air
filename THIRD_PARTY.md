@@ -1,5 +1,7 @@
 # Third-party credits
 
+These parts belong to their own authors and keep the licences below. Everything else in Leonida Air is copyright (c) 2026 ywsav, all rights reserved: see [LICENSE](LICENSE).
+
 No code from GPL projects is included.
 
 | Project | What Leonida Air uses | Licence |
@@ -7,7 +9,7 @@ No code from GPL projects is included.
 | [VISE](https://github.com/letilav0/VISE) by letilav0 | Character and vehicle hashes, some locations, and the documented steps for changing outfits. Its UI kit and navigation library are used at run time and are not included here. | MIT |
 | [Kerosene](https://github.com/ACDevkit/Kerosene) by ACDevkit and contributors | Some locations, pilot task arguments and wardrobe category names | MIT |
 | [vi-natives](https://github.com/ragetools/vi-natives) | Native names and declarations, for reference | No licence file found |
-| [Krona One](https://fonts.google.com/specimen/Krona+One), [B612 and B612 Mono](https://fonts.google.com/specimen/B612) | Lettering in the pictures. No font files are included. | SIL Open Font License |
+| [Krona One](https://fonts.google.com/specimen/Krona+One), [Montserrat](https://fonts.google.com/specimen/Montserrat), [Outfit](https://fonts.google.com/specimen/Outfit), [B612 and B612 Mono](https://fonts.google.com/specimen/B612) | Lettering in the pictures. No font files are included. | SIL Open Font License |
 
 The map icons and page artwork were made for Leonida Air.
 

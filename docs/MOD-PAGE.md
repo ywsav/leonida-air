@@ -2,7 +2,7 @@
 
 **Title:** Leonida Air
 
-**Short description:** A pilot career for story mode: nine kinds of flying work, uniforms, and a co-pilot when Jason and Lucia are together.
+**Short description:** A free fan-made pilot career for single-player story mode: nine kinds of flying work, uniforms, and a co-pilot when Jason and Lucia are together.
 
 **Tags:** missions, planes, helicopters, career, VISE, Luau
 
@@ -10,7 +10,7 @@
 
 **Description:**
 
-Leonida Air gives you a flying career. Pick up VIPs from rooftops, fly a jumbo full of passengers, guard a military convoy, carry a casualty to hospital or slip a load of freight in under the radar.
+Leonida Air gives you a flying career. Pick up VIPs from rooftops, fly a jumbo full of passengers, guard a military convoy, carry a casualty to hospital or take on a low, quiet freight run.
 
 - Nine kinds of contract
 - Crew, boarding, checks and tower clearance before you leave
@@ -27,4 +27,4 @@ Leonida Air gives you a flying career. Pick up VIPs from rooftops, fly a jumbo f
 
 **Credits:** built on VISE by letilav0 (MIT). Some locations from Kerosene by ACDevkit and contributors (MIT). Written with help from Claude and ChatGPT.
 
-Free, story mode only, and not affiliated with Rockstar Games or Take-Two Interactive.
+A free, unofficial fan mod for single-player story mode. Please don't use it online. It contains no game files and doesn't edit the official story missions. Not affiliated with, sponsored by or endorsed by Rockstar Games or Take-Two Interactive. Grand Theft Auto and related names are trademarks of their owners.

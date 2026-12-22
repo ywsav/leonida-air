@@ -1,9 +1,11 @@
-<p align="center"><img src="docs/img/banner.png" alt="Leonida Air: a pilot career for GTA VI story mode" width="100%"></p>
+<p align="center"><img src="docs/img/banner.png" alt="Leonida Air: a fan-made pilot career for story mode" width="100%"></p>
 
 <p align="center">
   <b>Nine kinds of flying work, a career to build, and a uniform to do it in.</b><br>
   Fly passengers, VIPs, freight and storm sensors around Leonida, on your own or with Jason and Lucia side by side.
 </p>
+
+<p align="center"><sub>A free, unofficial fan mod for single-player story mode in GTA VI. Not affiliated with or endorsed by Rockstar Games or Take-Two Interactive.</sub></p>
 
 <p align="center">
   <img alt="Version 0.4.0" src="https://img.shields.io/badge/version-0.4.0-FF2D92?style=for-the-badge&labelColor=1E0A33">
@@ -108,4 +110,12 @@ Common fixes are in [the guide](docs/GUIDE.md#troubleshooting).
 
 Built on [VISE](https://github.com/letilav0/VISE) by letilav0, with locations from [Kerosene](https://github.com/ACDevkit/Kerosene) by ACDevkit and contributors, and native declarations from [vi-natives](https://github.com/ragetools/vi-natives). Written with help from Claude and ChatGPT. Details are in [THIRD_PARTY.md](THIRD_PARTY.md).
 
-Leonida Air is free and released under the [MIT licence](LICENSE). It is an unofficial fan project, not affiliated with or endorsed by Rockstar Games or Take-Two Interactive. It contains no game files, and it's for story mode only.
+## Fair play
+
+- **Single-player only.** Please don't use it online.
+- **Free.** No sales, paid tiers or paywalled downloads.
+- **Your own game required.** This repository holds no game files, and the mod doesn't replace or edit any.
+- **Its own side contracts.** It doesn't edit the official story missions.
+- **Rights holders:** if anything here concerns you, please open an issue and we'll address it.
+
+Leonida Air is released under the [MIT licence](LICENSE), which covers this project's own work. It is an unofficial fan project, not affiliated with, sponsored by or endorsed by Rockstar Games or Take-Two Interactive. Grand Theft Auto and related names are trademarks of their owners.

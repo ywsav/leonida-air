@@ -31,6 +31,8 @@ return function(host)
 	J.rnd = rnd
 	function J.level() return set.events end
 	function J.crowds() return set.crowds end
+	-- partner: whether Jason or Lucia is flying along
+	function J.wingman(partner) return set.wingman == "always" or set.wingman == "alone" and not partner end
 	function J.set_weather(secs)
 		if set.weather and J.c then W.weather(D.weather[J.c.weather], secs) end
 	end
@@ -117,6 +119,7 @@ return function(host)
 			-- three minutes to get away, and longer while you are still at the airfield
 			J.law_left = (J.law_left or 0) - dt * (J.at_field and 0.3 or 1)
 		end
+		W.stay_unseen()
 		J.law_wait = (J.law_wait or 0) - dt
 		if J.law_wait > 0 then return end
 		J.law_wait = 0.5
@@ -242,9 +245,9 @@ return function(host)
 			goal(leg.x, leg.y, leg.z, leg.name, false)
 		end
 		if leg.say then J.say("Dispatch", leg.say) end
-		local text = "Fly to **" .. leg.name .. "**."
+		local text = leg.how or "Fly to **" .. leg.name .. "**."
 		if leg.t == "land" then text = "Land at **" .. leg.name .. "**."
-		elseif leg.t == "orbit" then text = "Circle **" .. leg.name .. "**."
+		elseif leg.t == "orbit" then text = leg.hold and "Fly circles around **" .. leg.name .. "** until the bar fills. Don't land yet." or "Circle **" .. leg.name .. "**."
 		elseif leg.t == "escort" then text = leg.unit == "plane" and "Take off. The cargo plane will join you." or "Protect **" .. leg.name .. "**." end
 		host.objective(text)
 	end
@@ -270,6 +273,7 @@ return function(host)
 		local dl = J.deadline
 		if dl and J.clock <= (dl.at or c.budget * dl.f) then J.bonus(dl.label, dl.points) end
 		local streak = store.last_mode == c.mode and (store.streak or 0) + 1 or 0
+		s.travel = J.from and c.mode ~= "passenger" and R.travel(d2(J.from.x, J.from.y, c.start.x, c.start.y)) or 0
 		local r = R.settle(c, s, set.pay, R.rank(store.xp or 0), streak)
 		store.last_mode, store.streak = c.mode, streak
 		local before = R.rank(store.xp or 0)
@@ -319,7 +323,7 @@ return function(host)
 			for _, q in ipairs(Scenes.step_out(J, function(p, who)
 				if not p then return end
 				if J.c ~= c or J.phase ~= "service" then W.delete(p, "ped") return end
-				W.calm(p)
+				W.guest(p)
 				table.insert(J.guests, { ped = p, seat = 0, hurt = who.hurt or who.dizzy })
 				J.met = nil
 			end)) do table.insert(J.pending, q) end
@@ -336,7 +340,7 @@ return function(host)
 				table.insert(J.pending, W.spawn("ped", D.people[role], x, y, z + 1, h, function(p)
 					if not p then return end
 					if J.c ~= c or J.phase ~= "service" then W.delete(p, "ped") return end
-					W.calm(p)
+					W.guest(p)
 					J.nurse = p
 					table.insert(J.guests, { ped = p })
 					if role == "emt" then J.say("Paramedic", "We've got him from here. Good flying.")
@@ -452,7 +456,8 @@ return function(host)
 			local l = J.leg
 			J.say("Tower", "Your gear light looks unsafe. Fly past low so we can look.")
 			J.bonus("Tower fly-by", 150)
-			insert_leg({ t = "fly", name = "Tower fly-by", x = l.x, y = l.y, z = l.z, r = 520, max_agl = 150, extra = true, bonus = "Tower fly-by", done = "Gear looks down from here. Cleared to land." })
+			insert_leg({ t = "fly", name = "Tower fly-by", x = l.x, y = l.y, z = l.z, r = 520, max_agl = 150, extra = true, bonus = "Tower fly-by",
+				how = "**Tower fly-by:** fly past the marker below **" .. host.alt(150) .. "** so they can see your wheels. Don't land yet.", done = "Gear looks down from here. Cleared to land." })
 			return {}
 		end,
 		tick = function() return true end,
@@ -1418,6 +1423,10 @@ return function(host)
 		vise.log("flight_deck: accept " .. c.mode .. (c.escort and " " .. c.escort or "") .. " from " .. c.start.id)
 		J.c, J.pending, J.guests, J.T = c, {}, {}, {}
 		J.lead = me
+		do -- where the drive began
+			local fx, fy = W.pos(W.vehicle_of(me) or me)
+			J.from = fx and { x = fx, y = fy } or nil
+		end
 		J.pay, J.leg_i, J.slow, J.story_in, J.read_lost, J.absent = set.pay, nil, 0, 0, 0, 0
 		J.line, J.dist, J.skip_lock = nil, nil, false
 		J.law_wait, J.force, J.moves, J.promise, J.back = 0, nil, 0, nil, nil
@@ -1623,6 +1632,7 @@ return function(host)
 		end
 		W.pump(dt)
 		Crowd.tick(J, dt)
+		if J.phase == "fly" or J.phase == "ride" then W.hold_weather(dt, J.T.z) end
 		if J.phase == "idle" then return end
 		J.t = (J.t or 0) + dt
 		trace(J.phase .. (J.phase == "fly" and J.leg and " leg " .. J.leg_i .. " " .. J.leg.t or ""))

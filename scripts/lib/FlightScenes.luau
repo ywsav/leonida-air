@@ -92,6 +92,11 @@ end
 
 local function d2(ax, ay, bx, by) return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2) end
 
+-- The front door of a big jet is this far ahead of its middle, clear of the wings and engines.
+S.DOOR = 24
+-- What people walk to: whoever stands at the door, or the aircraft itself when nobody does.
+function S.toward(d) return d.host and W.valid(d.host) and d.host or d.v end
+
 -- Somewhere level, dry and open to stand, about that far out. Closer in, or on the other side, when there is not.
 function S.place(v, size, dist, side, lane, big)
 	local x, y, z = W.pos(v)
@@ -168,14 +173,14 @@ end
 function S.arrive(J, d)
 	local g = table.remove(d.todo, 1)
 	if not g then return end
-	local px, py, gz, h = S.place(d.v, J.def.size, g.dist, g.side, g.lane, J.def.big)
+	local px, py, gz, h = S.place(d.v, J.def.size, g.dist, J.def.big and 1 or g.side, g.lane + (J.def.big and S.DOOR or 0), J.def.big)
 	if not px then g.done = true return end
 	table.insert(d.requests, W.spawn("ped", S.models(J, g), px, py, gz + 1, h, function(p)
 		g.done = true
 		if not p then return end
 		if J.departure ~= d or not W.valid(d.v) then W.delete(p, "ped") return end
 		g.ped = p
-		W.calm(p)
+		W.guest(p)
 		effects(g)
 	end))
 end
@@ -202,19 +207,21 @@ local function walk_in(J, d, g, dt, force)
 	if not g.fade then
 		if not g.sent then
 			g.sent = true
-			W.approach(g.ped, d.v, 1.5, g.pace)
+			W.approach(g.ped, S.toward(d), 1.5, g.pace)
 		end
 		local x, y = W.pos(g.ped)
-		local vx, vy = W.pos(d.v)
+		local aim = S.toward(d)
+		local near = aim == d.v and J.def.size * 0.75 or 9
+		local vx, vy = W.pos(aim)
 		if x and vx then
 			local far = d2(x, y, vx, vy)
 			if g.x and d2(x, y, g.x, g.y) < 0.12 then g.still = g.still + dt else g.still = 0 end
 			g.x, g.y = x, y
-			if g.still > 3 and far > J.def.size * 0.75 and g.tries < 1 then
+			if g.still > 3 and far > near and g.tries < 1 then
 				g.tries, g.still = 1, 0
-				W.approach(g.ped, d.v, 1.5, g.pace)
+				W.approach(g.ped, S.toward(d), 1.5, g.pace)
 			end
-			if far < 3.4 or g.still > 1 and far < J.def.size * 0.75 or g.still > 4 then g.fade = 255 end
+			if far < 3.4 or g.still > 1 and far < near or g.still > 4 then g.fade = 255 end
 		end
 		if force or not x then g.fade = 255 end
 		if not g.fade then return false end
@@ -289,7 +296,8 @@ function S.move(J, d, g, dt, force)
 	if not g.rider then
 		if not g.sent then
 			g.sent = true
-			W.approach(g.ped, v, math.max(3, J.def.size * (g.rider and 0.3 or 0.5)), g.pace)
+			local aim = S.toward(d)
+			W.approach(g.ped, aim, aim ~= v and 4 or math.max(3, J.def.size * (J.def.big and 0.8 or 0.5)), g.pace)
 		end
 		return true
 	end

@@ -72,6 +72,14 @@ local function manifest(J, d, me)
 		vise.log("flight_deck: scene " .. scene.id)
 		Scenes.cast(J, d, scene, seats, limit)
 	end
+	-- Escorts: one of the unit flies along, after your partner has a seat.
+	if c.mode == "escort" and J.wingman(d.mate ~= nil) and #seats > 0 then
+		d.todo, d.longest = d.todo or {}, math.max(d.longest or 0, 12)
+		local g = { rider = true, wingman = true, role = "military", dist = 9, pace = 2, delay = 0, side = -1, lane = 2, n = 9, t = 0, still = 0, tries = 0, seat = table.remove(seats, 1) }
+		table.insert(d.people, g)
+		table.insert(d.todo, 1, g)
+		vise.log("flight_deck: escort crew member takes seat " .. g.seat)
+	end
 	return true
 end
 
@@ -146,7 +154,9 @@ local function checks(J, d)
 		end
 	end
 	W.shut(d.v)
-	W.engine(d.v, true)
+	-- the big jets start up once everybody is clear of the engines
+	d.cold = Crowd.busy()
+	if not d.cold then W.engine(d.v, true) end
 	stage(J, d, "checks", J.c.mode == "storm" and "Sensors and engine check" or "Doors and engine check")
 	if not d.skip then
 		J.say(J.ride and "Cabin crew" or "Ground", d.plan[3])
@@ -154,6 +164,7 @@ local function checks(J, d)
 	end
 end
 local function launch(J, d)
+	if d.cold and W.valid(d.v) then W.engine(d.v, true) end
 	J.crew.last_call(d.v)
 	J.action, J.departure, J.bar = nil, nil, nil
 	for _, g in ipairs(d.people) do
@@ -227,6 +238,12 @@ function A.tick(J, dt, me)
 			return
 		end
 		checks(J, d)
+	elseif d.step == "checks" and d.cold then
+		J.line = "Waiting for people to clear the engines"
+		if not Crowd.busy() or d.t > 5 then
+			d.cold, d.t = nil, 0
+			W.engine(d.v, true)
+		end
 	elseif d.step == "checks" and d.t >= (d.fast and 0.8 or 2.2) then
 		if Situations.ground(J, d, dt) then return end
 		stage(J, d, "clearance", c.low and "Strip clear" or "Departure clearance")

@@ -4,6 +4,7 @@
 local D = require("FlightData")
 local R = require("FlightRules")
 local Goods = require("FlightGoods")
+local Terms = require("FlightTerms")
 
 return function(UI, J, H, host)
 	local store, set = host.store, host.settings
@@ -19,6 +20,7 @@ return function(UI, J, H, host)
 	local settings = UI.menu("Settings", {})
 	local tools = UI.menu("Airfield Tools", {})
 	local wardrobe = UI.menu("Wardrobe", {})
+	local terms = UI.menu("Pilot Terms", {})
 	local home = UI.menu("Leonida Air", {}, { footer = "v" .. D.VERSION })
 
 	local function accept(c)
@@ -40,7 +42,8 @@ return function(UI, J, H, host)
 			local away = H.dist(R.dist(x, y, c.start.x, c.start.y))
 			local price = c.ticket and "Ticket " .. H.money(c.ticket) or H.money(c.pay * set.pay)
 			table.insert(rows, UI.action(c.title .. "   " .. price, function() accept(c) end))
-			table.insert(rows, UI.info("From " .. c.start.name .. ", " .. away .. " away", w))
+			local drive = c.ticket and 0 or R.travel(R.dist(x, y, c.start.x, c.start.y)) * set.pay
+			table.insert(rows, UI.info("From " .. c.start.name .. ", " .. away .. " away", drive > 0 and w .. ", travel pay " .. H.money(drive) or w))
 			if c.load then
 				local freight = c.mode == "cargo" or c.mode == "escort"
 				table.insert(rows, UI.info((c.client and "Client: " or c.patient and "Triage: " or "Load: ") .. c.load.label, freight and Goods.RISK[c.load.risk] or c.client and (c.load.wants == "fast" and "In a hurry" or "Likes it smooth") or ""))
@@ -90,8 +93,10 @@ return function(UI, J, H, host)
 		UI.toggle("No Wanted Level On Contracts", set.clearance, save_and(function(on) set.clearance = on end)),
 		UI.choice("Airliner", { "Four Engines", "Two Engines", "Mix" }, index({ "big", "small", "any" }, set.jumbo, 1), save_and(function(_, i) set.jumbo = ({ "big", "small", "any" })[i] end)),
 		UI.toggle("Fly With Your Partner", set.crew, save_and(function(on) set.crew = on later(host.wardrobe.refresh) end)),
+		UI.choice("Escort Crew Member", { "Always", "When Alone", "Off" }, index({ "always", "alone", "off" }, set.wingman, 1), save_and(function(_, i) set.wingman = ({ "always", "alone", "off" })[i] end)),
 		UI.toggle("Metric Units", set.metric, save_and(function(on) set.metric = on end)),
 		UI.toggle("Flight Strip", set.hud, save_and(function(on) set.hud = on end)),
+		UI.choice("Set Waypoints", { "Every Stop", "To My Aircraft", "Off" }, index({ "all", "start", "off" }, set.waypoints, 1), save_and(function(_, i) set.waypoints = ({ "all", "start", "off" })[i] end)),
 		UI.toggle("Airfields on the Map", set.map, save_and(function(on) set.map = on later(host.refresh_map) end)),
 	})
 	local USE, looks, labels = { "default", "match", "own" }, {}, {}
@@ -154,6 +159,12 @@ return function(UI, J, H, host)
 		table.insert(rows, UI.submenu("Wardrobe", wardrobe))
 		table.insert(rows, UI.submenu("Airfield Tools", tools))
 		table.insert(rows, UI.action("Career", function() fill_career() career:open() end))
+		local words = {}
+		for _, t in ipairs(Terms(H.alt)) do
+			table.insert(words, UI.action(t[1], function() UI.close_all() later(function() host.note(t[1] .. ": " .. t[2]) end) end))
+		end
+		terms:set_rows(words)
+		table.insert(rows, UI.submenu("Pilot Terms", terms))
 		table.insert(rows, UI.submenu("Settings", settings))
 		home:set_rows(rows)
 	end

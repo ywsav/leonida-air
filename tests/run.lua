@@ -19,7 +19,7 @@ local J, host
 local function boot(o, seed)
   G.reset(o)
   G.storage = (o and o.storage) or { settings = { situations = SIT or "off", crowds = CROWD or false } }
-  for _, m in ipairs({ "FlightGoods", "FlightCrowd", "FlightParty", "FlightSituations", "FlightScenes", "FlightBoarding", "FlightRunway", "FlightMap", "FlightDeparture", "FlightWardrobe", "FlightCrew", "FlightJobs", "FlightWorld", "FlightEscort", "FlightHud", "FlightMenu", "FlightData", "FlightRules" }) do package.loaded[m] = nil end
+  for _, m in ipairs({ "FlightRoute", "FlightTerms", "FlightGoods", "FlightCrowd", "FlightParty", "FlightSituations", "FlightScenes", "FlightBoarding", "FlightRunway", "FlightMap", "FlightDeparture", "FlightWardrobe", "FlightCrew", "FlightJobs", "FlightWorld", "FlightEscort", "FlightHud", "FlightMenu", "FlightData", "FlightRules" }) do package.loaded[m] = nil end
   G.trackers = {}
   local real = dofile("scripts/lib/FlightJobs.luau")
   package.loaded["FlightJobs"] = function(h) h.rnd = rng(seed or 7) host = h
@@ -42,7 +42,7 @@ local function clean(what)
   end
   assert(not G.stale, what .. ": native on a missing handle")
   assert(not G.badSeat, what .. ": seat beyond capacity")
-  assert(G.peakPeople <= (CROWD and 16 or 4), what .. ": extra people "..G.peakPeople)
+  assert(G.peakPeople <= (CROWD and 17 or 5), what .. ": extra people "..G.peakPeople)
   local me = G.me
   assert(not me.frozen, what .. ": player still frozen")
   assert(not me.inv, what .. ": player still invincible")
@@ -544,7 +544,7 @@ test("economy: pay is bounded, follows job length and tires with repeats", funct
         assert(hi.pay <= c.pay * R.BEST + 5, m.id .. " over the limit")
         assert(lo.pay >= c.pay * R.WORST - 5 and lo.pay < hi.pay, m.id .. " floor")
         local hourly = R.settle(c, best, 1, 30).pay * 3600 / c.budget
-        assert(hourly < 40000, m.id .. " pays " .. hourly .. " an hour")
+        assert(hourly < 56000, m.id .. " pays " .. hourly .. " an hour")
         assert(R.settle(c, best, 4, 1).pay <= hi.pay * 1.25 + 5, "pay multiplies past High")
         assert(R.settle(c, best, 0.75, 1).pay < hi.pay and R.settle(c, best, 1.25, 1).pay > hi.pay)
         assert(R.settle(c, best, 1, 1, 9).pay <= hi.pay * 0.7 + 5, "repeating should pay less")
@@ -574,7 +574,7 @@ test("economy: an old pay setting is brought down on load", function()
   style = {}
   play(1500)
   local paid = G.cash - 5000
-  assert(paid > 0 and paid <= c.pay * R.BEST * 1.25 + 5, "paid " .. paid .. " on " .. c.pay)
+  assert(paid > 0 and paid <= (c.pay * R.BEST + R.TRAVEL * R.TRAVEL_MAX) * 1.25 + 5, "paid " .. paid .. " on " .. c.pay)
   assert(host.settings.pay == 1.25, "old Four Times should become High")
 end)
 test("hard landing costs you, smooth pays", function()
@@ -662,7 +662,7 @@ test("menu builds, offers and accepts; system check runs", function()
   boot({}, 3)
   G.open_menu()
   local home = G.menus["Leonida Air"]
-  assert(#home.rows == 9 + 4, #home.rows)
+  assert(#home.rows == 9 + 5, #home.rows)
   for i = 1, 9 do
     home.rows[i].a()
     local b = G.menus["Contracts"]
@@ -681,23 +681,45 @@ test("menu builds, offers and accepts; system check runs", function()
   local n = G.notes[#G.notes]
   assert(n:find("23 of 23") and n:find("Uniforms 8 of 8"), n)
 end)
-test("route: waypoint when far, none when already there, cleared after, player's own kept", function()
-  boot({}, 3)
-  style = {}
+test("route: a waypoint for every stop, yours to remove, your own back afterward", function()
+  local function run(n) for _ = 1, n or 40 do G.step(0.05) end end
+  local function at(p) return G.way and (G.way[1] - p.x) ^ 2 + (G.way[2] - p.y) ^ 2 < 900 end
+  boot({}, 3) style = { noskip = true }
   local c = contract("cargo", 5, { low = false })
   G.me.x, G.me.y = c.start.x + 2, c.start.y + 1
-  assert(J.accept(c))
-  assert(not G.way, "routed to where you stand")
-  J.cancel()
+  assert(J.accept(c)) run() assert(not G.way, "routed to where you stand") J.cancel() run()
   G.me.x, G.me.y = 0, 0
-  assert(J.accept(contract("cargo", 5, { low = false })))
-  assert(G.way)
-  J.cancel()
-  assert(not G.way, "waypoint left behind")
-  G.way = { 77, 88 }
-  assert(J.accept(contract("cargo", 5, { low = false })))
-  J.cancel()
-  assert(G.way and G.way[1] == 77, "took the player's waypoint")
+  c = contract("cargo", 5, { low = false })
+  assert(J.accept(c)) run() assert(at(c.start), "none to the start")
+  G.way = nil run(200) assert(not G.way, "came back after the player removed it")
+  play(300, function() return J.phase == "fly" end) for _ = 1, 20 do G.step(0.05, pilot) end
+  assert(at(J.leg), "none to the destination")
+  J.cancel() run() assert(not G.way, "waypoint left behind")
+  -- your own from before returns, one placed on the way stays
+  G.me.x, G.me.y = 0, 0 G.way = { 77, 888 }
+  c = contract("cargo", 5, { low = false })
+  assert(J.accept(c)) run() assert(at(c.start), "own one not replaced")
+  J.cancel() run() assert(G.way and G.way[1] == 77, "own one not returned")
+  boot({}, 3) style = { noskip = true } G.way = nil G.me.x, G.me.y = 0, 0
+  assert(J.accept(contract("cargo", 5, { low = false }))) run() assert(J.phase == "travel")
+  G.way = { 55, 999 }
+  play(300, function() return J.phase == "fly" end) for _ = 1, 20 do G.step(0.05, pilot) end
+  assert(G.way[1] == 55, "took one placed on the way") J.cancel() run() assert(G.way[1] == 55)
+  -- settings
+  for _, m in ipairs({ "start", "off" }) do
+    boot({}, 3) style = { noskip = true } G.way = nil G.me.x, G.me.y = 0, 0 host.settings.waypoints = m
+    c = contract("cargo", 5, { low = false })
+    assert(J.accept(c)) run() assert((G.way ~= nil) == (m == "start"), m)
+    play(300, function() return J.phase == "fly" end) for _ = 1, 20 do G.step(0.05, pilot) end
+    assert(not G.way, m .. " in the air") J.cancel() run()
+  end
+  -- every kind of job, start to payday
+  for _, m in ipairs({ "vip", "charter", "medevac", "storm", "tour", "escort", "airline", "passenger" }) do
+    boot({}, 3) style = {} G.way = nil assert(J.accept(contract(m, 5))) play(2500) assert(J.phase == "idle", m)
+    run() assert(not G.way, m .. " left a waypoint") clean("route " .. m)
+  end
+  boot({}) local b = G.callsTotal for _ = 1, 600 do G.step(1 / 60) end
+  assert(G.callsTotal == b or (G.callsTotal - b) / 600 < 1, "busy while idle")
   assert(not G.calls["VISE::_START_GPS_ROUTE"])
 end)
 test("idle: a full minute without a single native",function()
@@ -735,7 +757,7 @@ test("departure: all nine modes show a brief, board, check and clear before flig
       for _,w in ipairs(G.walks) do if w.p==G.me.id then walked=true end end
       assert(walked and G.veh_of(G.me.id) and J.ride.flying)
     end
-    assert(G.peakPeople<=4 and not G.badSeat and not G.stale)
+    assert(G.peakPeople<=5 and not G.badSeat and not G.stale)
     J.cancel()
     for i=1,90 do G.step(.05) end
     clean(m.id)
@@ -745,7 +767,7 @@ test("departure: airline boards in waves and respects four people",function()
   at_departure("airline","boarding")
   play(G.t+25,function() return J.phase=="fly" end)
   assert(#G.walks>=3 and G.walks[#G.walks].t-G.walks[1].t>=.7)
-  assert(G.peakPeople<=4 and G.peakPeople>=3 and not G.badSeat)
+  assert(G.peakPeople<=5 and G.peakPeople>=3 and not G.badSeat)
   J.cancel()
 end)
 test("departure: cancel during each step and refund a ticket once",function()
@@ -828,7 +850,7 @@ test("scenes: every one plays on every job it suits, alone and together, and the
           end end
           if d.said then said = true end
         end
-        assert(G.peakPeople <= 4, scene.id .. " people " .. G.peakPeople)
+        assert(G.peakPeople <= 5, scene.id .. " people " .. G.peakPeople)
         return t0 and not J.departure
       end)
       assert(t0 and J.phase ~= "idle", scene.id .. " on " .. job .. ": " .. J.phase .. " " .. tostring(G.result and G.result.why))
@@ -941,7 +963,7 @@ test("performance: flight and boarding calls at 60 Hz",function()
     print(string.format("     %s / %d ticks / mean %.2f / peak %d",p,row[1],row[2]/row[1],row[3]))
     assert(row[3]<=111 and row[2]/row[1]<=15)
   end
-  assert(G.peakPeople<=4)
+  assert(G.peakPeople<=5)
   J.cancel()
 end)
 
@@ -963,13 +985,13 @@ test("boarding: every story can be answered or ignored, and the flight goes on",
     if yes then J.action.fn() end
     play(G.t+45,function() return J.phase=="fly" end)
     assert(J.phase=="fly",s.id.." stuck in "..J.phase.." "..tostring(J.line))
-    assert(G.peakPeople<=4,s.id.." people "..G.peakPeople)
+    assert(G.peakPeople<=5,s.id.." people "..G.peakPeople)
     if s.id=="late" then assert((c.budget<budget)==yes) end
     if s.id=="drunk" then assert((c.events[1]=="unruly")==not yes) end
     style.refuse_story=nil
     play(1500)
     assert(host.store.flights==1,s.id.." "..J.phase.." "..tostring(J.line))
-    assert(G.result.pay<=c.pay*1.35+5)
+    assert(G.result.pay<=c.pay*1.35+5+2400)
     clean(s.id)
   end end end
 end)
@@ -1080,7 +1102,7 @@ local function map_boot(failure)
   boot({})
   return icons,styles,labels,function() return registrations end
 end
-test("map: airport logos, labels, one active pin and no duplicate waypoint",function()
+test("map: airport logos, labels, one active pin and an ordinary waypoint",function()
   local icons,styles,labels,registrations=map_boot()
   local count=registrations()
   local function marker(f)
@@ -1103,7 +1125,7 @@ test("map: airport logos, labels, one active pin and no duplicate waypoint",func
   local c=contract("airline",7)
   local before=marker(c.start)
   assert(J.accept(c))
-  assert(not G.way and marker(c.start).size>before.size and icons[marker(c.start).sprite].shape=="pin")
+  assert(marker(c.start).size>before.size and icons[marker(c.start).sprite].shape=="pin")
   host.refresh_map()
   assert(registrations()==count and marker(c.start).size>before.size)
   style={noskip=true}
@@ -1122,8 +1144,10 @@ test("map: missing sprite support falls back safely and preserves a private wayp
   map_boot(true)
   G.way={77,88}
   assert(J.accept(contract("cargo",5)))
-  assert(G.trackers[1]:count()==1 and G.way[1]==77)
+  assert(G.trackers[1]:count()==1)
+  for _=1,30 do G.step(0.05) end
   J.cancel()
+  for _=1,30 do G.step(0.05) end
   assert(G.way[2]==88 and G.trackers[2]:count()==#D.fields)
   vise.gameui=nil
 end)
@@ -1607,7 +1631,7 @@ test("crowd: a big airliner gets a real queue, gone before it rolls, whatever yo
     end
     at_departure("airline", "boarding", { refuse_ped = true }) play(1500) assert(host.store.flights == 1)
     -- small aircraft never get one
-    at_departure("charter", "checks") assert(G.peakPeople <= 4) J.cancel()
+    at_departure("charter", "checks") assert(G.peakPeople <= 5) J.cancel()
     boot({}) style = { noskip = true } assert(J.accept(contract("airline", 7)))
     local sum, n, top = 0, 0, 0
     for _ = 1, 3600 do local p, b = J.phase, G.callsTotal G.step(1 / 60, pilot) if p == "load" then local k = G.callsTotal - b sum, n, top = sum + k, n + 1, math.max(top, k) end end
@@ -1615,6 +1639,97 @@ test("crowd: a big airliner gets a real queue, gone before it rolls, whatever yo
   end)
   CROWD = nil
   assert(ok, err)
+end)
+test("engines: nobody outside is unprotected, and the big jets wait for the crowd", function()
+  CROWD = true
+  local ok, err = pcall(function()
+    boot({}, 3) style = { noskip = true }
+    local bad
+    assert(J.accept(contract("airline", 7)))
+    local cold = false
+    for _ = 1, 6000 do
+      G.step(0.05, pilot)
+      if J.departure and J.departure.cold then cold = true end
+      for _, e in pairs(G.ents) do
+        if e.kind == "ped" and e.mission and e ~= G.me and not G.veh_of(e.id) and J.phase == "load" and J.departure and J.departure.step ~= "brief" and not e.inv then e.bare = (e.bare or 0) + 1 if e.bare > 40 then bad = J.departure.step end end
+      end
+      if J.phase == "fly" then break end
+    end
+    assert(J.phase == "fly" and cold, "never waited") assert(not bad, "unprotected at " .. tostring(bad))
+    play(1500) clean("engines")
+    for _, e in pairs(G.ents) do assert(e.kind ~= "ped" or not e.inv, "left invincible") end
+  end)
+  CROWD = nil
+  assert(ok, err)
+end)
+test("guards: kept calm on the ground at a field, and put back afterward", function()
+  boot({}, 3) style = {} local c = contract("cargo", 5) assert(J.accept(c))
+  G.me.x, G.me.y = c.start.x + 900, c.start.y
+  for _ = 1, 30 do G.step(0.05) end
+  assert(G.me.unseen and G.me.quiet, "not calm") G.me.unseen = false for _ = 1, 20 do G.step(0.05) end assert(G.me.unseen, "not said again")
+  J.cancel() J.law_left = 0 for _ = 1, 30 do G.step(0.05) end
+  assert(not G.me.unseen and not G.me.quiet, "left on")
+end)
+test("escort: a crew member comes along, with and without your partner, and gets out again", function()
+  for _, w in ipairs({ "always", "alone", "off" }) do for _, mate in ipairs({ false, true }) do for seed = 3, 5 do
+    if mate then together({}, "escort", seed) host.settings.wingman = w run(200, function() return J.phase == "fly" end)
+    else
+      boot({}, seed) host.settings.wingman = w style = { noskip = true } assert(J.accept(contract("escort", seed)))
+      play(400, function() return J.phase == "fly" end)
+    end
+    assert(J.phase == "fly", J.phase)
+    local n = 0
+    for _, g in ipairs(J.guests) do if G.ents[g.ped] and G.ents[g.ped].model == "0x6CDD53B4F85A54FC" then n = n + 1 assert(G.veh_of(g.ped) == G.ents[J.ac], "not aboard") end end
+    local want = w == "always" or w == "alone" and not mate
+    assert((n == 1) == want, w .. " partner " .. tostring(mate) .. ": " .. n)
+    J.cancel() for _ = 1, 40 do G.step(0.05) end clean("wingman " .. w)
+  end end end
+  for seed = 1, 6 do boot({}, seed) style = {} assert(J.accept(contract("escort", seed))) play(2500) assert(J.phase == "idle") clean("wingman payday") end
+end)
+test("travel: a long way to the aircraft is paid, a short one is not, and driving never beats flying", function()
+  assert(R.travel(300) == 0 and R.travel(5000) > 900 and R.travel(5000) < 1600 and R.travel(1e6) == R.TRAVEL * R.TRAVEL_MAX)
+  local got = {}
+  for _, far in ipairs({ 0, 6000 }) do
+    boot({}, 3) style = {} local c = contract("cargo", 5, { low = false })
+    G.me.x, G.me.y = c.start.x + far, c.start.y
+    assert(J.accept(c)) play(1500) assert(host.store.flights == 1) got[far] = false
+    for _, l in ipairs(G.result.lines) do if l[1]:find("Travel") then got[far] = l[2] end end
+  end
+  assert(got[0] == false and got[6000] == R.travel(6000), tostring(got[6000]))
+end)
+test("weather: what the contract asked for stays, and it isn't started over", function()
+  boot({}, 3) style = {} local c = contract("cargo", 5, { low = false }) c.weather = "storm"
+  assert(J.accept(c)) play(400, function() return J.phase == "fly" end)
+  local n = G.calls["MISC::SET_WEATHER_TYPE"]
+  for _ = 1, 800 do G.step(0.05) end
+  local want = G.weather assert(G.calls["MISC::SET_WEATHER_TYPE"] == n, "started over")
+  G.weather = 123 for _ = 1, 200 do G.step(0.05) end
+  assert(G.weather == want, "not put back") J.cancel() clean("weather")
+end)
+test("door: at a big jet everybody goes in ahead of the engines", function()
+  CROWD = true
+  local ok, err = pcall(function()
+    for seed = 1, 4 do
+      boot({}, seed) style = { noskip = true } assert(J.accept(contract("airline", 7)))
+      local worst, seen = nil, 0
+      for _ = 1, 4000 do
+        G.step(0.05, pilot)
+        local v = J.ac and G.ents[J.ac]
+        if v and J.phase == "load" then for _, e in pairs(G.ents) do
+          if e.kind == "ped" and e.mission and e ~= G.me and not G.veh_of(e.id) then
+            local h = v.h or 0
+            local fwd = -(e.x - v.x) * math.sin(h) + (e.y - v.y) * math.cos(h)
+            seen = seen + 1
+            if fwd < 12 then worst = math.min(worst or 99, fwd) end
+          end
+        end end
+        if J.phase == "fly" then break end
+      end
+      assert(seen > 100 and not worst, "somebody " .. tostring(worst) .. " m along, by the engines")
+      J.cancel()
+    end
+  end)
+  CROWD = nil assert(ok, err)
 end)
 test("height: a reading stuck at the wheels is caught, with and without loaded ground", function()
   for _, stream in ipairs({ 700, -1 }) do for _, m in ipairs({ "airline", "charter", "escort" }) do
@@ -1700,7 +1815,7 @@ test("goods: value and danger set the pay, and nothing pays too much", function(
         local c = assert(R.contract(case[1], 0, 0, r, o))
         assert(c.load.id == g.id and #c.title < 70)
         local perfect = { comfort = 100, health = 1, landing = 1.10, time = c.budget * 0.5, hull = case[1] == "escort" and 1 or nil, bonus = { { "a", 2000 } } }
-        for _ = 1, 3 do local h = R.settle(c, perfect, 1, 30).pay * 3600 / c.budget assert(h < 40000, g.id .. " " .. h) R.overtime(c, 200) end
+        for _ = 1, 3 do local h = R.settle(c, perfect, 1, 30).pay * 3600 / c.budget assert(h < 56000, g.id .. " " .. h) R.overtime(c, 200) end
         assert(c.pay <= c.base.pay * 1.6 + 1)
       end
       if case[2] ~= Goods.clients then assert(g.mult >= last and g.risk >= lastr, g.id .. " out of order") end
@@ -1734,7 +1849,7 @@ test("situations: every one in the air can be taken or left, on every job, and s
       boot({}, seed)
       local c, seen = with_air(mode, id, take, job == "low" and { low = true } or job == "cargo" and { low = false } or nil, seed)
       assert(host.store.flights == 1, job .. " " .. id .. " " .. tostring(take) .. " seed " .. seed .. ": " .. J.phase .. " " .. tostring(J.line) .. " " .. tostring(G.result and G.result.why))
-      assert(G.result.pay > 0 and G.result.pay <= c.pay * 1.35 + 5)
+      assert(G.result.pay > 0 and G.result.pay <= c.pay * 1.35 + 5 + 2400)
       for _ = 1, 60 do G.step(0.05) end clean(job .. " " .. id)
       fired = seen
     end end
@@ -1768,7 +1883,7 @@ test("situations: every one on the ground can be taken or left, cancelled, skipp
     end
     for _ = 1, 90 do G.step(0.05) end
     clean(s.id .. " " .. how)
-    assert(G.peakPeople <= 4)
+    assert(G.peakPeople <= 5)
   end end end
 end)
 test("situations: ground decisions come back in the air, and off means off", function()

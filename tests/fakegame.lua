@@ -143,6 +143,8 @@ N["VEHICLE::SET_VEHICLE_FORWARD_SPEED"] = function(v, s) local e = E(v) e.vx, e.
 N["VEHICLE::SET_HELI_BLADES_FULL_SPEED"] = function() end
 N["VEHICLE::CONTROL_LANDING_GEAR"] = function() end
 N["VEHICLE::SET_PLANE_TURBULENCE_MULTIPLIER"] = function(v, f) E(v).chop = f end
+N["LAW::_SUPPRESS_LAW_DETECTION_FOR_PED"] = function(p, on) E(p).quiet = on end
+N["PED::SET_PED_CAN_RAGDOLL"] = function(p, on) E(p).stiff = not on end
 N["PLAYER::SET_EVERYONE_IGNORE_PLAYER"] = function(p, on) E(p).unseen = on end
 N["PLAYER::SET_POLICE_IGNORE_PLAYER"] = function(_, on) G.ignore = on end
 N["PLAYER::SET_PLAYER_WANTED_LEVEL"] = function(_, l) G.wanted = l G.maxw = math.max(G.maxw, l) end
@@ -156,6 +158,7 @@ N["STREAMING::IS_PLAYER_SWITCH_IN_PROGRESS"] = function() return false end
 N["VISE::_ADD_CASH"] = function(_, d) if G.opts.no_wallet then return -1 end G.cash = G.cash + d return G.cash end
 N["MISC::SET_WEATHER_TYPE"] = function(h) G.weather = h end
 N["MISC::SET_WIND_SPEED"] = function() end
+N["MISC::_GET_NEXT_WEATHER_TYPE_HASH_NAME"] = function() return G.weather or 0 end
 N["MISC::CLEAR_OVERRIDE_WEATHER"] = function() G.weather = nil end
 N["MISC::CLEAR_WEATHER_TYPE_PERSIST"] = function() end
 N["MISC::_SET_WEATHER_TYPE_FROZEN"] = function() end

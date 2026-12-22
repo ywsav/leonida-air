@@ -77,14 +77,14 @@ end
 -- Pay and events by mode. rate is dollars per expected minute, so long jobs pay more
 -- and short hops can't be farmed.
 local TERMS = {
-	airline = { rate = 240, comfort = 1.0, events = { "chop", "medical", "birds", "gear", "hold", "unruly" }, n = 2 },
-	vip = { rate = 220, comfort = 1.0, events = { "chop", "plans", "birds" }, n = 1 },
-	charter = { rate = 220, comfort = 0.8, events = { "chop", "plans", "medical", "gear", "hold" }, n = 2 },
-	escort = { rate = 260, comfort = 0, events = {}, n = 0 },
-	cargo = { rate = 190, comfort = 0.2, events = { "chop", "birds" }, n = 1 },
-	medevac = { rate = 240, comfort = 0.6, events = { "chop" }, n = 1 },
-	storm = { rate = 230, comfort = 0, events = {}, n = 0 },
-	tour = { rate = 180, comfort = 1.0, events = { "birds", "chop" }, n = 1 },
+	airline = { rate = 335, comfort = 1.0, events = { "chop", "medical", "birds", "gear", "hold", "unruly" }, n = 2 },
+	vip = { rate = 310, comfort = 1.0, events = { "chop", "plans", "birds" }, n = 1 },
+	charter = { rate = 310, comfort = 0.8, events = { "chop", "plans", "medical", "gear", "hold" }, n = 2 },
+	escort = { rate = 365, comfort = 0, events = {}, n = 0 },
+	cargo = { rate = 265, comfort = 0.2, events = { "chop", "birds" }, n = 1 },
+	medevac = { rate = 335, comfort = 0.6, events = { "chop" }, n = 1 },
+	storm = { rate = 320, comfort = 0, events = {}, n = 0 },
+	tour = { rate = 250, comfort = 1.0, events = { "birds", "chop" }, n = 1 },
 	passenger = { rate = 0, comfort = 0, events = {}, n = 0 },
 }
 R.TERMS = TERMS
@@ -309,6 +309,13 @@ function R.repeat_cut(streak) return math.min(0.3, 0.1 * math.max(0, streak or 0
 
 -- Final pay. s: comfort 0-100, health 0-1, time, landing multiplier, bonuses, heat (cargo), hull (escort) 0-1.
 -- mult is the Pay setting: 0.75 Low, 1 Normal, 1.25 High.
+-- The way to the aircraft is long on this map, and it is work too: paid by the straight distance from where the job was
+-- taken, at about 65 km/h on real roads. It pays less a minute than flying, so nobody is better off driving.
+R.TRAVEL, R.TRAVEL_MAX = 200, 12 -- dollars a minute, and the most minutes
+function R.travel(dist)
+	if not dist or dist < 400 then return 0 end
+	return math.floor(math.min(R.TRAVEL_MAX, dist * 1.4 / 18 / 60) * R.TRAVEL / 10) * 10
+end
 function R.settle(c, s, mult, rank, streak)
 	local t = TERMS[c.mode]
 	local lines = { { "Contract", c.pay } }
@@ -337,6 +344,7 @@ function R.settle(c, s, mult, rank, streak)
 	if pay > top then add("Pay limit", top - pay) elseif pay < floor then add("Guaranteed pay", floor - pay) end
 	add("Same job again", -pay * R.repeat_cut(streak))
 	add("Rank", pay * math.min(29, (rank or 1) - 1) * 0.01)
+	add("Travel to the aircraft", s.travel or 0)
 	local before = pay
 	pay = math.floor(pay * math.min(1.25, mult or 1) / 5) * 5
 	if mult and mult ~= 1 then table.insert(lines, { mult > 1 and "High pay" or "Low pay", math.floor(pay - before + 0.5) }) end

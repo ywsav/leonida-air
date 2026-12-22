@@ -48,15 +48,25 @@ When Jason and Lucia are together, your partner takes the front seat, puts on th
 
 **Build a career**
 
-Climb 30 ranks, from Student Pilot to Leonida Legend. Pay depends on your landing, your timing, your passengers' comfort and the state you bring the aircraft back in. Three pay settings let you pick how generous it is.
+Climb 30 ranks, from Student Pilot to Leonida Legend. Pay depends on your landing, your timing, your passengers' comfort and the state you bring the aircraft back in. Three pay settings let you pick how generous it is. The drive to your aircraft is paid too.
 
 **Easy to start, deep if you want it**
 
 New to flying? Choices are one button, and you can let them pass. Know your way around a cockpit? You get briefings, wind in knots, callsigns, tower clearance and proper go-arounds. It works with keyboard and controller.
 
+**Pilot words, in plain English**
+
+- Tower fly-by: fly past the airfield low, below 490 ft (150 m), so the tower can check your wheels. Don't land yet.
+- Go around: don't land. Climb, fly on to the marker, then turn back and try again.
+- Hold: fly circles around the marker until the bar fills. Then you can land.
+- Divert: land somewhere else. Follow the new marker.
+- Ground stop: takeoffs are paused. Stay parked, you're paid for the wait.
+
+The full list is in the game under Pilot Terms.
+
 **Made to stay out of your way**
 
-- Custom airport icons on your map
+- Custom airport icons on your map, and a waypoint set for every stop
 - No wanted level at airfields or in the air during contracts, unless radar catches you on a low run
 - Lost your aircraft? Ask for a new one and carry on with the same job
 - Get a ride to an aircraft parked too far away

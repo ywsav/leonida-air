@@ -161,9 +161,9 @@ function X.ground(J, d, dt)
 				table.insert(d.requests, W.spawn("ped", D.people[s.person], x, y, z + 1, h, function(p)
 					if not p then return end
 					if J.departure ~= d or not W.valid(d.v) then W.delete(p, "ped") return end
-					W.calm(p)
+					W.guest(p)
 					table.insert(d.people, { ped = p, done = true, extra = true })
-					W.approach(p, d.v, math.max(2.5, J.def.size * 0.4), s.person == "assistant" and 2.4 or 1.4)
+					W.approach(p, d.v, math.max(2.5, J.def.size * (J.def.big and 0.8 or 0.4)), s.person == "assistant" and 2.4 or 1.4)
 				end))
 			end
 		end
@@ -313,7 +313,7 @@ function X.install(J, EV, host, o)
 			R.overtime(J.c, 40)
 			local far = J.def.big and 2600 or 1500
 			o.insert_leg({ t = "fly", name = "Go around", x = leg.x + T.fx / n * far, y = leg.y + T.fy / n * far, z = leg.z, r = J.def.big and 1100 or 700, min_agl = 120, extra = true,
-				bonus = "Clean go-around", done = "Runway's clear now. Turn back in, cleared to land." })
+				bonus = "Clean go-around", how = "**Go around:** don't land. Climb, fly on to the marker, then turn back and try again.", done = "Runway's clear now. Turn back in, cleared to land." })
 			return {}
 		end,
 		tick = done,

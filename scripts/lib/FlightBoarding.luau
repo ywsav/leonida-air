@@ -3,6 +3,7 @@
 -- Small stories while passengers board: one per flight, one question, answered by holding the action or letting it pass.
 -- Every person uses the same walk as the rest of boarding, and nobody is added on top of the four-person limit.
 local W = require("FlightWorld")
+local Scenes = require("FlightScenes")
 local D = require("FlightData")
 local B = {}
 
@@ -114,7 +115,8 @@ local function run_in(J, d, dt)
 		local h = x and W.heading(d.v)
 		if not x or not h then d.runner = nil return end
 		local off = J.def.size * 0.65 + 22
-		local px, py = x + math.cos(h) * off, y + math.sin(h) * off
+		local fwd = J.def.big and Scenes.DOOR or 0
+		local px, py = x + math.cos(h) * off - math.sin(h) * fwd, y + math.sin(h) * off + math.cos(h) * fwd
 		local gz = W.ground(px, py, z + 5)
 		if not gz or math.abs(gz - z) > (J.def.big and 10 or 4) then d.runner = nil return end
 		local g = { rider = true, sent = true, delay = 0, late = true }
@@ -125,8 +127,9 @@ local function run_in(J, d, dt)
 			if not p then return end
 			if J.departure ~= d or not W.valid(d.v) then W.delete(p, "ped") return end
 			g.ped = p
-			W.calm(p)
-			W.approach(p, d.v, math.max(3, J.def.size * 0.35), 2.6)
+			W.guest(p)
+			local aim = Scenes.toward(d)
+			W.approach(p, aim, aim ~= d.v and 2 or math.max(3, J.def.size * 0.35), 2.6)
 		end))
 		return
 	end
@@ -134,8 +137,9 @@ local function run_in(J, d, dt)
 	local arrived = g.done and not g.ped
 	if g.ped then
 		local x, y = W.pos(g.ped)
-		local vx, vy = W.pos(d.v)
-		arrived = not x or not vx or (x - vx) ^ 2 + (y - vy) ^ 2 < (J.def.size * 0.5) ^ 2
+		local aim = Scenes.toward(d)
+		local vx, vy = W.pos(aim)
+		arrived = not x or not vx or (x - vx) ^ 2 + (y - vy) ^ 2 < (aim ~= d.v and 5 or J.def.size * 0.5) ^ 2
 	end
 	if arrived or r.left <= 0 then
 		d.runner = nil

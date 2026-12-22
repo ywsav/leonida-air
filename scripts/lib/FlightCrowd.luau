@@ -8,8 +8,8 @@ local D = require("FlightData")
 local Scenes = require("FlightScenes")
 local C = {}
 
-local PASSENGERS, STAFF = 10, 2
-local LINGER = 7 -- seconds they may still be about once boarding is over
+local PASSENGERS = 10
+local LINGER = 3.5 -- seconds they may still be about once boarding is over
 local now = nil
 
 -- Everybody out at once: cancelled, failed, or a new departure.
@@ -17,6 +17,7 @@ function C.clear()
 	local s = now
 	now = nil
 	if not s then return end
+	s.d.host = nil
 	W.drop(s.request)
 	for _, g in ipairs(s.people) do W.delete(g.ped, "ped") end
 end
@@ -24,8 +25,14 @@ end
 function C.start(J, d)
 	C.clear()
 	local mode = J.c.mode
-	if not J.crowds() or d.skip or d.pickup or not J.def or not J.def.big or mode ~= "airline" and mode ~= "passenger" then return end
-	local s = { d = d, v = d.v, size = J.def.size, todo = {}, people = {}, t = 0, turn = 0 }
+	if d.skip or d.pickup or not J.def or not J.def.big or mode ~= "airline" and mode ~= "passenger" then return end
+	-- Somebody stands at the front door, ahead of the wings, and everybody walks to them: never past the engines.
+	local ax, ay, az = W.pos(d.v)
+	local hd = W.heading(d.v)
+	local gx, gy = ax + math.cos(hd) * 7 - math.sin(hd) * Scenes.DOOR, ay + math.sin(hd) * 7 + math.cos(hd) * Scenes.DOOR
+	local gz = W.ground(gx, gy, az + 5)
+	local lots = J.crowds()
+	local s = { d = d, v = d.v, size = J.def.size, todo = {}, people = {}, t = 0, lots = lots, turn = 0 }
 	-- everyone looks different until the faces run out
 	local faces = {}
 	for _, role in ipairs({ "tourist", "family", "assistant" }) do
@@ -35,19 +42,27 @@ function C.start(J, d)
 		local k = math.random(i)
 		faces[i], faces[k] = faces[k], faces[i]
 	end
-	for i = 1, STAFF do
-		table.insert(s.todo, { models = D.people.ground, dist = 4, side = 1, lane = i == 1 and 13 or -13, staff = true })
-	end
-	for i = 1, PASSENGERS do
+	if lots then table.insert(s.todo, { models = D.people.ground, dist = 6, side = -1, lane = Scenes.DOOR, staff = true }) end
+	for i = 1, lots and PASSENGERS or 0 do
 		table.insert(s.todo, { models = { faces[(i - 1) % #faces + 1], D.people.tourist[1] }, dist = 3 + (i * 5) % 12 + math.random() * 2,
-			side = i % 5 == 0 and -1 or 1, lane = ((i * 3) % 7 - 3) * 3.1, pace = 1.1 + math.random() * 0.6 })
+			side = 1, lane = Scenes.DOOR + ((i * 3) % 7 - 3) * 2.4, pace = 1.1 + math.random() * 0.6 })
 	end
 	now = s
+	if gz and math.abs(gz - az) <= 12 then
+		s.request = W.spawn("ped", D.people.ground, gx, gy, gz + 1, hd - math.pi / 2, function(p)
+			s.request = nil
+			if not p then return end
+			if now ~= s or s.over or not W.valid(s.v) then W.delete(p, "ped") return end
+			W.guest(p)
+			d.host = p
+			table.insert(s.people, { ped = p, staff = true, seen = 0 })
+		end)
+	end
 end
 
 local function walk(s, g)
 	g.sent = s.t
-	W.approach(g.ped, s.v, 1.5, g.pace)
+	W.approach(g.ped, Scenes.toward(s.d), 1.5, g.pace)
 end
 local function bring(s)
 	local g = table.remove(s.todo, 1)
@@ -58,7 +73,7 @@ local function bring(s)
 		if not p then s.todo = {} return end -- the game won't make more people here: leave it at that
 		if now ~= s or s.over or not W.valid(s.v) then W.delete(p, "ped") return end
 		g.ped, g.still, g.seen = p, 0, s.t
-		W.calm(p)
+		W.guest(p)
 		table.insert(s.people, g)
 		if not g.staff then walk(s, g) end
 	end)
@@ -69,19 +84,24 @@ local function look(s, g)
 	if g.fade then return end
 	if not W.valid(g.ped) or not W.valid(s.v) then g.lost = true return end
 	local x, y = W.pos(g.ped)
-	local vx, vy = W.pos(s.v)
+	local aim = Scenes.toward(s.d)
+	local vx, vy = W.pos(aim)
 	if not x or not vx or W.ped_dead(g.ped) then g.lost = true return end
 	local far = math.sqrt((x - vx) ^ 2 + (y - vy) ^ 2)
 	if g.staff or g.off then return end
 	local dt = s.t - g.seen
 	if g.x and dt > 0 and math.sqrt((x - g.x) ^ 2 + (y - g.y) ^ 2) / dt < 0.2 then g.still = g.still + dt else g.still = 0 end
 	g.x, g.y, g.seen = x, y, s.t
-	if far < 7 or g.still > 1.5 and far < s.size * 0.7 or g.still > 5 then g.fade = 255
-	elseif s.over and far > s.size * 0.7 then
+	local near = aim == s.v and s.size * 0.7 or 9
+	if far < (aim == s.v and 7 or 3) or g.still > 1.5 and far < near or g.still > 5 then g.fade = 255
+	elseif s.over and far > near then
 		g.off = true
 		W.wander(g.ped)
 	elseif s.t - g.sent > 8 then walk(s, g) end
 end
+
+-- People still about: the engines wait for them.
+function C.busy() return now ~= nil and #now.people > 0 end
 
 function C.tick(J, dt)
 	local s = now
@@ -90,6 +110,7 @@ function C.tick(J, dt)
 	local d = J.departure
 	if not s.over and (d ~= s.d or d.skip or d.step ~= "brief" and d.step ~= "walk" and d.step ~= "boarding" or not W.valid(s.v) or W.speed(s.v) > 2.5) then
 		s.over, s.todo = s.t, {}
+		s.d.host = nil
 		W.drop(s.request)
 		for _, g in ipairs(s.people) do
 			if g.staff and W.valid(g.ped) then W.wander(g.ped) end

@@ -1,6 +1,6 @@
 --!nonstrict
 -- Copyright (c) 2026 ywsav. All rights reserved. Not open source, do not reuse or re-upload: see LICENSE.txt.
--- Leonida Air 0.8.6: a pilot career for GTA VI story mode (VISE 0.9.x, build 1.0.2.1).
+-- Leonida Air 0.8.7: a pilot career for GTA VI story mode (VISE 0.9.x, build 1.0.2.1).
 -- Page Up opens the menu (RB + D-pad Left on a pad). Hold Y (or D-pad Right) for the action on screen.
 local MENU_KEY, MENU_PAD = "PAGEUP", { "RB", "DPAD_LEFT" }
 local ACTION_KEY, ACTION_PAD = "Y", "DPAD_RIGHT"
@@ -9,8 +9,9 @@ local UI = require("ui_kit")
 local Nav = require("world_nav")
 local D = require("FlightData")
 local W = require("FlightWorld")
+local Route = require("FlightRoute")
 
-local defaults = { weather = true, events = "normal", situations = "some", crowds = true, strict = 1, pay = 1, clearance = true, metric = false, hud = true, map = true, jumbo = "big", uniform = "default", look = "captain", crew = true }
+local defaults = { weather = true, events = "normal", situations = "some", crowds = true, waypoints = "all", wingman = "always", strict = 1, pay = 1, clearance = true, metric = false, hud = true, map = true, jumbo = "big", uniform = "default", look = "captain", crew = true }
 local saved = vise.storage.get("settings")
 local settings = {}
 for k, v in pairs(defaults) do
@@ -52,35 +53,19 @@ end
 local blips, map_blips, by_key = Nav.BlipTracker.new(), Nav.BlipTracker.new(), {}
 local airports = require("FlightMap")(map_blips, settings)
 local COLOR = { goal = Nav.COLORS.YELLOW, friend = Nav.COLORS.OBJECTIVE, foe = Nav.COLORS.RED }
--- Only request a normal waypoint when the player needs one.
-local way = nil
-local function waypoint_off()
-	if not way then return end
-	local mine = way
-	way = nil
-	if W.call("MAP::IS_WAYPOINT_ACTIVE", "->b") ~= true then return end
-	local x, y = W.call("MAP::_GET_WAYPOINT_COORDS", "->v3")
-	if x and (x - mine.x) ^ 2 + (y - mine.y) ^ 2 < 900 then W.call("MAP::SET_WAYPOINT_OFF", "->") end
-end
-local function waypoint_on(x, y, z)
-	local hx, hy = host.where()
-	if (hx - x) ^ 2 + (hy - y) ^ 2 < 150 ^ 2 then return end -- already there
-	if W.call("MAP::IS_WAYPOINT_ACTIVE", "->b") ~= false then return end -- the player's own stays
-	W.call("HUD::_SET_NEW_WAYPOINT_AT_COORD", "f32,f32,f32,i32->", x, y, z, 0)
-	way = { x = x, y = y }
-end
 function host.unblip(key)
 	local id = by_key[key]
 	by_key[key] = nil
 	if id then blips:remove_blip(id) end
-	if key == "goal" then waypoint_off() airports.restore() end
+	if key == "goal" then Route.off() airports.restore() end
 end
 function host.blip(key, x, y, z, style, gps)
 	host.unblip(key)
-	local id, custom
-	if key == "goal" then id, custom = airports.select(blips, x, y) end
+	local id
+	if key == "goal" then id = airports.select(blips, x, y) end
 	by_key[key] = id or blips:add_coord_blip(x, y, z or 0, { color = COLOR[style], scale = 1.1 })
-	if gps and not custom then waypoint_on(x, y, z or 0) end
+	-- gps: a stop you travel to for your aircraft, otherwise one you fly to
+	if key == "goal" and (settings.waypoints == "all" or gps and settings.waypoints == "start") then Route.to(x, y, z or 0) end
 end
 function host.blip_entity(key, h, style)
 	host.unblip(key)
@@ -175,6 +160,7 @@ vise.on_tick(function(dt)
 	if not ok_crew then vise.log("flight_deck: crew " .. tostring(crew_err)) end
 	local ok_law, law_err = pcall(J.law, d)
 	if not ok_law then vise.log("flight_deck: law " .. tostring(law_err)) end
+	pcall(Route.tick, d, J.phase == "idle", host.where)
 	if asleep then return end
 	wake, notice_time = math.max(0, wake - d), math.max(0, notice_time - d)
 	local ok, err = pcall(J.tick, d, J.busy() and held())
@@ -197,6 +183,7 @@ vise.on_unload(function(reason)
 	if reason == "shutdown" then return end
 	pcall(Wardrobe.shutdown)
 	pcall(J.shutdown)
+	pcall(Route.shutdown)
 	pcall(blips.cleanup, blips)
 	pcall(map_blips.cleanup, map_blips)
 end)

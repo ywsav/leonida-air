@@ -77,6 +77,7 @@ function W.kind_of(model)
 	return nil
 end
 function W.freeze(h, on) call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", h, on) end
+local safe = {} -- people kept from harm, undone when they go back to the game
 function W.invincible(h, on) call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", h, on) end
 function W.place(h, x, y, z) call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", h, x, y, z, false, false, false, 0) end
 function W.face(h, rad) call("ENTITY::SET_ENTITY_HEADING", "h,f32->", h, rad) end
@@ -119,6 +120,13 @@ function W.shut(v) call("VEHICLE::SET_VEHICLE_DOORS_SHUT", "h,b->", v, false) en
 function W.seat_free(v, i) return call("VEHICLE::IS_VEHICLE_SEAT_FREE", "h,i32->b", v, i) == true end
 function W.seats(v) return call("VEHICLE::GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS", "h->i32", v) or 0 end
 function W.calm(ped) call("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", ped, true) end
+-- Someone on the apron for a contract: keeps calm, and running engines can't hurt them or knock them over.
+function W.guest(ped)
+	W.calm(ped)
+	call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", ped, true)
+	call("PED::SET_PED_CAN_RAGDOLL", "h,b->", ped, false)
+	safe[ped] = true
+end
 function W.driveable(v) return call("VEHICLE::IS_VEHICLE_DRIVEABLE", "h,b,b->b", v, false, false) == true end
 function W.engine_health(v) return call("VEHICLE::GET_VEHICLE_ENGINE_HEALTH", "h->f32", v) or 1 end
 function W.engine_running(v) return call("VEHICLE::GET_IS_VEHICLE_ENGINE_RUNNING", "h->b", v) ~= false end
@@ -171,12 +179,18 @@ function W.release(h)
 	if not h or not owned[h] then return end
 	owned[h] = nil
 	if W.valid(h) then
+		if safe[h] then
+			call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", h, false)
+			call("PED::SET_PED_CAN_RAGDOLL", "h,b->", h, true)
+		end
+		safe[h] = nil
 		W.freeze(h, false)
 		call("ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED", "buf->", handle_buf(h))
 	end
 end
 function W.delete(h, kind)
 	if not h or not owned[h] then return end
+	safe[h] = nil
 	owned[h] = nil
 	if not W.valid(h) then return end
 	-- never pull a vehicle out from under the player
@@ -730,10 +744,20 @@ function W.shielded() return shielded ~= nil end
 local unseen = nil
 function W.unseen(on)
 	local me = on and W.player() or nil
-	if me == unseen then return end
-	if unseen and W.valid(unseen) then call("PLAYER::SET_EVERYONE_IGNORE_PLAYER", "h,b->", unseen, false) end
-	if me then call("PLAYER::SET_EVERYONE_IGNORE_PLAYER", "h,b->", me, true) end
+	if unseen and unseen ~= me and W.valid(unseen) then
+		call("PLAYER::SET_EVERYONE_IGNORE_PLAYER", "h,b->", unseen, false)
+		call("LAW::_SUPPRESS_LAW_DETECTION_FOR_PED", "h,b->", unseen, false)
+	end
+	if me then
+		-- said again every time: the game can drop these by itself, for instance at a base gate
+		call("PLAYER::SET_EVERYONE_IGNORE_PLAYER", "h,b->", me, true)
+		call("PLAYER::SET_POLICE_IGNORE_PLAYER", "h,b->", me, true)
+	end
 	unseen = me
+end
+-- The one that keeps a restricted area from raising the alarm only lasts a frame.
+function W.stay_unseen()
+	if unseen and W.valid(unseen) then call("LAW::_SUPPRESS_LAW_DETECTION_FOR_PED", "h,b->", unseen, true) end
 end
 -- After a crash or reload in mid-contract: put back a cap that was never returned.
 function W.restore_cap(old)
@@ -757,14 +781,36 @@ end
 
 -- Weather -------------------------------------------------------------------------
 local touched = false
+local sky = nil
 function W.weather(w, secs)
+	local hash = vise.joaat(w.key)
+	-- asking again for the weather that is already there makes the sky start over
+	if not touched or not sky or sky.hash ~= hash then
+		call("MISC::SET_WEATHER_TYPE", "u32,b,b,b,f32,b,b->", hash, false, true, true, secs or 20, false, false)
+		sky = { hash = hash, key = w.key, wait = (secs or 20) + 6, fixes = 0 }
+	end
 	touched = true
-	call("MISC::SET_WEATHER_TYPE", "u32,b,b,b,f32,b,b->", vise.joaat(w.key), false, true, true, secs or 20, false, false)
 	call("MISC::SET_WIND_SPEED", "f32->", w.wind)
+end
+-- The game can move on to weather of its own on a long flight. Looks every few seconds and puts the contract's back.
+function W.hold_weather(dt, z)
+	if not touched or not sky then return end
+	sky.wait = sky.wait - dt
+	if sky.wait > 0 then return end
+	sky.wait = 5
+	local now = call("MISC::_GET_NEXT_WEATHER_TYPE_HASH_NAME", "->u32")
+	if sky.sure == nil then
+		sky.sure = now == sky.hash -- only trust the reading when it knew the weather we asked for
+		vise.log(string.format("flight_deck: weather %s, reads 0x%08X%s", sky.key, now or 0, sky.sure and "" or ", not what was asked"))
+	elseif sky.sure and now and now ~= sky.hash and sky.fixes < 8 then
+		sky.fixes, sky.wait = sky.fixes + 1, 16
+		vise.log(string.format("flight_deck: weather became 0x%08X at %.0f m, %s put back", now, z or 0, sky.key))
+		call("MISC::SET_WEATHER_TYPE", "u32,b,b,b,f32,b,b->", sky.hash, false, true, true, 10, false, false)
+	end
 end
 function W.weather_reset()
 	if not touched then return end
-	touched = false
+	touched, sky = false, nil
 	call("MISC::CLEAR_OVERRIDE_WEATHER", "->")
 	call("MISC::CLEAR_WEATHER_TYPE_PERSIST", "->")
 	call("MISC::_SET_WEATHER_TYPE_FROZEN", "b->", false)

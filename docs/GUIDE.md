@@ -79,6 +79,29 @@ VIP and charter contracts name your client: an art dealer, a hotel heiress, a fa
 
 Often they are there before you are, beside the aircraft or already in the back. At the other end they get out, say goodbye and are met by an assistant or a valet.
 
+## Pilot terms
+
+New to flying? This is every pilot word the mod uses, and what to do when you hear it. The same list is in the game under **Pilot Terms**.
+
+| Term | What it means and what to do |
+| --- | --- |
+| **Tower Fly-By** | Your wheels light looks wrong. Fly past the airfield low, below 490 ft (150 m), so the tower can look at your wheels. Don't land yet. They'll clear you afterward. |
+| **Go-Around** | Don't land this time. Climb, fly on past the runway to the marker, then turn back and try again. |
+| **Holding** | Fly circles around the marker, above the height shown, until the bar fills. Then you're cleared to land. |
+| **Diverting** | Land at a different place than planned. Follow the new marker. |
+| **Ground Stop** | Takeoffs are paused. Stay parked and wait. You're paid for the delay. |
+| **Clearance** | Permission to go. Wait until the card says cleared, then add power. |
+| **Touch Down and Stop** | A landing counts once you've flown there, landed inside the marked area and stopped. |
+| **Gear** | Your wheels. Down before you land, up after you take off. |
+| **Flaps** | Extra wing for flying slowly. They help on takeoff and landing. |
+| **Final** | The last straight part before you land, lined up with the runway. |
+| **Headwind and Tailwind** | Wind from the front slows you down and helps you land. Wind from behind pushes you along. |
+| **Turbulence** | Bumpy air. Slow down and keep the wings level to keep your passengers happy. |
+| **Storm Cell** | One thunderstorm. Flying around it is smoother, flying through it can pay a bonus. |
+| **Knots** | Flying speed. 100 knots is about 115 mph or 185 km/h. |
+| **Comfort** | How smooth the ride has been. Hard turns, dives and rough landings lower it, and your pay with it. |
+| **Callsign** | Your name on the radio, like Leonida 412. |
+
 ## Delays and diversions
 
 Something real can hold you up on the ground, in the air, or both. You get one question. Doing nothing is always a valid answer.
@@ -130,7 +153,7 @@ Taking off during a ground delay costs you a little.
 | Gold fighter on a shield | Mile Zero Air Station |
 | Large gold jet pin | Current departure or destination |
 
-The Leonida Air filter and airport names use VISE's map and text support. The active pin replaces the ordinary airport icon. With the custom pin available, the mod leaves the game's road waypoint alone. If VISE cannot register a badge, ordinary markers remain available. The fallback only sets a normal waypoint when the start is at least 150 m away and you have no personal waypoint. **Settings > Airfields on the Map** hides background airports while keeping the active objective visible.
+The Leonida Air filter and airport names use VISE's map and text support. The active pin replaces the ordinary airport icon. An ordinary waypoint is set as well, first to your aircraft and then to each stop you fly to. If VISE cannot register a badge, ordinary markers remain available. Take the waypoint off, or place your own on the way, and it stays that way until the next stop. A waypoint you had before the contract comes back afterward. None is set for a stop closer than 150 m, or while you guard a moving escort. **Settings > Set Waypoints** picks every stop, only the trip to your aircraft, or none. **Settings > Airfields on the Map** hides background airports while keeping the active objective visible.
 
 ## Departure
 
@@ -156,14 +179,16 @@ If the automatic parking search for a smaller aircraft fails, stand near a clear
 
 | Job | Per minute |
 | --- | --- |
-| Military Escort | $260 |
-| Commercial Airline, Medevac | $240 |
-| Storm Recon | $230 |
-| VIP Helicopter, Private Jet Charter | $220 |
-| Cargo | $190 |
-| Sky Tour | $180 |
+| Military Escort | $365 |
+| Commercial Airline, Medevac | $335 |
+| Storm Recon | $320 |
+| VIP Helicopter, Private Jet Charter | $310 |
+| Cargo | $265 |
+| Sky Tour | $250 |
 
 A low cargo run pays 1.2 times as much before its load is counted, and storm or hurricane weather adds 15%. What you carry then moves it from 0.85 to 1.4 times. The contract list shows the load and its risk.
+
+**Travel pay** covers the way to your aircraft, by the straight distance from where you accepted the job. It pays $200 for each minute that drive should take, for up to 12 minutes. A start closer than 400 m pays none. How well you fly doesn't change it.
 
 Unplanned time (a ground stop, a hold, a diversion) is paid at the same rate, up to 60% on top.
 
@@ -173,7 +198,7 @@ Unplanned time (a ground stop, a hold, a diversion) is paid at the same rate, up
 
 **Rank** adds 1% each, up to 29% at rank 30. Experience never drops.
 
-In the simulator, a flawless pilot makes roughly $19,000 to $29,000 an hour at rank 1, and a careless one $4,000 to $7,000. [How that compares with other jobs](../README.md#the-economy).
+In the simulator, a flawless pilot makes roughly $26,000 to $41,000 an hour at rank 1, and a careless one $6,000 to $10,000. [How that compares with other jobs](../README.md#the-economy).
 
 ## Wanted level
 
@@ -186,6 +211,8 @@ During a contract you can't get stars at an airfield, in the air or around your 
 | Contracts Set the Weather | On or off |
 | In-Flight Events | None, Normal or Busy |
 | Delays and Diversions | Off, Sometimes or Often |
+| Escort Crew Member | A crew member rides along on escorts: Always, When Alone or Off |
+| Set Waypoints | Every Stop, To My Aircraft or Off |
 | Airliner Boarding Crowds | Extra people around a big airliner while it boards |
 | Passengers | Easygoing, Normal or Picky |
 | Pay | Low, Normal or High ([what each pays](../README.md#the-economy)) |

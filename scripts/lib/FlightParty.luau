@@ -52,7 +52,7 @@ function P.tick(J, dt)
 				if not ped then return end
 				if J.party ~= p or not W.valid(p.v) then W.delete(ped, "ped") return end
 				g.ped = ped
-				W.calm(ped)
+				W.guest(ped)
 			end))
 		end
 		return false

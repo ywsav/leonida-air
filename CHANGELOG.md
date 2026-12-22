@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.8.7 - 2026-12-22
+
+### Added
+- A normal map waypoint is set when you accept a contract, and again for each stop you fly to. Take it off whenever you like. A waypoint you had before comes back after the contract. **Settings > Set Waypoints** has Every Stop, To My Aircraft and Off.
+- A military crew member flies along on escorts, with or without your partner, if the aircraft has a free seat. **Settings > Escort Crew Member** has Always, When Alone and Off.
+- **Pilot Terms** in the menu explains every pilot word in plain language. Tower fly-bys, go-arounds and holds now tell you on screen what to do.
+
+### Changed
+- Every job pays about 1.4 times as much, on Low, Normal and High.
+- New travel pay for the drive to your aircraft, up to $2,400 before the Pay setting. The contract list shows it.
+- At big airliners everybody walks to a crew member at the front door, ahead of the wings, instead of to the wheels.
+- Guards at airfields and at Mile Zero should stay calm while you're on a contract. The mod now also keeps the restricted area itself from noticing you.
+
+### Fixed
+- Starting the engines could kill people still standing by the aircraft. Everyone on the apron is now protected, and a big airliner waits for the crowd to clear before it starts up.
+- The contract's weather is checked while you fly and put back if the game moves on to its own. It is no longer started over at takeoff.
+
 ## 0.8.6 - 2026-12-22
 
 ### Added

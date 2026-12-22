@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 - 2026-12-21
+
+### Changed
+- Pay now follows how long a job should take, so short hops can't be farmed.
+- Flying well or badly moves a contract between 25% and 135% of its base pay.
+- Each rank adds 1% (was 2%).
+- Flying the same kind of job back to back pays 10%, 20%, then 30% less.
+- The Pay setting is now Half, Lean or Standard. Double and Four Times are gone.
+
 ## 0.4.0 - 2026-12-21
 
 ### Added

@@ -356,6 +356,39 @@ test("low run: flying high brings the law, low does not", function()
     assert((G.wanted == 3) == high, "wanted " .. G.wanted)
   end
 end)
+test("economy: pay is bounded, follows job length and tires with repeats", function()
+  local r = rng(11)
+  for _, m in ipairs(D.modes) do
+    if m.id ~= "passenger" then
+      for _ = 1, 400 do
+        local c = assert(R.contract(m.id, r() * 10000 - 8000, r() * 15000 - 7000, r, {}))
+        local best = { comfort = 100, health = 1, landing = 1.10, time = c.budget * 0.5, hull = m.id == "escort" and 1 or nil,
+          bonus = { { "a", 400 }, { "b", 350 }, { "c", 300 } } }
+        local worst = { comfort = 0, health = 0, landing = 0.65, time = c.budget * 4, heat = 1, hull = m.id == "escort" and 0 or nil, bonus = {} }
+        local hi, lo = R.settle(c, best, 1, 1), R.settle(c, worst, 1, 1)
+        assert(hi.pay <= c.pay * R.BEST + 5, m.id .. " over the limit")
+        assert(lo.pay >= c.pay * R.WORST - 5 and lo.pay < hi.pay, m.id .. " floor")
+        local hourly = R.settle(c, best, 1, 30).pay * 3600 / c.budget
+        assert(hourly < 40000, m.id .. " pays " .. hourly .. " an hour")
+        assert(R.settle(c, best, 4, 1).pay == hi.pay, "an old Four Times setting still multiplies")
+        assert(R.settle(c, best, 1, 1, 9).pay <= hi.pay * 0.7 + 5, "repeating should pay less")
+        local sum = 0
+        for _, l in ipairs(hi.lines) do sum = sum + l[2] end
+        assert(math.abs(sum - hi.pay) <= 5, "lines do not add up: " .. sum .. " vs " .. hi.pay)
+      end
+    end
+  end
+end)
+test("economy: an old pay setting is brought down on load", function()
+  boot({ storage = { settings = { pay = 4 } } }, 3)
+  local c = contract("cargo", 5)
+  c.events = {}
+  assert(J.accept(c))
+  style = {}
+  play(1500)
+  local paid = G.cash - 5000
+  assert(paid > 0 and paid <= c.pay * R.BEST + 5, "paid " .. paid .. " on " .. c.pay)
+end)
 test("hard landing costs you, smooth pays", function()
   local got = {}
   for _, s in ipairs({ 0.8, 6 }) do

@@ -29,6 +29,10 @@ return function(UI, J, H, host)
 	local function offers(mode)
 		local x, y = host.where()
 		local rows = {}
+		if store.last_mode == mode.id and mode.id ~= "passenger" then
+			local cut = R.repeat_cut((store.streak or 0) + 1)
+			table.insert(rows, UI.info("Flown last time", "Pays " .. math.floor(cut * 100 + 0.5) .. "% less"))
+		end
 		for _, c in ipairs(R.offers(mode.id, x, y, host.rnd, 4, { bad = store.bad, level = set.events })) do
 			local w = D.weather[c.weather].label
 			local away = H.dist(R.dist(x, y, c.start.x, c.start.y))
@@ -63,7 +67,7 @@ return function(UI, J, H, host)
 	local function save_and(fn)
 		return function(...) fn(...) host.save_settings() end
 	end
-	local PAY = { 0.5, 1, 2, 4 }
+	local PAY = { 0.5, 0.75, 1 }
 	local function index(list, v, d)
 		for i, x in ipairs(list) do if x == v then return i end end
 		return d
@@ -73,7 +77,7 @@ return function(UI, J, H, host)
 		UI.toggle("Contracts Set the Weather", set.weather, save_and(function(on) set.weather = on end)),
 		UI.choice("In-Flight Events", { "None", "Normal", "Busy" }, index(EVENTS, set.events, 2), save_and(function(_, i) set.events = EVENTS[i] end)),
 		UI.choice("Passengers", { "Easygoing", "Normal", "Picky" }, index(STRICT, set.strict, 2), save_and(function(_, i) set.strict = STRICT[i] end)),
-		UI.choice("Pay", { "Half", "Normal", "Double", "Four Times" }, index(PAY, set.pay, 2), save_and(function(_, i) set.pay = PAY[i] end)),
+		UI.choice("Pay", { "Half", "Lean", "Standard" }, index(PAY, set.pay, 3), save_and(function(_, i) set.pay = PAY[i] end)),
 		UI.toggle("Airfield Clearance", set.clearance, save_and(function(on) set.clearance = on end)),
 		UI.toggle("Fly With Your Partner", set.crew, save_and(function(on) set.crew = on later(host.wardrobe.refresh) end)),
 		UI.toggle("Metric Units", set.metric, save_and(function(on) set.metric = on end)),

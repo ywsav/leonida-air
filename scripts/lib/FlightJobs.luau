@@ -186,7 +186,9 @@ return function(host)
 		s.time = J.clock
 		s.health = J.ac and math.min(W.body_health(J.ac), 1) or 1
 		if J.engine_out then J.bonus("Landed on a failing engine", 350) end
-		local r = R.settle(c, s, set.pay, R.rank(store.xp or 0))
+		local streak = store.last_mode == c.mode and (store.streak or 0) + 1 or 0
+		local r = R.settle(c, s, set.pay, R.rank(store.xp or 0), streak)
+		store.last_mode, store.streak = c.mode, streak
 		local before = R.rank(store.xp or 0)
 		store.xp = (store.xp or 0) + r.xp
 		store.flights = (store.flights or 0) + 1

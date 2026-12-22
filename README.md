@@ -8,13 +8,14 @@
 <p align="center"><sub>A free, unofficial fan mod for single-player story mode in GTA VI. Not affiliated with or endorsed by Rockstar Games or Take-Two Interactive.</sub></p>
 
 <p align="center">
-  <img alt="Version 0.4.0" src="https://img.shields.io/badge/version-0.4.0-FF2D92?style=for-the-badge&labelColor=1E0A33">
+  <img alt="Version 0.5.0" src="https://img.shields.io/badge/version-0.5.0-FF2D92?style=for-the-badge&labelColor=1E0A33">
   <img alt="Status: pre-release" src="https://img.shields.io/badge/status-pre--release-FF8552?style=for-the-badge&labelColor=1E0A33">
   <img alt="Needs VISE 0.9.5 or later" src="https://img.shields.io/badge/VISE-0.9.5%2B-4169E1?style=for-the-badge&labelColor=1E0A33">
   <img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-8E2BC4?style=for-the-badge&labelColor=1E0A33">
 </p>
 
 <p align="center">
+  <a href="#the-economy"><b>Economy</b></a> &nbsp;·&nbsp;
   <a href="#install"><b>Install</b></a> &nbsp;·&nbsp;
   <a href="#your-first-flight"><b>First flight</b></a> &nbsp;·&nbsp;
   <a href="docs/GUIDE.md"><b>Full guide</b></a> &nbsp;·&nbsp;
@@ -73,6 +74,43 @@ The simulator counts zero game calls while you're not flying. Real FPS hasn't be
 </td>
 </tr>
 </table>
+
+## The economy
+
+Skilled flying is worth your time, and no job makes you rich overnight. Pay follows how long a job takes and how well you fly it.
+
+| Leonida Air job | Flawless payout | Flawless, per hour |
+| --- | --- | --- |
+| Military Escort | $2,320 | $28,000 |
+| Commercial Airline | $1,535 | $26,000 |
+| Storm Recon | $3,990 | $25,000 |
+| Medevac | $2,080 | $24,000 |
+| VIP Helicopter | $1,145 | $24,000 |
+| Private Jet Charter | $1,275 | $23,000 |
+| Sky Tour | $3,870 | $19,000 |
+| Cargo | $1,435 | $18,000 |
+
+*Simulated, rank 1, typical job, Standard pay, no back-to-back repeats. These are not timed in-game runs. Careless flying earns about $4,000 to $7,000 an hour; a flawless rank 30 pilot tops out near $36,000.*
+
+### Compared with other ways to earn in story mode
+
+| Activity | Reported earnings | Source |
+| --- | --- | --- |
+| Pool in bars | about $1,500 an hour | [MMOGAH][m] |
+| Monster truck races | about $3,000 an hour | [MMOGAH][m] |
+| Store robberies | a few thousand an hour | [Red Bull][r] |
+| Street, track and dirt races | about $5,000 an hour | [MMOGAH][m] |
+| Treasure diving | about $6,000 an hour | [MMOGAH][m] |
+| Hunting | about $8,000 an hour | [MMOGAH][m] |
+| Phone tip events (random) | about $10,000 an hour | [MMOGAH][m] |
+| Car fence orders | about $12,000 to $20,000 an hour | [MMOGAH][m] |
+| **Leonida Air, flawless, rank 1** | **about $18,000 to $28,000 an hour** | simulator |
+| Pilot Pete's drops | $10,000 to $20,000 a run (run time not given) | [Red Bull][r] |
+
+Other figures are third-party estimates, checked 21 December 2026, and were not measured by this project. In short: flawless flying pays more than most side activities, while the game's biggest scores pay far more.
+
+[m]: https://www.mmogah.com/news/gta6/gta-6-8-best-side-jobs-to-make-money
+[r]: https://www.redbull.com/us-en/gta-6-make-money-fast-single-player-guide
 
 ## Install
 

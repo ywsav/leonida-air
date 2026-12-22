@@ -10,7 +10,7 @@ body:
     validations: { required: true }
   - type: input
     id: version
-    attributes: { label: Leonida Air version, placeholder: "0.4.0" }
+    attributes: { label: Leonida Air version, placeholder: "0.5.0" }
     validations: { required: true }
   - type: input
     id: vise

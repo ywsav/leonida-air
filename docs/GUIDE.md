@@ -72,6 +72,29 @@ Boarding falls back to available seats after 13 seconds. A departure has a 32-se
 
 If the automatic parking search for a smaller aircraft fails, stand near a clear runway, face along it and select **Airfield Tools > Bring My Aircraft Here**.
 
+## Pay and rank
+
+**Base pay** is a rate for each minute the job is expected to take, so long jobs pay more.
+
+| Job | Per minute |
+| --- | --- |
+| Military Escort | $260 |
+| Commercial Airline, Medevac | $240 |
+| Storm Recon | $230 |
+| VIP Helicopter, Private Jet Charter | $220 |
+| Cargo | $190 |
+| Sky Tour | $180 |
+
+A low cargo run pays 1.5 times as much, and storm or hurricane weather adds 15%.
+
+**Your flying** moves that up or down: landing, time, passenger comfort, damage, escort condition, radar heat and event bonuses. The result stays between 25% and 135% of base pay.
+
+**Variety pays.** The same kind of job back to back pays 10% less, then 20%, then 30%. Flying anything else resets it.
+
+**Rank** adds 1% each, up to 29% at rank 30. Experience never drops.
+
+In the simulator, a flawless pilot makes roughly $18,000 to $28,000 an hour at rank 1, and a careless one $4,000 to $7,000. [How that compares with other jobs](../README.md#the-economy).
+
 ## Settings
 
 | Setting | Choices |
@@ -79,7 +102,7 @@ If the automatic parking search for a smaller aircraft fails, stand near a clear
 | Contracts Set the Weather | On or off |
 | In-Flight Events | None, Normal or Busy |
 | Passengers | Easygoing, Normal or Picky |
-| Pay | Half, Normal, Double or Four Times |
+| Pay | Half, Lean or Standard |
 | Airfield Clearance | On keeps the police off you at airfields during a contract |
 | Fly With Your Partner | On or off |
 | Metric Units | On or off |

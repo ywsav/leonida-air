@@ -72,17 +72,18 @@ function R.title(rank)
 	return t
 end
 
--- Pay and events by mode. per_km counts straight-line distance over all legs.
+-- Pay and events by mode. rate is dollars per expected minute, so long jobs pay more
+-- and short hops can't be farmed.
 local TERMS = {
-	airline = { base = 900, per_km = 150, comfort = 1.0, events = { "chop", "medical", "engine", "birds", "gear", "hold", "unruly" }, n = 2 },
-	vip = { base = 650, per_km = 170, comfort = 1.0, events = { "chop", "plans", "birds" }, n = 1 },
-	charter = { base = 800, per_km = 150, comfort = 0.8, events = { "chop", "plans", "engine", "medical", "gear", "hold" }, n = 2 },
-	escort = { base = 1500, per_km = 160, comfort = 0, events = {}, n = 0 },
-	cargo = { base = 600, per_km = 130, comfort = 0.2, events = { "chop", "engine", "birds" }, n = 1 },
-	medevac = { base = 700, per_km = 180, comfort = 0.6, events = { "chop" }, n = 1 },
-	storm = { base = 1400, per_km = 150, comfort = 0, events = { "engine" }, n = 1 },
-	tour = { base = 500, per_km = 140, comfort = 1.0, events = { "birds", "chop" }, n = 1 },
-	passenger = { base = 0, per_km = 0, comfort = 0, events = {}, n = 0 },
+	airline = { rate = 240, comfort = 1.0, events = { "chop", "medical", "engine", "birds", "gear", "hold", "unruly" }, n = 2 },
+	vip = { rate = 220, comfort = 1.0, events = { "chop", "plans", "birds" }, n = 1 },
+	charter = { rate = 220, comfort = 0.8, events = { "chop", "plans", "engine", "medical", "gear", "hold" }, n = 2 },
+	escort = { rate = 260, comfort = 0, events = {}, n = 0 },
+	cargo = { rate = 190, comfort = 0.2, events = { "chop", "engine", "birds" }, n = 1 },
+	medevac = { rate = 240, comfort = 0.6, events = { "chop" }, n = 1 },
+	storm = { rate = 230, comfort = 0, events = { "engine" }, n = 1 },
+	tour = { rate = 180, comfort = 1.0, events = { "birds", "chop" }, n = 1 },
+	passenger = { rate = 0, comfort = 0, events = {}, n = 0 },
 }
 R.TERMS = TERMS
 
@@ -242,9 +243,10 @@ function R.contract(mode, x, y, rnd, opts)
 	c.weather = weather_for(mode, rnd)
 	c.events = pick_events(mode, rnd, opts.level)
 	local t = TERMS[mode]
-	c.pay = math.floor((t.base + t.per_km * c.km) * (c.low and 2.2 or 1) * ((c.weather == "storm" or c.weather == "hurricane") and 1.25 or 1) / 10) * 10
 	local ac = D.aircraft[c.aircraft[1]]
 	c.budget = math.floor(c.km * 1000 / (ac.speed * 0.62) + 90 * #c.legs + 60)
+	local risk = (c.low and 1.5 or 1) * ((c.weather == "storm" or c.weather == "hurricane") and 1.15 or 1)
+	c.pay = math.floor(t.rate * c.budget / 60 * risk / 10) * 10
 	return c
 end
 
@@ -277,15 +279,21 @@ end
 function R.touchdown(vs, heli)
 	local v = math.abs(math.min(0, vs))
 	local k = heli and 1.3 or 1
-	if v < 1.2 * k then return "Butter", 0, 1.15 end
+	if v < 1.2 * k then return "Butter", 0, 1.10 end
 	if v < 2.6 * k then return "Smooth", 0, 1.05 end
 	if v < 4.5 * k then return "Firm", 6, 1 end
 	if v < 7 * k then return "Hard", 18, 0.85 end
 	return "Slammed", 35, 0.65
 end
 
+-- The most and least that flying can turn a contract into, before rank.
+R.BEST, R.WORST = 1.35, 0.25
+-- Pay lost for flying the same kind of job back to back. streak: how many came just before.
+function R.repeat_cut(streak) return math.min(0.3, 0.1 * math.max(0, streak or 0)) end
+
 -- Final pay. s: comfort 0-100, health 0-1, time, landing multiplier, bonuses, heat (cargo), hull (escort) 0-1.
-function R.settle(c, s, mult, rank)
+-- mult is the Pay setting; it can only lower pay.
+function R.settle(c, s, mult, rank, streak)
 	local t = TERMS[c.mode]
 	local lines = { { "Contract", c.pay } }
 	local pay = c.pay
@@ -296,22 +304,25 @@ function R.settle(c, s, mult, rank)
 			pay = pay + v
 		end
 	end
-	if t.comfort > 0 then add("Comfort", c.pay * t.comfort * (clamp(s.comfort, 0, 100) - 70) / 100) end
+	if t.comfort > 0 then add("Comfort", c.pay * t.comfort * 0.6 * (clamp(s.comfort, 0, 100) - 70) / 100) end
 	if s.landing then add("Landing", c.pay * (s.landing - 1)) end
 	if c.budget and s.time then
 		local f = s.time / c.budget
-		if f < 0.8 then add("Early", c.pay * 0.15)
-		elseif f > 1.25 then add("Late", -c.pay * math.min(0.4, (f - 1.25) * 0.5)) end
+		if f < 0.8 then add("Early", c.pay * 0.07)
+		elseif f > 1.25 then add("Late", -c.pay * math.min(0.3, (f - 1.25) * 0.4)) end
 	end
-	if s.health and s.health < 0.95 then add("Repairs", -c.pay * 0.4 * (1 - s.health)) end
-	if s.hull then add("Escort condition", c.pay * (s.hull - 0.6) * 0.6) end
+	if s.health and s.health < 0.95 then add("Repairs", -c.pay * 0.5 * (1 - s.health)) end
+	if s.hull then add("Escort condition", c.pay * (s.hull - 0.6) * 0.5) end
 	if s.heat and s.heat > 0.5 then add("Radar heat", -c.pay * (s.heat - 0.5) * 0.6) end
-	for _, b in ipairs(s.bonus or {}) do add(b[1], b[2]) end
-	pay = math.max(math.floor(c.pay * 0.15), pay)
-	local r = 1 + math.min(29, (rank or 1) - 1) * 0.02
-	pay = math.floor(pay * (mult or 1) * r / 5) * 5
+	-- Event bonuses are written as points: 2000 points would be a whole contract.
+	for _, b in ipairs(s.bonus or {}) do add(b[1], c.pay * b[2] / 2000) end
+	local top, floor = math.floor(c.pay * R.BEST), math.floor(c.pay * R.WORST)
+	if pay > top then add("Pay limit", top - pay) elseif pay < floor then add("Guaranteed pay", floor - pay) end
+	add("Same job again", -pay * R.repeat_cut(streak))
+	add("Rank", pay * math.min(29, (rank or 1) - 1) * 0.01)
+	pay = math.floor(pay * math.min(1, mult or 1) / 5) * 5
 	local xp = math.floor(60 + c.km * 18 + clamp(s.comfort, 0, 100) * 0.6 + #(s.bonus or {}) * 25)
-	local q = clamp((t.comfort > 0 and s.comfort / 100 or (s.hull or 1)) * 0.6 + (s.health or 1) * 0.2 + ((s.landing or 1) - 0.65) / 0.5 * 0.2, 0, 1)
+	local q = clamp((t.comfort > 0 and s.comfort / 100 or (s.hull or 1)) * 0.6 + (s.health or 1) * 0.2 + ((s.landing or 1) - 0.65) / 0.45 * 0.2, 0, 1)
 	local stars = 1 + math.floor(q * 4 + 0.35)
 	return { pay = pay, xp = xp, stars = math.min(5, stars), lines = lines }
 end

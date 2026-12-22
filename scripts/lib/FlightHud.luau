@@ -123,9 +123,11 @@ return function(UI, set)
 		local sub = r.why or ""
 		if r.pay then
 			-- the kit draws a letter per sprite, so only the lines that matter
+			local other = 0
 			for i, l in ipairs(r.lines) do
-				if i <= 6 then table.insert(rows, { l[1], H.money(l[2]) }) end
+				if #r.lines <= 6 or i <= 5 then table.insert(rows, { l[1], H.money(l[2]) }) else other = other + l[2] end
 			end
+			if other ~= 0 then table.insert(rows, { "Other", H.money(other) }) end
 			table.insert(rows, { "Paid", H.money(r.paid or 0), true })
 			if not r.paid then rows[#rows] = { "Owed", H.money(r.pay), true } end
 			sub = r.stars .. " of 5 stars   +" .. r.xp .. " XP" .. (r.landing and "   " .. r.landing .. " landing" or "")

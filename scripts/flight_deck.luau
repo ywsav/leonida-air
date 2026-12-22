@@ -1,5 +1,5 @@
 --!nonstrict
--- Leonida Air 0.4.0: a pilot career for GTA VI story mode (VISE 0.9.x, build 1.0.2.1).
+-- Leonida Air 0.5.0: a pilot career for GTA VI story mode (VISE 0.9.x, build 1.0.2.1).
 -- Page Up opens the menu (RB + D-pad Left on a pad). Hold Y (or D-pad Right) for the action on screen.
 local MENU_KEY, MENU_PAD = "PAGEUP", { "RB", "DPAD_LEFT" }
 local ACTION_KEY, ACTION_PAD = "Y", "DPAD_RIGHT"
@@ -16,6 +16,7 @@ for k, v in pairs(defaults) do
 	settings[k] = v
 	if type(saved) == "table" and type(saved[k]) == type(v) then settings[k] = saved[k] end
 end
+settings.pay = math.min(settings.pay, 1) -- old saves could hold Double or Four Times
 local store = vise.storage.get("career")
 if type(store) ~= "table" then store = {} end
 

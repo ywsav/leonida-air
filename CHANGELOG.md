@@ -1,10 +1,5 @@
 # Changelog
 
-## 0.8.7 - 2026-12-22
-
-### Changed
-- New licence. Leonida Air is not open source and all rights are reserved: play it for free, but don't re-upload it, repack it or reuse its code or art without permission. See [LICENSE](LICENSE). Nothing changed in the game.
-
 ## 0.8.6 - 2026-12-22
 
 ### Added
@@ -12,6 +7,9 @@
 
 ### Fixed
 - The height on the flight card could stay at 20 ft while you were at cloud level, seen on the jumbo. It is now checked against the ground or water below. Events that wait for height, such as bird strikes, diversions and escort attackers, no longer hold back because of it.
+
+### Changed
+- New licence. Leonida Air is not open source and all rights are reserved: play it for free, but don't re-upload it, repack it or reuse its code or art without permission. See [LICENSE](LICENSE).
 
 ## 0.8.5 - 2026-12-22
 

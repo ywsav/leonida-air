@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1 - 2026-12-21
+
+### Changed
+- The Pay setting has three presets: Low (25% less), Normal and High (25% more). Older settings move to the nearest one.
+
 ## 0.5.0 - 2026-12-21
 
 ### Changed

@@ -102,7 +102,7 @@ In the simulator, a flawless pilot makes roughly $18,000 to $28,000 an hour at r
 | Contracts Set the Weather | On or off |
 | In-Flight Events | None, Normal or Busy |
 | Passengers | Easygoing, Normal or Picky |
-| Pay | Half, Lean or Standard |
+| Pay | Low, Normal or High ([what each pays](../README.md#the-economy)) |
 | Airfield Clearance | On keeps the police off you at airfields during a contract |
 | Fly With Your Partner | On or off |
 | Metric Units | On or off |

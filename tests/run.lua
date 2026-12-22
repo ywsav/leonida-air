@@ -370,13 +370,20 @@ test("economy: pay is bounded, follows job length and tires with repeats", funct
         assert(lo.pay >= c.pay * R.WORST - 5 and lo.pay < hi.pay, m.id .. " floor")
         local hourly = R.settle(c, best, 1, 30).pay * 3600 / c.budget
         assert(hourly < 40000, m.id .. " pays " .. hourly .. " an hour")
-        assert(R.settle(c, best, 4, 1).pay == hi.pay, "an old Four Times setting still multiplies")
+        assert(R.settle(c, best, 4, 1).pay <= hi.pay * 1.25 + 5, "pay multiplies past High")
+        assert(R.settle(c, best, 0.75, 1).pay < hi.pay and R.settle(c, best, 1.25, 1).pay > hi.pay)
         assert(R.settle(c, best, 1, 1, 9).pay <= hi.pay * 0.7 + 5, "repeating should pay less")
         local sum = 0
         for _, l in ipairs(hi.lines) do sum = sum + l[2] end
         assert(math.abs(sum - hi.pay) <= 5, "lines do not add up: " .. sum .. " vs " .. hi.pay)
       end
     end
+  end
+end)
+test("economy: old pay settings move to a preset", function()
+  for old, new in pairs({ [0.5] = 0.75, [0.75] = 0.75, [1] = 1, [2] = 1.25 }) do
+    boot({ storage = { settings = { pay = old } } }, 3)
+    assert(host.settings.pay == new, old .. " became " .. host.settings.pay)
   end
 end)
 test("economy: an old pay setting is brought down on load", function()
@@ -387,7 +394,8 @@ test("economy: an old pay setting is brought down on load", function()
   style = {}
   play(1500)
   local paid = G.cash - 5000
-  assert(paid > 0 and paid <= c.pay * R.BEST + 5, "paid " .. paid .. " on " .. c.pay)
+  assert(paid > 0 and paid <= c.pay * R.BEST * 1.25 + 5, "paid " .. paid .. " on " .. c.pay)
+  assert(host.settings.pay == 1.25, "old Four Times should become High")
 end)
 test("hard landing costs you, smooth pays", function()
   local got = {}

@@ -292,7 +292,7 @@ R.BEST, R.WORST = 1.35, 0.25
 function R.repeat_cut(streak) return math.min(0.3, 0.1 * math.max(0, streak or 0)) end
 
 -- Final pay. s: comfort 0-100, health 0-1, time, landing multiplier, bonuses, heat (cargo), hull (escort) 0-1.
--- mult is the Pay setting; it can only lower pay.
+-- mult is the Pay setting: 0.75 Low, 1 Normal, 1.25 High.
 function R.settle(c, s, mult, rank, streak)
 	local t = TERMS[c.mode]
 	local lines = { { "Contract", c.pay } }
@@ -320,7 +320,7 @@ function R.settle(c, s, mult, rank, streak)
 	if pay > top then add("Pay limit", top - pay) elseif pay < floor then add("Guaranteed pay", floor - pay) end
 	add("Same job again", -pay * R.repeat_cut(streak))
 	add("Rank", pay * math.min(29, (rank or 1) - 1) * 0.01)
-	pay = math.floor(pay * math.min(1, mult or 1) / 5) * 5
+	pay = math.floor(pay * math.min(1.25, mult or 1) / 5) * 5
 	local xp = math.floor(60 + c.km * 18 + clamp(s.comfort, 0, 100) * 0.6 + #(s.bonus or {}) * 25)
 	local q = clamp((t.comfort > 0 and s.comfort / 100 or (s.hull or 1)) * 0.6 + (s.health or 1) * 0.2 + ((s.landing or 1) - 0.65) / 0.45 * 0.2, 0, 1)
 	local stars = 1 + math.floor(q * 4 + 0.35)

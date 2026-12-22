@@ -8,7 +8,7 @@
 <p align="center"><sub>A free, unofficial fan mod for single-player story mode in GTA VI. Not affiliated with or endorsed by Rockstar Games or Take-Two Interactive.</sub></p>
 
 <p align="center">
-  <img alt="Version 0.5.0" src="https://img.shields.io/badge/version-0.5.0-FF2D92?style=for-the-badge&labelColor=1E0A33">
+  <img alt="Version 0.5.1" src="https://img.shields.io/badge/version-0.5.1-FF2D92?style=for-the-badge&labelColor=1E0A33">
   <img alt="Status: pre-release" src="https://img.shields.io/badge/status-pre--release-FF8552?style=for-the-badge&labelColor=1E0A33">
   <img alt="Needs VISE 0.9.5 or later" src="https://img.shields.io/badge/VISE-0.9.5%2B-4169E1?style=for-the-badge&labelColor=1E0A33">
   <img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-8E2BC4?style=for-the-badge&labelColor=1E0A33">
@@ -90,7 +90,19 @@ Skilled flying is worth your time, and no job makes you rich overnight. Pay foll
 | Sky Tour | $3,870 | $19,000 |
 | Cargo | $1,435 | $18,000 |
 
-*Simulated, rank 1, typical job, Standard pay, no back-to-back repeats. These are not timed in-game runs. Careless flying earns about $4,000 to $7,000 an hour; a flawless rank 30 pilot tops out near $36,000.*
+*Simulated, rank 1, typical job, Normal pay, no back-to-back repeats. These are not timed in-game runs. Careless flying earns about $4,000 to $7,000 an hour; a flawless rank 30 pilot tops out near $36,000.*
+
+### Pick your pay
+
+**Settings > Pay** has three presets. The table above is Normal.
+
+| Preset | Flawless, rank 1, per hour | Flawless, rank 30, best job |
+| --- | --- | --- |
+| Low (25% less) | about $14,000 to $21,000 | about $27,000 |
+| **Normal** | about $18,000 to $28,000 | about $36,000 |
+| High (25% more) | about $23,000 to $35,000 | about $45,000 |
+
+Ticket prices don't change with the preset.
 
 ### Compared with other ways to earn in story mode
 

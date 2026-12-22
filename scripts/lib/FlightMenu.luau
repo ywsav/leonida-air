@@ -67,7 +67,7 @@ return function(UI, J, H, host)
 	local function save_and(fn)
 		return function(...) fn(...) host.save_settings() end
 	end
-	local PAY = { 0.5, 0.75, 1 }
+	local PAY = { 0.75, 1, 1.25 }
 	local function index(list, v, d)
 		for i, x in ipairs(list) do if x == v then return i end end
 		return d
@@ -77,7 +77,7 @@ return function(UI, J, H, host)
 		UI.toggle("Contracts Set the Weather", set.weather, save_and(function(on) set.weather = on end)),
 		UI.choice("In-Flight Events", { "None", "Normal", "Busy" }, index(EVENTS, set.events, 2), save_and(function(_, i) set.events = EVENTS[i] end)),
 		UI.choice("Passengers", { "Easygoing", "Normal", "Picky" }, index(STRICT, set.strict, 2), save_and(function(_, i) set.strict = STRICT[i] end)),
-		UI.choice("Pay", { "Half", "Lean", "Standard" }, index(PAY, set.pay, 3), save_and(function(_, i) set.pay = PAY[i] end)),
+		UI.choice("Pay", { "Low", "Normal", "High" }, index(PAY, set.pay, 2), save_and(function(_, i) set.pay = PAY[i] end)),
 		UI.toggle("Airfield Clearance", set.clearance, save_and(function(on) set.clearance = on end)),
 		UI.toggle("Fly With Your Partner", set.crew, save_and(function(on) set.crew = on later(host.wardrobe.refresh) end)),
 		UI.toggle("Metric Units", set.metric, save_and(function(on) set.metric = on end)),

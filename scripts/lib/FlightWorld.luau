@@ -418,6 +418,21 @@ function W.flat(x, y, top, size, tol)
 	return z
 end
 
+-- Nothing solid where the aircraft will stand: no walls, railings, machinery or vehicles beside it, and nothing on the
+-- spot itself. The ground call sees through all of those, so this looks with real lines.
+function W.open_space(x, y, z, size)
+	local r = size + 2
+	if not W.clear_line(x, y, z + 25, x, y, z + 0.5) then return false end
+	for i = 0, 7 do
+		local a = i * math.pi / 4
+		local c, s = math.cos(a), math.sin(a)
+		if not W.clear_line(x, y, z + 3.2, x + c * r, y + s * r, z + 3.2) then return false end
+		if not W.clear_line(x, y, z + 1.2, x + c * size * 0.8, y + s * size * 0.8, z + 1.2) then return false end
+		if i % 2 == 0 and not W.clear_line(x + c * size * 0.6, y + s * size * 0.6, z + 25, x + c * size * 0.6, y + s * size * 0.6, z + 0.6) then return false end
+	end
+	return true
+end
+
 -- How far an aircraft can roll from a point along a heading, up to max metres.
 function W.run(x, y, z, h, max, half)
 	local fx, fy = -math.sin(h), math.cos(h)
@@ -486,11 +501,16 @@ function W.find_stand(o)
 					if not W.ground(c.x, c.y, top) then s.unloaded = s.unloaded + 1
 					else
 						local z = W.flat(c.x, c.y, top, o.size, o.tol or 0.9)
-						if z and math.abs(z - o.z) < (o.band or 30) then
+						if z and z - o.z < (o.above or o.band or 30) and o.z - z < (o.band or 30) then
 							local nearby, complete = W.near(c.x, c.y, z, o.size + 4, 2)
 							local busy = not complete
 							for _, v in ipairs(nearby) do
 								if v ~= o.mine then busy = true end
+							end
+							if not busy then
+								budget = budget - 1.5
+								if o.avoid then for _, a in ipairs(o.avoid) do if (a.x - c.x) ^ 2 + (a.y - c.y) ^ 2 < 64 then busy = true end end end
+								busy = busy or not W.open_space(c.x, c.y, z, o.size)
 							end
 							if not busy then
 								c.z = z

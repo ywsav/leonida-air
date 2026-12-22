@@ -722,7 +722,7 @@ return function(host)
 		host.unblip("goal")
 		go("board")
 		host.objective("Your **" .. def.label .. "** is ready. Get in.")
-		Party.begin(J)
+		if not (J.roof and J.roof.trying) then Party.begin(J) end
 	end
 
 	local realign
@@ -767,7 +767,7 @@ return function(host)
 		-- spots from before 0.8.1 were not lined up with anything: those are looked for again
 		if s and s.aimed and d2(x, y, s.x, s.y) < 280 and W.flat(s.x, s.y, s.z + 60, def.size, 1.2) then
 			local around, complete = W.near(s.x, s.y, s.z, def.size + 4, 2)
-			open = complete and #around == 0 and d2(x, y, s.x, s.y) > def.size + 3
+			open = complete and #around == 0 and W.open_space(s.x, s.y, s.z, def.size) and d2(x, y, s.x, s.y) > def.size + 3
 				and (def.run == 0 or W.run(s.x, s.y, s.z, s.h, def.run, math.min(def.size, 12)) >= def.run * 0.45)
 		end
 		if open then
@@ -842,7 +842,7 @@ return function(host)
 		local px, py = x - math.sin(h) * off, y + math.cos(h) * off
 		local gz = W.flat(px, py, z + 60, def.size * 0.8, 1.6)
 		local around, complete = W.near(px, py, gz or z, def.size + 4, 2)
-		if not gz or not complete or #around > 0 then return false, "Not enough flat, open ground in front of you for a " .. def.label .. "." end
+		if not gz or not complete or #around > 0 or not W.open_space(px, py, gz, def.size) then return false, "Not enough flat, open ground in front of you for a " .. def.label .. "." end
 		J.search = nil
 		bring({ x = px, y = py, z = gz, h = h }, stand_key(def))
 		return true
@@ -945,7 +945,8 @@ return function(host)
 		host.note("No room on that roof. Pickup moved to " .. new.name .. ".")
 	end
 	-- Search passes: a proper pad first, then tighter and rougher ones.
-	local PASSES = { { nil, 0.6 }, { 6, 1.0 }, { 4, 1.5 } }
+	local PASSES = { { nil, 0.6 }, { nil, 1.0 }, { 7, 1.5 } }
+	local ROOF_BAND = 14 -- metres below the surveyed height: further down is a ledge, not the roof
 	local function roof_up()
 		local me = W.player()
 		local c = J.c
@@ -959,7 +960,7 @@ return function(host)
 			if W.player() ~= me then J.fail("Player changed.", true) return end
 			hold_player(me, ox, oy, oz)
 			W.place(me, roof.x, roof.y, roof.z + 3)
-			local r = { t = 0, pass = 1 }
+			local r = { t = 0, pass = 1, avoid = {} }
 			J.roof = r
 			local def = D.aircraft[c.aircraft[1]]
 			local function out(ok)
@@ -1009,6 +1010,44 @@ return function(host)
 			r.tick = function(dt)
 				r.t = r.t + dt
 				W.load_ground(roof.x, roof.y, roof.z)
+				-- A helicopter was brought in: only show it once it stands well and stays in one piece.
+				local n = r.trying
+				if n then
+					if J.spawning or not J.ac then return end
+					n.t = n.t + dt
+					local bad = not W.valid(J.ac) or W.dead(J.ac) or not W.driveable(J.ac)
+					if not bad and J.settle then return end
+					if not bad then
+						n.still = (n.still or 0) + dt
+						local x, y, z = W.pos(J.ac)
+						if not x or z - n.b.z > 2.7 or z < n.b.z - 1 or d2(x, y, n.b.x, n.b.y) > 4 or W.body_health(J.ac) < 0.9 then bad = true
+						elseif n.still < 1 then return end
+					end
+					r.trying = nil
+					if not bad then
+						store.stands = store.stands or {}
+						store.stands[roof.id .. ":heli"] = { x = n.b.x, y = n.b.y, z = n.b.z, h = 0, aimed = true }
+						host.save()
+						Party.begin(J)
+						beside(J.ac, n.b, def.size)
+						return
+					end
+					local _, _, z = W.pos(J.ac)
+					vise.log(string.format("flight_deck: bad spot on %s, %.1f m above it, trying another", roof.id, z and z - n.b.z or -99))
+					table.insert(r.avoid, n.b)
+					J.settle = nil
+					host.unblip("ac")
+					W.delete(J.ac, "vehicle")
+					J.ac, J.def = nil, nil
+					r.lost = true
+				end
+				if r.lost then
+					r.lost, r.find, r.pass = nil, nil, 1
+					go("roof")
+					J.line = "Going up"
+					if #r.avoid >= 3 then out(false) end
+					return
+				end
 				if J.spawning or r.t < 1.5 then return end
 				if not r.looked then
 					r.looked = true
@@ -1024,9 +1063,10 @@ return function(host)
 				end
 				if not r.find then
 					local saved = (store.stands or {})[roof.id .. ":heli"]
+					if saved and (roof.z - saved.z > ROOF_BAND or #r.avoid > 0) then saved = nil end
 					local at = r.pass == 1 and saved or roof
 					local p = PASSES[r.pass]
-					r.find = W.find_stand({ x = at.x, y = at.y, z = at.z, size = p[1] or def.size, run = 0, reach = 60, center = true, top = 60, band = 32, tol = p[2],
+					r.find = W.find_stand({ x = at.x, y = at.y, z = at.z, size = p[1] or def.size, run = 0, reach = 60, center = true, top = 60, band = saved and r.pass == 1 and 4 or ROOF_BAND, above = not (saved and r.pass == 1) and 32 or nil, tol = p[2], avoid = r.avoid,
 						rings = { 12, 15, 20, 26, 33, 41, 50 } })
 				elseif r.find.step(8) then
 					local b = r.find.best
@@ -1036,7 +1076,8 @@ return function(host)
 						if not PASSES[r.pass] then out(false) end
 						return
 					end
-					bring(b, roof.id .. ":heli", function(h) beside(h, b, def.size) end)
+					r.trying = { b = b, t = 0 }
+					bring(b, nil)
 				end
 			end
 		end)
@@ -1218,7 +1259,7 @@ return function(host)
 		J.pay, J.leg_i, J.slow, J.story_in, J.read_lost, J.absent = set.pay, nil, 0, 0, 0, 0
 		J.line, J.dist, J.skip_lock = nil, nil, false
 		J.law_wait, J.force, J.moves, J.promise, J.back = 0, nil, 0, nil, nil
-		J.search, J.search_wait, J.search_at = nil, nil, nil
+		J.search, J.search_wait, J.search_at, J.redo = nil, nil, nil, 0
 		J.no_power, J.flameouts, J.engine_look, J.broken = nil, 0, 0, 0
 		J.warned, J.busted, J.event, J.rough, J.flash, J.bar, J.heat, J.score = nil, nil, nil, nil, nil, nil, 0, { comfort = 100, bonus = {} }
 		J.spawning, J.airtime, J.gone = false, 0, 0
@@ -1288,7 +1329,27 @@ return function(host)
 	local function board_tick(me, dt)
 		if own_ride(me) then return end
 		Party.tick(J, dt)
-		if not W.valid(J.ac) or not W.driveable(J.ac) then J.fail("Your aircraft was wrecked before take-off.") return end
+		if not W.valid(J.ac) or not W.driveable(J.ac) then
+			-- Broken before you ever touched it: that is the mod's problem, not yours. Another one, somewhere else.
+			if J.t < 15 and (J.redo or 0) < 2 and not J.def.big then
+				J.redo = (J.redo or 0) + 1
+				vise.log("flight_deck: aircraft lost while waiting, bringing another")
+				if store.stands then store.stands[stand_key(J.def)] = nil end
+				Party.stop(J)
+				host.unblip("ac")
+				W.release(J.ac)
+				J.ac, J.def, J.settle, J.marker = nil, nil, nil, nil
+				if J.c.start_kind == "roof" then other_roof()
+				else
+					go("stage")
+					host.note("That aircraft was damaged. Another one is coming.")
+					look_for_stand()
+				end
+				return
+			end
+			J.fail("Your aircraft was wrecked before take-off.")
+			return
+		end
 		if W.vehicle_of(me) == J.ac and W.driver(J.ac) == me then
 			no_ask()
 			Departure.begin(J, start_flight)

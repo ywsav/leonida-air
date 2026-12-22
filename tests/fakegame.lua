@@ -92,7 +92,7 @@ N["ENTITY::SET_ENTITY_ALPHA"] = function(h, a) assert(a == 255) E(h) end
 N["VEHICLE::GET_VEHICLE_ENGINE_HEALTH"] = function(v) return E(v).eh end
 N["VEHICLE::SET_VEHICLE_ENGINE_HEALTH"] = function(v, f) assert(f >= 0 and f <= 1) E(v).eh = f end
 N["VEHICLE::GET_VEHICLE_BODY_HEALTH"] = function(v) return E(v).bh end
-N["ENTITY::IS_ENTITY_IN_AIR"] = function(v) local e = E(v) return e.z > G.top(e.x, e.y) + (G.opts.stiff and 1.05 or 2.5) and not (e.x > 2300 and e.z < 1.5) end
+N["ENTITY::IS_ENTITY_IN_AIR"] = function(v) local e = E(v) if e.perch and e.z < e.perch + 0.1 then return false end return e.z > G.top(e.x, e.y) + (G.opts.stiff and 1.05 or 2.5) and not (e.x > 2300 and e.z < 1.5) end
 N["ENTITY::SET_ENTITY_VELOCITY"] = function(v, x, y, z) local e = E(v) if G.opts.stiff and not e.seats[-1] then return end e.vx, e.vy, e.vz, e.pushed = x, y, z, true end
 N["ENTITY::SET_ENTITY_AS_MISSION_ENTITY"] = function(h) E(h).mission = true end
 N["ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED"] = function(b) E(b.s).mission = false end
@@ -282,9 +282,14 @@ function BT:cleanup() self.b = {} end
 function BT:count() local n = 0 for _ in pairs(self.b) do n = n + 1 end return n end
 package.loaded["world_nav"] = { BlipTracker = { new = function() local t = BT.new() table.insert(G.blips_all or {}, t) G.trackers = G.trackers or {} table.insert(G.trackers, t) return t end }, COLORS = { WHITE = 1, YELLOW = 2, RED = 3, OBJECTIVE = 4 } }
 -- One step of the world, then of the mod.
+-- opts.blow: this many new aircraft explode shortly after arriving. opts.perch: this many end up on top of something.
+function G.made(e)
+  if (G.opts.blow or 0) > 0 then G.opts.blow = G.opts.blow - 1 table.insert(G.events, { G.t + 0.6, function() e.dead = true end })
+  elseif (G.opts.perch or 0) > 0 then G.opts.perch = G.opts.perch - 1 e.perch = G.top(e.x, e.y) + 3.3 end
+end
 function G.step(dt, control)
   G.t = G.t + dt
-  for i = #G.pending, 1, -1 do local p = G.pending[i] if G.t >= p[1] then table.remove(G.pending, i) G.add(p[2], p[3], p[4], p[5], p[6], p[7], { nseats = G.opts.seats and G.opts.seats[p[3]] or 6, hidden = p[2] == "ped" }) end end -- people arrive hidden, as in the game
+  for i = #G.pending, 1, -1 do local p = G.pending[i] if G.t >= p[1] then table.remove(G.pending, i) G.add(p[2], p[3], p[4], p[5], p[6], p[7], { nseats = G.opts.seats and G.opts.seats[p[3]] or 6, hidden = p[2] == "ped" }) if p[2] == "vehicle" then G.made(G.ents[H(nid)]) end end end -- people arrive hidden, as in the game
   for _, e in pairs(G.ents) do G.dress_new(e) if e.kind == "vehicle" and e.eh < 0.5 then e.stalled = true end end
   for i = #G.events, 1, -1 do local e = G.events[i] if G.t >= e[1] then table.remove(G.events, i) e[2]() end end
   local list = {}
@@ -312,6 +317,7 @@ function G.step(dt, control)
       e.x, e.y, e.z = e.x + e.vx * dt, e.y + e.vy * dt, e.z + e.vz * dt
       local f = math.max(G.top(e.x, e.y), e.x > 2300 and 0 or -99) + 1
       if e.z < f then e.z = f if e.vz < 0 then e.vz = 0 end end
+      if e.perch and e.z < e.perch and not e.seats[-1] then e.z = e.perch end
     end
   end
   G.tick(dt)

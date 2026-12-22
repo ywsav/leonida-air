@@ -1560,7 +1560,7 @@ end)
 test("together: up to the roof side by side", function()
   local m, c = together({}, "vip")
   assert(run(100, function() return J.phase == "roof" end), J.phase) G.stay = true
-  assert(run(100, function() return J.phase == "board" end), J.phase) G.stay = nil
+  assert(run(100, function() return J.phase == "board" and not J.roof end), J.phase) G.stay = nil
   assert(math.abs(m.z - G.me.z) < 3 and math.abs(m.x - G.me.x) + math.abs(m.y - G.me.y) > 1, "partner at " .. m.z .. ", you at " .. G.me.z)
   J.cancel() whole(m, "roof")
 end)
@@ -1821,6 +1821,47 @@ test("engine: no event ever stops it, and one that stops is restarted in the air
   assert(J.phase == "fly" and J.line:find("Engine out"), "called wrecked while gliding")
   for _ = 1, 100 do G.step(0.05, function() v.vx, v.vy, v.vz = 0, 0, -40 end) end
   assert(J.phase == "idle") clean("glide")
+end)
+test("roof: a helicopter that blows up or lands on something is replaced before you see it", function()
+  for _, o in ipairs({ { blow = 1 }, { blow = 2 }, { perch = 1 }, { perch = 2 }, { blow = 1, perch = 1 } }) do
+    boot(o, 3) style = {}
+    local c = contract("vip", 5) assert(J.accept(c))
+    local lit = false
+    play(1500, function()
+      local v = J.ac and G.ents[J.ac]
+      if J.phase == "board" and J.black < 0.5 and v then lit = true assert(not v.dead and not v.perch, "you could see it") end
+    end)
+    assert(lit and host.store.flights == 1, J.phase .. " " .. tostring(G.result and G.result.why))
+    assert(not G.me.dead and (host.store.failed or 0) == 0) clean("bad heli")
+  end
+  -- every one of them fails: called off kindly, never counted against you
+  boot({ blow = 99 }, 3) style = {}
+  assert(J.accept(contract("vip", 5))) play(900)
+  assert(J.phase == "idle" and (host.store.failed or 0) == 0, tostring(G.result and G.result.why)) clean("all bad")
+end)
+test("roof: only the roof itself, with clear air around, never a ledge or an old bad spot", function()
+  -- a wall on the east side of the pad
+  boot({}, 3) style = {}
+  local c = contract("vip", 5)
+  local s = c.start
+  G.opts.fence = function(p) return p[1] > s.x + 6 or p[4] > s.x + 6 end
+  assert(J.accept(c)) play(100, function() return J.phase == "board" and not J.roof end)
+  assert(J.phase == "board" and G.ents[J.ac].x < s.x - 2, "stood against the wall") J.cancel()
+  -- saved by an older version, thirty metres down
+  boot({}, 3)
+  host.store.stands = { [s.id .. ":heli"] = { x = s.x + 40, y = s.y, z = s.z - 30, h = 0, aimed = true } }
+  assert(J.accept(c)) play(100, function() return J.phase == "board" and not J.roof end)
+  assert(math.abs(G.ents[J.ac].z - s.z) < 5, "used the ledge") J.cancel()
+end)
+test("field: an aircraft lost before you reach it is replaced", function()
+  boot({ blow = 1 }, 3) style = {}
+  local c = contract("cargo", 5, { low = false }) assert(J.accept(c))
+  local s = c.start
+  G.me.x, G.me.y = s.x + 8, s.y + 8
+  local redo = false
+  for _ = 1, 700 do G.step(0.05) if J.redo == 1 then redo = true end end
+  assert(redo and J.phase == "board" and not G.ents[J.ac].dead, J.phase)
+  play(1500) assert(host.store.flights == 1)
 end)
 test("spot: quick, near where you look, lined up with the runway, patient while loading", function()
   local field = data().find(data().fields, "kelly")

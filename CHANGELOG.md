@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.2 - 2026-12-22
+
+### Fixed
+- Rooftop helicopters no longer appear on a ledge beside the building or on top of something. The spot needs clear air all around it, at roof height.
+- Each rooftop helicopter is checked while the screen is still black. If it's damaged or standing on something, it's replaced from another spot.
+- An aircraft that breaks before you reach it is replaced instead of ending your contract.
+
 ## 0.8.1 - 2026-12-22
 
 ### Fixed

@@ -805,13 +805,13 @@ return function(host)
 			open = complete and #around == 0 and W.open_space(s.x, s.y, s.z, def.size) and d2(x, y, s.x, s.y) > def.size + 3
 				and (def.run == 0 or W.run(s.x, s.y, s.z, s.h, def.run, math.min(def.size, 12)) >= def.run * 0.45)
 		end
-		if open then
+		if open and def.run == 0 then
 			J.search = nil
 			bring(s, nil)
 			return
 		end
 		J.search = W.find_stand({ x = x, y = y, z = W.ground(x, y, z + 2) or z, size = def.size, run = def.run, reach = 270, hint = J.c.start.hint,
-			look = W.heading(W.vehicle_of(me) or me), mine = W.vehicle_of(me), band = 14, tol = pass == 2 and 1.5 or nil })
+			look = W.heading(W.vehicle_of(me) or me), mine = W.vehicle_of(me), band = 14, tol = pass == 2 and 1.5 or nil, first = open and s or nil })
 		J.search_def, J.search_pass, J.search_again, J.search_at = def, pass or 1, again or 0, { x = x, y = y }
 	end
 
@@ -924,8 +924,10 @@ return function(host)
 			if s.step(3) then
 				J.search, J.bar = nil, nil
 				local b, def = s.best, J.search_def
-				if b and b.run >= def.run * 0.45 then
-					vise.log(string.format("flight_deck: spot found, %d m clear, pass %d", b.run, J.search_pass))
+				local tight = b and b.run < def.run * 0.45
+				if b and (not tight or J.search_pass == 2 and s.swept > 0 and b.run >= 40) then
+					if tight then host.note("Tight spot. Taxi to the runway before you take off.") end
+					vise.log(string.format("flight_deck: spot found, %.0f m clear, pass %d", b.run, J.search_pass))
 					bring(b, stand_key(def))
 				elseif s.unloaded > #s.cands * 0.4 and J.search_again < 3 then
 					J.search, J.search_wait, J.search_again = s, 2, J.search_again + 1
@@ -979,8 +981,9 @@ return function(host)
 		go("travel")
 		host.note("No room on that roof. Pickup moved to " .. new.name .. ".")
 	end
-	-- Search passes: a proper pad first, then tighter and rougher ones.
-	local PASSES = { { nil, 0.6 }, { nil, 1.0 }, { 7, 1.5 } }
+	-- Search passes: a proper pad first, then smaller and rougher ones. { patch size, tolerance, clear space around }
+	-- The last one doesn't look for obstacles at all: whatever is picked is tried out behind the black screen anyway.
+	local PASSES = { { nil, 0.6, nil }, { 6, 1.0, nil }, { 4, 1.5, 7 }, { 4, 1.5, 0 } }
 	local ROOF_BAND = 14 -- metres below the surveyed height: further down is a ledge, not the roof
 	local function roof_up()
 		local me = W.player()
@@ -994,8 +997,20 @@ return function(host)
 		J.cut(function()
 			if W.player() ~= me then J.fail("Player changed.", true) return end
 			hold_player(me, ox, oy, oz)
-			W.place(me, roof.x, roof.y, roof.z + 3)
-			local r = { t = 0, pass = 1, avoid = {} }
+			-- well above it: a helicopter made where somebody is standing would land on them
+			W.place(me, roof.x, roof.y, roof.z + 28)
+			-- Where to look, in order: where you were standing if that was up here, the spot that worked last time, the roof.
+			local r = { t = 0, avoid = {}, tries = {}, at = 0 }
+			local saved = (store.stands or {})[roof.id .. ":heli"]
+			if saved and roof.z - saved.z > ROOF_BAND then saved = nil end
+			local up = math.abs(oz - roof.z) < 20 and d2(ox, oy, roof.x, roof.y) < 75
+			for n, p in ipairs(PASSES) do
+				if up then table.insert(r.tries, { from = { x = ox, y = oy, z = oz }, p = p, reach = n == 4 and 4 or 24, grid = 4, band = 5, above = 5 }) end
+			end
+			if saved then table.insert(r.tries, { from = saved, p = PASSES[2], reach = 8, grid = 4, band = 4, above = 4 }) end
+			for n, p in ipairs(PASSES) do
+				table.insert(r.tries, { from = roof, p = p, reach = 52, grid = n > 2 and 4 or 5, band = ROOF_BAND, above = 32 })
+			end
 			J.roof = r
 			local def = D.aircraft[c.aircraft[1]]
 			local function out(ok)
@@ -1038,6 +1053,19 @@ return function(host)
 						end
 					end
 				end
+				-- a small pad: right beside the doors
+				for _, sd in ipairs({ 4, -4 }) do
+					local a = W.heading(h)
+					local px, py = b.x + math.cos(a) * sd, b.y + math.sin(a) * sd
+					local gz = W.ground(px, py, b.z + 3)
+					if gz and math.abs(gz - b.z) < 0.8 then
+						if not placed then
+							W.place(me, px, py, gz + 1.05)
+							W.face(me, math.atan2(-(b.x - px), b.y - py))
+							placed = true
+						elseif mate and not second then second = { x = px, y = py, z = gz + 1.05 } end
+					end
+				end
 				if not placed then W.seat(me, h, -1) end
 				J.crew.lift(mate, h, second)
 				out(true)
@@ -1056,7 +1084,7 @@ return function(host)
 						n.still = (n.still or 0) + dt
 						local x, y, z = W.pos(J.ac)
 						if not x or z - n.b.z > 2.7 or z < n.b.z - 1 or d2(x, y, n.b.x, n.b.y) > 4 or W.body_health(J.ac) < 0.9 then bad = true
-						elseif n.still < 1 then return end
+						elseif n.still < 1.5 then return end
 					end
 					r.trying = nil
 					if not bad then
@@ -1077,10 +1105,11 @@ return function(host)
 					r.lost = true
 				end
 				if r.lost then
-					r.lost, r.find, r.pass = nil, nil, 1
+					-- the same search again, without the spots that went wrong
+					r.lost, r.find, r.at = nil, nil, math.max(0, r.at - 1)
 					go("roof")
 					J.line = "Going up"
-					if #r.avoid >= 3 then out(false) end
+					if #r.avoid >= 5 then out(false) end
 					return
 				end
 				if J.spawning or r.t < 1.5 then return end
@@ -1097,20 +1126,20 @@ return function(host)
 					end
 				end
 				if not r.find then
-					local saved = (store.stands or {})[roof.id .. ":heli"]
-					if saved and (roof.z - saved.z > ROOF_BAND or #r.avoid > 0) then saved = nil end
-					local at = r.pass == 1 and saved or roof
-					local p = PASSES[r.pass]
-					r.find = W.find_stand({ x = at.x, y = at.y, z = at.z, size = p[1] or def.size, run = 0, reach = 60, center = true, top = 60, band = saved and r.pass == 1 and 4 or ROOF_BAND, above = not (saved and r.pass == 1) and 32 or nil, tol = p[2], avoid = r.avoid,
-						rings = { 12, 15, 20, 26, 33, 41, 50 } })
-				elseif r.find.step(8) then
-					local b = r.find.best
+					r.at = r.at + 1
+					local n = r.tries[r.at]
+					if not n then out(false) return end
+					r.find = W.find_stand({ x = n.from.x, y = n.from.y, z = n.from.z, size = n.p[1] or def.size, run = 0, reach = n.reach, grid = n.grid, top = 60,
+						band = n.band, above = n.above, tol = n.p[2], wide = n.p[3] or def.size, avoid = r.avoid })
+				elseif r.find.step(24) then
+					local f, b = r.find, r.find.best
 					r.find = nil
 					if not b then
-						r.pass = r.pass + 1
-						if not PASSES[r.pass] then out(false) end
+						vise.log(string.format("flight_deck: roof search %d on %s: %d uneven, %d wrong height, %d vehicle, %d blocked, %d not loaded",
+							r.at, roof.id, f.why.uneven, f.why.height, f.why.vehicle, f.why.blocked, f.unloaded))
 						return
 					end
+					vise.log("flight_deck: roof search " .. r.at .. " on " .. roof.id .. " found a spot")
 					r.trying = { b = b, t = 0 }
 					bring(b, nil)
 				end

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.3 - 2026-12-22
+
+### Fixed
+- Rooftops with a perfectly good helipad no longer say there's no room. The roof is searched in a tight grid instead of wide circles, and the helicopter is put in the middle of the pad.
+- If you're already up there, the pad next to you is tried first.
+- Planes no longer appear with a taxiway sign or another low obstacle by the wing or in the takeoff path. The full wingspan is swept close to the ground, and so are parking spots saved earlier.
+- `vise.log` says why a rooftop was refused.
+
 ## 0.8.2 - 2026-12-22
 
 ### Fixed

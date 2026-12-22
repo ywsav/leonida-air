@@ -421,8 +421,9 @@ end
 
 -- Nothing solid where the aircraft will stand: no walls, railings, machinery or vehicles beside it, and nothing on the
 -- spot itself. The ground call sees through all of those, so this looks with real lines.
-function W.open_space(x, y, z, size)
-	local r = size + 2
+-- wide: how far the rotor or wings reach, when that is more than the patch it stands on.
+function W.open_space(x, y, z, size, wide)
+	local r = (wide or size) + 2
 	if not W.clear_line(x, y, z + 25, x, y, z + 0.5) then return false end
 	for i = 0, 7 do
 		local a = i * math.pi / 4
@@ -457,13 +458,58 @@ function W.run(x, y, z, h, max, half)
 	return math.max(0, got)
 end
 
+-- Signs, lamps and boxes stand lower than the other checks look. This sweeps the full width of the wings just above the
+-- ground, from the tail to the end of the takeoff run, one 15 m strip a call. Returns true when it got to the end,
+-- or false and how far ahead of the aircraft the first thing stands (below zero: beside or behind it).
+function W.sweep(x, y, h, z, size, length)
+	local fx, fy = -math.sin(h), math.cos(h)
+	local rx, ry = fy, -fx
+	local wing = size * 0.65
+	local lanes = math.ceil(wing * 2 / 1.4)
+	local s = { d = -size * 0.6, prev = nil }
+	local function row(d)
+		local out = {}
+		for i = 0, lanes do
+			local o = -wing + i * wing * 2 / lanes
+			local px, py = x + fx * d + rx * o, y + fy * d + ry * o
+			local gz = W.ground(px, py, (s.z or z) + 4)
+			out[i] = gz and { px, py, gz + 0.55 } or false
+		end
+		local mid = out[math.floor(lanes / 2)]
+		if mid then s.z = mid[3] end
+		return out
+	end
+	function s.step()
+		if not s.prev then s.prev = row(s.d) end
+		local next = row(s.d + 15)
+		for i = 0, lanes do
+			local a, b = s.prev[i], next[i]
+			if not a or not b or not W.clear_line(a[1], a[2], a[3], b[1], b[2], b[3]) then return false, s.d end
+		end
+		s.prev, s.d = next, s.d + 15
+		if s.d >= length then return true, s.d end
+		return nil
+	end
+	return s
+end
+
 -- A search for a parking spot, a few probes a tick. step(budget) until it returns true, then read .best.
 -- o: x, y, z, size, run, reach, hint {x,y}, look (heading the player faces), tol, mine (vehicle to ignore)
 -- With a run, every open patch is tried in all directions, then the best direction is fine-tuned, so the aircraft ends up
 -- pointing down the longest clear line it can find: on an airfield, that is the runway or a taxiway.
 function W.find_stand(o)
-	local s = { done = false, best = nil, i = 0, cands = {}, phase = "patch", unloaded = 0, progress = 0 }
-	local rings = o.rings or { 26, 45, 70, 100, 135, 175, 220, 260 }
+	local s = { done = false, best = nil, i = 0, cands = {}, phase = "patch", unloaded = 0, progress = 0, why = { uneven = 0, height = 0, vehicle = 0, blocked = 0 } }
+	-- grid: every so many metres instead of rings, nearest first. For roofs, where the pad is easy to step over.
+	if o.grid then
+		local n = math.floor(o.reach / o.grid)
+		for i = -n, n do for j = -n, n do
+			local dx, dy = i * o.grid, j * o.grid
+			local r = math.sqrt(dx * dx + dy * dy)
+			if r <= o.reach then table.insert(s.cands, { x = o.x + dx, y = o.y + dy, r = r }) end
+		end end
+		table.sort(s.cands, function(a, b) return a.r < b.r end)
+	end
+	local rings = o.grid and {} or o.rings or { 26, 45, 70, 100, 135, 175, 220, 260 }
 	for _, r in ipairs(rings) do
 		if r >= o.size + 6 and r <= (o.reach or 260) then
 			for k = 0, 11 do
@@ -483,6 +529,29 @@ function W.find_stand(o)
 	local half = math.min(o.size, 12)
 	local FINE = { math.pi / 12, -math.pi / 12, math.pi / 24, -math.pi / 24, math.pi / 48, -math.pi / 48 }
 	local tested, spots = 0, 0
+	-- first: a spot that worked before. Only the sweep is left to do for it.
+	if o.first then s.best, s.phase = { x = o.first.x, y = o.first.y, z = o.first.z, h = o.first.h, run = o.run }, "sweep" end
+	s.swept = 0
+	-- To the middle of the level area, so a helicopter stands on its pad and not on the edge of it.
+	local function centered(c)
+		for _ = 1, 2 do
+			local function edge(dx, dy)
+				local d = 0
+				while d < 15 do
+					local gz = W.ground(c.x + dx * (d + 1.5), c.y + dy * (d + 1.5), c.z + 3)
+					if not gz or math.abs(gz - c.z) > 0.35 then break end
+					d = d + 1.5
+				end
+				return d
+			end
+			local x = c.x + (edge(1, 0) - edge(-1, 0)) / 2
+			local y = c.y + (edge(0, 1) - edge(0, -1)) / 2
+			local z = W.ground(x, y, c.z + 3)
+			if not z or math.abs(z - c.z) > 0.35 then break end
+			c = { x = x, y = y, z = z }
+		end
+		return c
+	end
 	local function try(c, h, far)
 		local got = W.run(c.x, c.y, c.z, h, far or want, half)
 		if far and got >= s.best.run - 40 then table.insert(s.fan, h) end
@@ -495,13 +564,16 @@ function W.find_stand(o)
 				local c = s.cands[s.i]
 				s.progress = math.min(1, s.i / #s.cands)
 				if not c then
-					if s.best and s.best.run > 0 then s.phase, tested = "fine", 0 else s.done = true end
+					if s.best and s.best.run > 0 and s.swept < 7 then s.phase, tested = "fine", 0
+					else s.best, s.done = s.spare or s.swept == 0 and s.best or nil, true end
 				else
 					local top = o.z + (o.top or 60)
 					budget = budget - 1
 					if not W.ground(c.x, c.y, top) then s.unloaded = s.unloaded + 1
 					else
 						local z = W.flat(c.x, c.y, top, o.size, o.tol or 0.9)
+						if not z then s.why.uneven = s.why.uneven + 1
+						elseif not (z - o.z < (o.above or o.band or 30) and o.z - z < (o.band or 30)) then s.why.height = s.why.height + 1 end
 						if z and z - o.z < (o.above or o.band or 30) and o.z - z < (o.band or 30) then
 							local nearby, complete = W.near(c.x, c.y, z, o.size + 4, 2)
 							local busy = not complete
@@ -511,15 +583,41 @@ function W.find_stand(o)
 							if not busy then
 								budget = budget - 1.5
 								if o.avoid then for _, a in ipairs(o.avoid) do if (a.x - c.x) ^ 2 + (a.y - c.y) ^ 2 < 64 then busy = true end end end
-								busy = busy or not W.open_space(c.x, c.y, z, o.size)
-							end
+								if not busy and o.wide ~= 0 and not W.open_space(c.x, c.y, z, o.size, o.wide) then
+									busy = true
+									s.why.blocked = s.why.blocked + 1
+								end
+							else s.why.vehicle = s.why.vehicle + 1 end
 							if not busy then
 								c.z = z
-								if o.run == 0 then s.best, s.done = { x = c.x, y = c.y, z = z, h = 0, run = 0 }, true
+								if o.run == 0 then
+									local m = o.grid and centered(c) or c
+									if m ~= c then
+										local around, all = W.near(m.x, m.y, m.z, o.size + 4, 2)
+										local ok = all and #around == 0 and W.flat(m.x, m.y, m.z + 20, o.size, o.tol or 0.9) and (o.wide == 0 or W.open_space(m.x, m.y, m.z, o.size, o.wide))
+										for _, a in ipairs(o.avoid or {}) do if (a.x - m.x) ^ 2 + (a.y - m.y) ^ 2 < 9 then ok = false end end
+										if not ok then m = c end
+									end
+									s.best, s.done = { x = m.x, y = m.y, z = m.z, h = 0, run = 0 }, true
 								else s.now, s.phase, tested, spots = c, "aim", 0, spots + 1 end
 							end
 						end
 					end
+				end
+			elseif s.phase == "sweep" then
+				s.broom = s.broom or W.sweep(s.best.x, s.best.y, s.best.h, s.best.z, o.size, o.run)
+				local ok, at = s.broom.step()
+				budget = budget - 1.5
+				if ok ~= nil then
+					local b = s.best
+					s.broom, s.swept = nil, s.swept + 1
+					b.run = math.max(0, math.min(b.run, at))
+					if ok then s.done = true break end
+					vise.log(string.format("flight_deck: something stands %.0f m ahead of a spot, looking on", at))
+					-- keep the one with the most room, in case nothing is perfect
+					if at > 0 and (not s.spare or b.run > s.spare.run) then s.spare = b end
+					s.best, spots, s.phase = nil, 0, "patch"
+					if s.swept >= 7 then s.i = #s.cands end
 				end
 			elseif s.phase == "aim" then
 				try(s.now, tested * math.pi / 6)
@@ -540,7 +638,7 @@ function W.find_stand(o)
 					for _, h in ipairs(s.fan) do sum = sum + (h - b.h + math.pi) % (2 * math.pi) - math.pi end
 					local mid = b.h + sum / #s.fan
 					if W.run(b.x, b.y, b.z, mid, far, half) >= b.run - 40 then b.h = mid % (2 * math.pi) end
-					s.done = true
+					s.phase = "sweep"
 					break
 				end
 				if tested % 2 == 1 then s.coarse = s.best.h end

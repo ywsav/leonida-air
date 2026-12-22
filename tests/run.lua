@@ -423,7 +423,7 @@ test("roof: getting in the helicopter yourself starts the contract, no elevator"
       play(100, function() return J.phase == "board" end)
       assert(J.ac ~= v.id)
       v.seats[-1] = G.me.id
-      for _ = 1, 90 do G.step(0.05) end
+      for _ = 1, 240 do G.step(0.05) end
     end
     assert(J.ac == v.id and J.phase == "load", how .. " " .. J.phase .. " " .. tostring(J.line))
     play(1500) assert(host.store.flights == 1, how .. " " .. J.phase .. " " .. tostring(J.line)) clean(how)
@@ -1884,6 +1884,76 @@ test("roof: only the roof itself, with clear air around, never a ledge or an old
   host.store.stands = { [s.id .. ":heli"] = { x = s.x + 40, y = s.y, z = s.z - 30, h = 0, aimed = true } }
   assert(J.accept(c)) play(100, function() return J.phase == "board" and not J.roof end)
   assert(math.abs(G.ents[J.ac].z - s.z) < 5, "used the ledge") J.cancel()
+end)
+test("roof: a small raised pad works, and where you stand on it comes first", function()
+  local s = data().find(data().roofs, "peacocks")
+  local function pad(px, py, r, base) -- the roof is a mess of machinery, the pad is a level disc two metres up
+    return function(x, y)
+      if (x - px) ^ 2 + (y - py) ^ 2 <= r * r then return s.z + 2 end
+      if math.abs(x - s.x) < 45 and math.abs(y - s.y) < 45 then return s.z - 3 + (math.floor(x * 3) * 7 + math.floor(y * 3) * 13) % 5 * 0.9 end
+      return 5
+    end
+  end
+  for _, r in ipairs({ 7, 8, 9, 12 }) do for _, walked in ipairs({ true, false }) do for _, fenced in ipairs({ false, true }) do
+    local px, py = s.x + 14, s.y - 9
+    if not walked then px, py = s.x - 27, s.y + 23 end
+    local keep = G.roofs G.roofs = {}
+    boot({ ground = pad(px, py, r) }, 3) style = {}
+    -- lamps and rails round the pad: every line outward is blocked
+    if fenced then G.opts.fence = function(p) return math.abs(p[1] - p[4]) + math.abs(p[2] - p[5]) > 1 end end
+    local c for seed = 1, 400 do c = contract("vip", seed) if c.start.id == "peacocks" then break end end
+    if c.start.id ~= "peacocks" then c.start = s end
+    assert(J.accept(c))
+    if walked then
+      G.me.x, G.me.y, G.me.z = px + r + 2, py, s.z + 1.5 -- on the stairs beside it
+      for _ = 1, 10 do G.step(0.05) end
+      assert(J.action and J.action.label == "Call a helicopter", J.phase) J.action.fn()
+    else G.me.x, G.me.y, G.me.z = s.x + 5, s.y + 5, 5 for _ = 1, 10 do G.step(0.05) end J.action.fn() end
+    for _ = 1, 800 do G.step(0.05) if J.phase == "board" and not J.roof and J.black < 0.1 then break end end
+    local v = J.ac and G.ents[J.ac]
+    assert(J.phase == "board" and v and c.start.id == "peacocks", r .. " " .. tostring(walked) .. " " .. tostring(fenced) .. " " .. J.phase .. " " .. c.start.id)
+    assert((v.x - px) ^ 2 + (v.y - py) ^ 2 < 3.2 ^ 2, "not in the middle of the pad: " .. math.sqrt((v.x - px) ^ 2 + (v.y - py) ^ 2) .. " off, pad " .. r)
+    assert(G.veh_of(G.me.id) or math.abs(G.me.z - v.z) < 4, "left you behind")
+    J.cancel() G.roofs = keep
+  end end end
+end)
+-- A sign: something about a metre tall and wide that stands at a point.
+local function sign(sx, sy, w, top)
+  return function(p)
+    if math.min(p[3], p[6]) > top then return false end
+    local dx, dy = p[4] - p[1], p[5] - p[2]
+    local l2 = dx * dx + dy * dy
+    local t = l2 > 0 and math.max(0, math.min(1, ((sx - p[1]) * dx + (sy - p[2]) * dy) / l2)) or 0
+    return (p[1] + dx * t - sx) ^ 2 + (p[2] + dy * t - sy) ^ 2 < w * w
+  end
+end
+test("field: never beside or behind a low sign, also not from a saved spot", function()
+  local c, s
+  local function go()
+    G.me.x, G.me.y = s.x + 8, s.y + 8
+    for _ = 1, 900 do G.step(0.05) if J.phase == "board" then break end end
+    assert(J.phase == "board", J.phase .. " " .. tostring(J.line))
+    return G.ents[J.ac]
+  end
+  boot({}, 3) c = contract("charter", 5) s = c.start
+  assert(J.accept(c)) local v = go() local at = { x = v.x, y = v.y, h = v.h } J.cancel()
+  local fx, fy = -math.sin(at.h), math.cos(at.h)
+  for _, place in ipairs({ { 2, 7 }, { 2, -7 }, { 25, 4 }, { 90, -6 }, { 200, 0 } }) do
+    for _, kept in ipairs({ true, false }) do
+      boot({}, 3)
+      local x, y = at.x + fx * place[1] + fy * place[2], at.y + fy * place[1] - fx * place[2]
+      G.opts.fence = sign(x, y, 1.2, 6.1)
+      if kept then host.store.stands = { [s.id .. ":plane"] = { x = at.x, y = at.y, z = 5, h = at.h, aimed = true } } end
+      assert(J.accept(c)) v = go()
+      local dx, dy = x - v.x, y - v.y
+      local ahead, off = -math.sin(v.h) * dx + math.cos(v.h) * dy, math.cos(v.h) * dx + math.sin(v.h) * dy
+      assert(ahead < -8 or ahead > 235 or math.abs(off) > 8.5, "sign " .. ahead .. " ahead, " .. off .. " aside")
+      J.cancel()
+    end
+  end
+  -- things everywhere: still an aircraft, at the best place there is
+  boot({}, 3) G.opts.fence = function(p) return p[3] < 6 and (math.floor(p[1] / 70) + math.floor(p[2] / 70)) ~= (math.floor(p[4] / 70) + math.floor(p[5] / 70)) end
+  assert(J.accept(c)) go() J.cancel()
 end)
 test("field: an aircraft lost before you reach it is replaced", function()
   boot({ blow = 1 }, 3) style = {}

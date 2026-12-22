@@ -6,7 +6,7 @@
 
 **Tags:** missions, planes, helicopters, career, VISE, Luau
 
-**Main picture:** `1-rooftop-pickup.jpg`. Then `2-jumbos.jpg`, `3-crew.jpg`, `6-escort-jet.jpg` and `5-menu.jpg`.
+**Main picture:** the Leonida Air banner. Then `2-captain-and-jumbo.jpg`, `7-storm-delay.jpg`, `8-climbing-out.jpg`, `1-rooftop-pickup.jpg`, `3-crew.jpg`, `6-escort-jet.jpg` and `5-menu.jpg`.
 
 **Description:**
 

@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/img/banner.png" alt="Leonida Air: a fan-made pilot career for story mode" width="100%"></p>
+<p align="center"><img src="docs/img/banner.jpg" alt="Leonida Air: a fan-made pilot career for story mode" width="100%"></p>
 
 <p align="center">
   <b>Nine kinds of flying work, a career to build, and a uniform to do it in.</b><br>
@@ -8,7 +8,7 @@
 <p align="center"><sub>A free, unofficial fan mod for single-player story mode in GTA VI. Not affiliated with or endorsed by Rockstar Games or Take-Two Interactive.</sub></p>
 
 <p align="center">
-  <img alt="Version 0.8.5" src="https://img.shields.io/badge/version-0.8.5-FF2D92?style=for-the-badge&labelColor=1E0A33">
+  <img alt="Version 0.8.6" src="https://img.shields.io/badge/version-0.8.6-FF2D92?style=for-the-badge&labelColor=1E0A33">
   <img alt="Status: pre-release" src="https://img.shields.io/badge/status-pre--release-FF8552?style=for-the-badge&labelColor=1E0A33">
   <img alt="Needs VISE 0.9.5 or later" src="https://img.shields.io/badge/VISE-0.9.5%2B-4169E1?style=for-the-badge&labelColor=1E0A33">
   <img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-8E2BC4?style=for-the-badge&labelColor=1E0A33">
@@ -30,15 +30,32 @@
 
 ## In the game
 
-<img src="docs/img/shots/1-rooftop-pickup.jpg" alt="Jason in a pilot's uniform at a rooftop helipad above the bay, with the contract shown in the corner" width="100%">
+<img src="docs/img/shots/2-captain-and-jumbo.jpg" alt="Jason in a captain's uniform on the runway behind a four-engine jumbo, with the contract shown in the corner" width="100%">
+<p align="center"><sub>Flight 759 to Mile Zero Air Station. Your aircraft is ready, Captain.</sub></p>
 
 <table>
 <tr>
-<td width="50%"><img src="docs/img/shots/2-jumbos.jpg" alt="Two airliners at Vice City International with the flight display showing distance, height, speed and comfort"></td>
+<td width="50%"><img src="docs/img/shots/4-boarding-in-the-rain.jpg" alt="The jumbo on a wet runway in heavy rain while passengers board, 158 of 183 aboard"></td>
+<td width="50%"><img src="docs/img/shots/7-storm-delay.jpg" alt="The cockpit in the rain with wipers running and a paid delay on the card: bags without a passenger"></td>
+</tr>
+<tr>
+<td align="center"><sub>A storm rolls in while 183 passengers board</sub></td>
+<td align="center"><sub>Bags without a passenger: a delay, and you're paid for it</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/img/shots/8-climbing-out.jpg" alt="The jumbo climbing under dark storm clouds with its flaps out"></td>
+<td width="50%"><img src="docs/img/shots/9-above-the-clouds.jpg" alt="The jumbo above the clouds with Mile Zero Air Station marked ahead"></td>
+</tr>
+<tr>
+<td align="center"><sub>Climbing out under the weather</sub></td>
+<td align="center"><sub>Above it all, with the destination in sight</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/img/shots/1-rooftop-pickup.jpg" alt="Jason in a pilot's uniform at a rooftop helipad above the bay, with the contract shown in the corner"></td>
 <td width="50%"><img src="docs/img/shots/6-escort-jet.jpg" alt="An escort jet over the city at dusk"></td>
 </tr>
 <tr>
-<td align="center"><sub>Two sizes of airliner, and the flight strip in the corner</sub></td>
+<td align="center"><sub>VIP work starts on the rooftops</sub></td>
 <td align="center"><sub>Escort duty over Vice City</sub></td>
 </tr>
 <tr>
@@ -51,6 +68,9 @@
 </tr>
 </table>
 
+<img src="docs/img/shots/10-wild-hog.jpg" alt="A small propeller plane outside the hangar at Wild Hog Airfield" width="100%">
+<p align="center"><sub>Small strips too: Wild Hog Airfield</sub></p>
+
 <sub>Real in-game screenshots, cropped. Other mods and visual settings are active in them.</sub>
 
 ## On board
@@ -60,7 +80,7 @@
 <td width="50%" valign="top">
 
 ### Real departures
-Crew meet you at the aircraft and passengers board in groups. Then come the doors, the engine check and clearance from the tower. In a hurry? Hold a button to skip it.
+Crew meet you at the aircraft and passengers board in groups, with a real queue at the big airliners. Then come the doors, the engine check and clearance from the tower. In a hurry? Hold a button to skip it.
 
 </td>
 <td width="50%" valign="top">

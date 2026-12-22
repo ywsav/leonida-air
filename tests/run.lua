@@ -18,8 +18,8 @@ local function rng(seed) local s = seed return function() s = (s * 1103515245 + 
 local J, host
 local function boot(o, seed)
   G.reset(o)
-  G.storage = (o and o.storage) or { settings = { situations = SIT or "off" } }
-  for _, m in ipairs({ "FlightGoods", "FlightParty", "FlightSituations", "FlightScenes", "FlightBoarding", "FlightRunway", "FlightMap", "FlightDeparture", "FlightWardrobe", "FlightCrew", "FlightJobs", "FlightWorld", "FlightEscort", "FlightHud", "FlightMenu", "FlightData", "FlightRules" }) do package.loaded[m] = nil end
+  G.storage = (o and o.storage) or { settings = { situations = SIT or "off", crowds = CROWD or false } }
+  for _, m in ipairs({ "FlightGoods", "FlightCrowd", "FlightParty", "FlightSituations", "FlightScenes", "FlightBoarding", "FlightRunway", "FlightMap", "FlightDeparture", "FlightWardrobe", "FlightCrew", "FlightJobs", "FlightWorld", "FlightEscort", "FlightHud", "FlightMenu", "FlightData", "FlightRules" }) do package.loaded[m] = nil end
   G.trackers = {}
   local real = dofile("scripts/lib/FlightJobs.luau")
   package.loaded["FlightJobs"] = function(h) h.rnd = rng(seed or 7) host = h
@@ -42,7 +42,7 @@ local function clean(what)
   end
   assert(not G.stale, what .. ": native on a missing handle")
   assert(not G.badSeat, what .. ": seat beyond capacity")
-  assert(G.peakPeople <= 4, what .. ": extra people "..G.peakPeople)
+  assert(G.peakPeople <= (CROWD and 16 or 4), what .. ": extra people "..G.peakPeople)
   local me = G.me
   assert(not me.frozen, what .. ": player still frozen")
   assert(not me.inv, what .. ": player still invincible")
@@ -1575,6 +1575,60 @@ test("together: cancel at every phase leaves the partner alone", function()
     whole(m, mode .. n) clean(mode .. n)
     assert(G.look(m) == HERS and G.look(G.me) == OWN and next(G.colls) == nil, mode .. n .. ": " .. G.look(m) .. " / " .. G.look(G.me))
   end end
+end)
+test("crowd: a big airliner gets a real queue, gone before it rolls, whatever you do", function()
+  CROWD = true
+  local ok, err = pcall(function()
+    local function around() local n = 0 for _, e in pairs(G.ents) do if e.kind == "ped" and e.mission and e ~= G.me then n = n + 1 end end return n end
+    for _, m in ipairs({ "airline", "passenger" }) do for seed = 1, 4 do
+      boot({}, seed) style = { noskip = true }
+      assert(J.accept(contract(m, 7)))
+      local hit
+      play(200, function()
+        local v = J.ac and G.ents[J.ac]
+        if v and J.phase == "fly" and J.t > 1 then
+          for _, e in pairs(G.ents) do if e.kind == "ped" and e.mission and e ~= G.me and not G.veh_of(e.id) and math.abs(e.x - v.x) + math.abs(e.y - v.y) < 60 then hit = true end end
+        end
+        return J.phase == "fly" and J.t > 4 or J.phase == "ride" and J.ride.flying
+      end)
+      for _ = 1, 25 do G.step(0.05, pilot) end
+      assert(G.peakPeople >= 9, m .. " only " .. G.peakPeople) assert(not hit, "somebody in the way")
+      local out = 0 for _, e in pairs(G.ents) do if e.kind == "ped" and e.mission and e ~= G.me and not G.veh_of(e.id) then out = out + 1 end end
+      assert(out == 0, m .. " left " .. out .. " outside")
+      play(1500) clean("crowd " .. m) assert(m == "passenger" or host.store.flights == 1)
+    end end
+    for _, step in ipairs({ "walk", "boarding", "checks", "clearance", "takeoff" }) do
+      at_departure("airline", step) for _ = 1, 25 do G.step(0.05, pilot) end
+      J.cancel() for _ = 1, 170 do G.step(0.05) end
+      assert(around() == 0, step .. " left " .. around()) clean("crowd cancel " .. step)
+      at_departure("airline", step) if J.departure then J.departure.skip = true end
+      for _ = 1, 60 do G.step(0.05) end
+      assert(J.phase == "fly", J.phase) play(1500) assert(host.store.flights == 1) clean("crowd skip " .. step)
+    end
+    at_departure("airline", "boarding", { refuse_ped = true }) play(1500) assert(host.store.flights == 1)
+    -- small aircraft never get one
+    at_departure("charter", "checks") assert(G.peakPeople <= 4) J.cancel()
+    boot({}) style = { noskip = true } assert(J.accept(contract("airline", 7)))
+    local sum, n, top = 0, 0, 0
+    for _ = 1, 3600 do local p, b = J.phase, G.callsTotal G.step(1 / 60, pilot) if p == "load" then local k = G.callsTotal - b sum, n, top = sum + k, n + 1, math.max(top, k) end end
+    print(string.format("     crowd load / mean %.2f / peak %d", sum / n, top)) assert(top <= 111 and sum / n <= 25)
+  end)
+  CROWD = nil
+  assert(ok, err)
+end)
+test("height: a reading stuck at the wheels is caught, with and without loaded ground", function()
+  for _, stream in ipairs({ 700, -1 }) do for _, m in ipairs({ "airline", "charter", "escort" }) do
+    boot({ numb = true, stream = nil }, 3) style = {}
+    assert(J.accept(contract(m, 5)))
+    play(400, function() return J.phase == "fly" and J.T.air end)
+    G.opts.stream = stream
+    play(400, function() return J.phase == "fly" and G.ents[J.ac].z - G.top(G.ents[J.ac].x, G.ents[J.ac].y) > 90 end)
+    play(3, function() return false end)
+    local v = G.ents[J.ac] local real = v.z - math.max(G.top(v.x, v.y), v.x > 2300 and 0 or -99)
+    assert(J.phase == "fly" and math.abs(J.T.agl - real) < 20, m .. " says " .. J.T.agl .. ", really " .. real)
+    G.opts.stream = nil J.cancel()
+  end end
+  boot({ numb = true }, 3) style = {} assert(J.accept(contract("airline", 5))) play(1500) assert(host.store.flights == 1) clean("numb")
 end)
 test("together: up to the roof side by side", function()
   local m, c = together({}, "vip")

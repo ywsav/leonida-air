@@ -1,0 +1,122 @@
+--!nonstrict
+-- The rest of the queue at a big airliner: extra passengers and ground crew who are only there to be seen.
+-- Nothing waits for them and none of them takes a seat. They come up one at a time after the people who matter, walk to
+-- the aircraft and go inside. Whoever is still out when the doors close walks off, and all are gone before it rolls.
+local W = require("FlightWorld")
+local D = require("FlightData")
+local Scenes = require("FlightScenes")
+local C = {}
+
+local PASSENGERS, STAFF = 10, 2
+local LINGER = 7 -- seconds they may still be about once boarding is over
+local now = nil
+
+-- Everybody out at once: cancelled, failed, or a new departure.
+function C.clear()
+	local s = now
+	now = nil
+	if not s then return end
+	W.drop(s.request)
+	for _, g in ipairs(s.people) do W.delete(g.ped, "ped") end
+end
+
+function C.start(J, d)
+	C.clear()
+	local mode = J.c.mode
+	if not J.crowds() or d.skip or d.pickup or not J.def or not J.def.big or mode ~= "airline" and mode ~= "passenger" then return end
+	local s = { d = d, v = d.v, size = J.def.size, todo = {}, people = {}, t = 0, turn = 0 }
+	-- everyone looks different until the faces run out
+	local faces = {}
+	for _, role in ipairs({ "tourist", "family", "assistant" }) do
+		for _, m in ipairs(D.people[role]) do table.insert(faces, m) end
+	end
+	for i = #faces, 2, -1 do
+		local k = math.random(i)
+		faces[i], faces[k] = faces[k], faces[i]
+	end
+	for i = 1, STAFF do
+		table.insert(s.todo, { models = D.people.ground, dist = 4, side = 1, lane = i == 1 and 13 or -13, staff = true })
+	end
+	for i = 1, PASSENGERS do
+		table.insert(s.todo, { models = { faces[(i - 1) % #faces + 1], D.people.tourist[1] }, dist = 3 + (i * 5) % 12 + math.random() * 2,
+			side = i % 5 == 0 and -1 or 1, lane = ((i * 3) % 7 - 3) * 3.1, pace = 1.1 + math.random() * 0.6 })
+	end
+	now = s
+end
+
+local function walk(s, g)
+	g.sent = s.t
+	W.approach(g.ped, s.v, 1.5, g.pace)
+end
+local function bring(s)
+	local g = table.remove(s.todo, 1)
+	local x, y, z, h = Scenes.place(s.v, s.size, g.dist, g.side, g.lane, true)
+	if not x then return end
+	s.request = W.spawn("ped", g.models, x, y, z + 1, h, function(p)
+		s.request = nil
+		if not p then s.todo = {} return end -- the game won't make more people here: leave it at that
+		if now ~= s or s.over or not W.valid(s.v) then W.delete(p, "ped") return end
+		g.ped, g.still, g.seen = p, 0, s.t
+		W.calm(p)
+		table.insert(s.people, g)
+		if not g.staff then walk(s, g) end
+	end)
+end
+
+-- One person at a time, so a full apron costs no more than an empty one.
+local function look(s, g)
+	if g.fade then return end
+	if not W.valid(g.ped) or not W.valid(s.v) then g.lost = true return end
+	local x, y = W.pos(g.ped)
+	local vx, vy = W.pos(s.v)
+	if not x or not vx or W.ped_dead(g.ped) then g.lost = true return end
+	local far = math.sqrt((x - vx) ^ 2 + (y - vy) ^ 2)
+	if g.staff or g.off then return end
+	local dt = s.t - g.seen
+	if g.x and dt > 0 and math.sqrt((x - g.x) ^ 2 + (y - g.y) ^ 2) / dt < 0.2 then g.still = g.still + dt else g.still = 0 end
+	g.x, g.y, g.seen = x, y, s.t
+	if far < 7 or g.still > 1.5 and far < s.size * 0.7 or g.still > 5 then g.fade = 255
+	elseif s.over and far > s.size * 0.7 then
+		g.off = true
+		W.wander(g.ped)
+	elseif s.t - g.sent > 8 then walk(s, g) end
+end
+
+function C.tick(J, dt)
+	local s = now
+	if not s then return end
+	s.t = s.t + dt
+	local d = J.departure
+	if not s.over and (d ~= s.d or d.skip or d.step ~= "brief" and d.step ~= "walk" and d.step ~= "boarding" or not W.valid(s.v) or W.speed(s.v) > 2.5) then
+		s.over, s.todo = s.t, {}
+		W.drop(s.request)
+		for _, g in ipairs(s.people) do
+			if g.staff and W.valid(g.ped) then W.wander(g.ped) end
+		end
+	end
+	if not s.over and #s.todo > 0 and not s.request and #(d.todo or {}) == 0 and W.spawn_idle() then bring(s) end
+	if #s.people > 0 then
+		s.turn = s.turn % #s.people + 1
+		look(s, s.people[s.turn])
+	end
+	-- never anybody near the wheels or the engines of a moving aircraft
+	local hurry = s.over and (d ~= s.d or d.skip or s.t - s.over > LINGER or not W.valid(s.v) or W.speed(s.v) > 1.2)
+	for i = #s.people, 1, -1 do
+		local g = s.people[i]
+		if hurry and not g.fade then g.fade = 255 end
+		if g.lost then
+			W.release(g.ped)
+			table.remove(s.people, i)
+		elseif g.fade then
+			g.fade = g.fade - dt * 420
+			if g.fade > 0 and W.valid(g.ped) then W.fade(g.ped, math.floor(g.fade))
+			else
+				W.delete(g.ped, "ped")
+				table.remove(s.people, i)
+			end
+		end
+	end
+	if s.over and #s.people == 0 then now = nil end
+end
+
+return C

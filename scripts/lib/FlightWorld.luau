@@ -214,8 +214,9 @@ function W.near(x, y, z, r, kind)
 	local found = call("ENTITY::_GET_ENTITIES_NEAR_POINT", "v3,f32,i32,i32->i32", x, y, z, r, set, kind)
 	if found and found >= 0 then
 		local n = call("ITEMSETS::GET_ITEMSET_SIZE", "i32->i32", set) or -1
-		complete = n >= 0 and n <= 12
-		for i = 0, math.min(n, 12) - 1 do
+		local most = kind == 2 and 12 or 24 -- a boarding crowd is more people than there are ever vehicles
+		complete = n >= 0 and n <= most
+		for i = 0, math.min(n, most) - 1 do
 			local item = call("ITEMSETS::GET_INDEXED_ITEM_IN_ITEMSET", "i32,i32->i32", i, set)
 			if item and item ~= 0 and item ~= -1 then
 				local h = call(kind == 2 and "MISC::_GET_VEHICLE_FROM_INDEXED_ITEM" or "MISC::_GET_PED_FROM_INDEXED_ITEM", "i32->h", item)
@@ -771,6 +772,34 @@ end
 function W.lightning() call("MISC::FORCE_LIGHTNING_FLASH", "->") end
 
 -- Telemetry -----------------------------------------------------------------------
+-- Height above whatever is below. The game's own reading can stick at the wheel height for a whole flight (seen on the
+-- jumbo: "20 ft" at 1,900 ft), so in the air it is checked four times a second against the ground or water underneath.
+-- The probe starts under the belly, and where the ground isn't loaded the last known height of it is used.
+local function height(v, t, dt)
+	local said = call("ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND", "h,b->f32", v, false) or 0
+	if not W.in_air(v) then
+		t.floor, t.floor_x, t.floor_y, t.stuck = t.z - said, t.x, t.y, 0
+		return said
+	end
+	t.look = (t.look or 0) - dt
+	if t.look <= 0 then
+		t.look = 0.25
+		if not t.floor or t.z - t.floor > 20 or (t.x - t.floor_x) ^ 2 + (t.y - t.floor_y) ^ 2 > 90000 then
+			local g, w = W.ground(t.x, t.y, t.z - 12), W.water(t.x, t.y, t.z)
+			if g and w then g = math.max(g, w) end
+			g = g or w
+			if g and g <= t.z then t.floor, t.floor_x, t.floor_y = g, t.x, t.y end
+		end
+	end
+	local real = t.floor and t.z - t.floor or said
+	if real > said + 15 then t.stuck = (t.stuck or 0) + dt else t.stuck = 0 end
+	if t.stuck < 0.7 then return said end
+	if not t.told then
+		t.told = true
+		vise.log(string.format("flight_deck: height reading stuck at %.1f m, using %.0f m from the ground below", said, real))
+	end
+	return real
+end
 -- Fills t from a vehicle: position, speed, climb, height, attitude in degrees.
 function W.read(v, t, dt)
 	local x, y, z = W.pos(v)
@@ -783,7 +812,7 @@ function W.read(v, t, dt)
 	t.vs = smooth
 	t.x, t.y, t.z = x, y, z
 	t.speed = W.speed(v)
-	t.agl = call("ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND", "h,b->f32", v, false) or 0
+	t.agl = height(v, t, dt)
 	local fx, fy, fz = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", v)
 	if fx then
 		t.fx, t.fy = fx, fy

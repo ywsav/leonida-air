@@ -134,7 +134,7 @@ The Leonida Air filter and airport names use VISE's map and text support. The ac
 
 ## Departure
 
-The briefing shows the route, forecast, load and base pay or ticket. Wait for the crew, watch the loading count, and start rolling or lift once cleared. Remain parked during boarding. NPCs use the game's walking, entry and exit tasks. Up to four people are under the mod's control at once. A jumbo's full manifest uses a counter. Aircraft without passenger seats get a walk-up to the aircraft instead of an unsafe seat request.
+The briefing shows the route, forecast, load and base pay or ticket. Wait for the crew, watch the loading count, and start rolling or lift once cleared. Remain parked during boarding. NPCs use the game's walking, entry and exit tasks. Up to four people board for real. A big airliner also gets a crowd of up to ten passengers and two ground crew, who walk up, go inside and never hold up the departure; anyone still outside when the doors close walks off and is gone before the aircraft moves. The full manifest is a counter. Aircraft without passenger seats get a walk-up to the aircraft instead of an unsafe seat request.
 
 | Contract | What to expect |
 | --- | --- |
@@ -186,6 +186,7 @@ During a contract you can't get stars at an airfield, in the air or around your 
 | Contracts Set the Weather | On or off |
 | In-Flight Events | None, Normal or Busy |
 | Delays and Diversions | Off, Sometimes or Often |
+| Airliner Boarding Crowds | Extra people around a big airliner while it boards |
 | Passengers | Easygoing, Normal or Picky |
 | Pay | Low, Normal or High ([what each pays](../README.md#the-economy)) |
 | No Wanted Level On Contracts | On means no stars at airfields, in the air or around your aircraft during a contract, and guards at airfields ignore you |

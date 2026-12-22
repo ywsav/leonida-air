@@ -1,5 +1,5 @@
 --!nonstrict
--- Leonida Air 0.8.5: a pilot career for GTA VI story mode (VISE 0.9.x, build 1.0.2.1).
+-- Leonida Air 0.8.6: a pilot career for GTA VI story mode (VISE 0.9.x, build 1.0.2.1).
 -- Page Up opens the menu (RB + D-pad Left on a pad). Hold Y (or D-pad Right) for the action on screen.
 local MENU_KEY, MENU_PAD = "PAGEUP", { "RB", "DPAD_LEFT" }
 local ACTION_KEY, ACTION_PAD = "Y", "DPAD_RIGHT"
@@ -9,7 +9,7 @@ local Nav = require("world_nav")
 local D = require("FlightData")
 local W = require("FlightWorld")
 
-local defaults = { weather = true, events = "normal", situations = "some", strict = 1, pay = 1, clearance = true, metric = false, hud = true, map = true, jumbo = "big", uniform = "default", look = "captain", crew = true }
+local defaults = { weather = true, events = "normal", situations = "some", crowds = true, strict = 1, pay = 1, clearance = true, metric = false, hud = true, map = true, jumbo = "big", uniform = "default", look = "captain", crew = true }
 local saved = vise.storage.get("settings")
 local settings = {}
 for k, v in pairs(defaults) do

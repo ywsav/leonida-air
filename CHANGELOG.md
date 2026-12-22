@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.6 - 2026-12-22
+
+### Added
+- Big airliners get a proper boarding crowd: up to ten more passengers and two ground crew around the aircraft, besides the ones who take a seat. Nothing waits for them, and they're gone before you roll. Switch it off with **Settings > Airliner Boarding Crowds**.
+
+### Fixed
+- The height on the flight card could stay at 20 ft while you were at cloud level, seen on the jumbo. It is now checked against the ground or water below. Events that wait for height, such as bird strikes, diversions and escort attackers, no longer hold back because of it.
+
 ## 0.8.5 - 2026-12-22
 
 ### Fixed

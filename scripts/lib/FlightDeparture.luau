@@ -7,6 +7,7 @@ local Scenes = require("FlightScenes")
 local Party = require("FlightParty")
 local Situations = require("FlightSituations")
 local Goods = require("FlightGoods")
+local Crowd = require("FlightCrowd")
 local A = {}
 
 -- Role at the stand, loading time, checklist and clearance.
@@ -32,6 +33,7 @@ local function clear(d)
 	d.requests = {}
 end
 function A.stop(J)
+	Crowd.clear()
 	local d = J.departure
 	if not d then return end
 	J.departure = nil
@@ -195,6 +197,7 @@ function A.tick(J, dt, me)
 		if not d.skip or J.ride or J.party then
 			if not manifest(J, d, me) then J.fail("No safe boarding position.", true) return end
 		end
+		Crowd.start(J, d)
 		stage(J, d, "walk", J.ride and "Walk to the aircraft" or c.escort and "Meet the ground crew" or "Crew approaching")
 	end
 	if d.step == "walk" then

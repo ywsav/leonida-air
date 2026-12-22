@@ -7,6 +7,7 @@ local W = require("FlightWorld")
 local Runway = require("FlightRunway")
 local Escort = require("FlightEscort")
 local Departure = require("FlightDeparture")
+local Crowd = require("FlightCrowd")
 local Boarding = require("FlightBoarding")
 local Scenes = require("FlightScenes")
 local Party = require("FlightParty")
@@ -28,6 +29,7 @@ return function(host)
 
 	J.rnd = rnd
 	function J.level() return set.events end
+	function J.crowds() return set.crowds end
 	function J.set_weather(secs)
 		if set.weather and J.c then W.weather(D.weather[J.c.weather], secs) end
 	end
@@ -1619,6 +1621,7 @@ return function(host)
 			f()
 		end
 		W.pump(dt)
+		Crowd.tick(J, dt)
 		if J.phase == "idle" then return end
 		J.t = (J.t or 0) + dt
 		trace(J.phase .. (J.phase == "fly" and J.leg and " leg " .. J.leg_i .. " " .. J.leg.t or ""))

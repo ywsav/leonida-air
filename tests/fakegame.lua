@@ -160,7 +160,7 @@ N["MISC::CLEAR_OVERRIDE_WEATHER"] = function() G.weather = nil end
 N["MISC::CLEAR_WEATHER_TYPE_PERSIST"] = function() end
 N["MISC::_SET_WEATHER_TYPE_FROZEN"] = function() end
 N["MISC::FORCE_LIGHTNING_FLASH"] = function() end
-N["ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND"] = function(v) local e = E(v) return e.z - math.max(G.top(e.x, e.y), e.x > 2300 and 0 or -99) end
+N["ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND"] = function(v) local e = E(v) local h = e.z - math.max(G.top(e.x, e.y), e.x > 2300 and 0 or -99) return G.opts.numb and math.min(h, 6) or h end
 N["ENTITY::GET_ENTITY_FORWARD_VECTOR"] = function(v) local e = E(v) return -math.sin(e.h), math.cos(e.h), math.sin(math.rad(e.pitch)) end
 N["ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS"] = function(v, a, b, c) local e = E(v) return e.x + math.cos(e.h), e.y + math.sin(e.h), e.z + math.sin(math.rad(e.roll)) end
 function G.pos() local v = veh_of(G.me.id) return v or G.me end

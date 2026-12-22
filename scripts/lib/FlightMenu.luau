@@ -83,6 +83,7 @@ return function(UI, J, H, host)
 		UI.toggle("Contracts Set the Weather", set.weather, save_and(function(on) set.weather = on end)),
 		UI.choice("In-Flight Events", { "None", "Normal", "Busy" }, index(EVENTS, set.events, 2), save_and(function(_, i) set.events = EVENTS[i] end)),
 		UI.choice("Delays and Diversions", { "Off", "Sometimes", "Often" }, index(SITUATIONS, set.situations, 2), save_and(function(_, i) set.situations = SITUATIONS[i] end)),
+		UI.toggle("Airliner Boarding Crowds", set.crowds, save_and(function(on) set.crowds = on end)),
 		UI.choice("Passengers", { "Easygoing", "Normal", "Picky" }, index(STRICT, set.strict, 2), save_and(function(_, i) set.strict = STRICT[i] end)),
 		UI.choice("Pay", { "Low", "Normal", "High" }, index(PAY, set.pay, 2), save_and(function(_, i) set.pay = PAY[i] end)),
 		UI.toggle("No Wanted Level On Contracts", set.clearance, save_and(function(on) set.clearance = on end)),

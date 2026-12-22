@@ -194,9 +194,70 @@ function S.speak(J, d, dt)
 	end
 end
 
+-- Some aircraft have no cabin seats the game can use. Then they walk up to it and go inside, and J.cabin remembers who.
+-- True once they are in.
+local function walk_in(J, d, g, dt, force)
+	if g.gone then return true end
+	if not g.fade then
+		if not g.sent then
+			g.sent = true
+			W.approach(g.ped, d.v, 1.5, g.pace)
+		end
+		local x, y = W.pos(g.ped)
+		local vx, vy = W.pos(d.v)
+		if x and vx then
+			local far = d2(x, y, vx, vy)
+			if g.x and d2(x, y, g.x, g.y) < 0.12 then g.still = g.still + dt else g.still = 0 end
+			g.x, g.y = x, y
+			if g.still > 3 and far > J.def.size * 0.75 and g.tries < 1 then
+				g.tries, g.still = 1, 0
+				W.approach(g.ped, d.v, 1.5, g.pace)
+			end
+			if far < 3.4 or g.still > 1 and far < J.def.size * 0.75 or g.still > 4 then g.fade = 255 end
+		end
+		if force or not x then g.fade = 255 end
+		if not g.fade then return false end
+	end
+	g.fade = g.fade - (force and 255 or dt * 420)
+	if g.fade > 0 then W.fade(g.ped, math.floor(g.fade)) return false end
+	S.stow(J, g)
+	return true
+end
+-- Inside: off the apron, and on the list of who gets out again.
+function S.stow(J, g)
+	if not J.ride then
+		J.cabin = J.cabin or {}
+		table.insert(J.cabin, { model = W.model(g.ped), hurt = g.hurt, dizzy = g.dizzy, blood = g.blood })
+	end
+	W.delete(g.ped, "ped")
+	g.ped, g.gone = nil, true
+end
+-- They step out next to the aircraft. done(ped) for each one.
+function S.step_out(J, done)
+	local list = J.cabin or {}
+	J.cabin = nil
+	local out = {}
+	local x, y, z = W.pos(J.ac)
+	if not x then return out end
+	local h = W.heading(J.ac)
+	for i, who in ipairs(list) do
+		local side, fwd = 3.4, (i - 1) * 1.3
+		local px, py = x + math.cos(h) * side - math.sin(h) * fwd, y + math.sin(h) * side + math.cos(h) * fwd
+		local gz = W.ground(px, py, z + 1)
+		if gz and who.model and math.abs(gz - z) < 5 then
+			table.insert(out, W.spawn("ped", { who.model }, px, py, gz + 1, h - math.pi / 2, function(p)
+				if p then who.ped = p effects(who) end
+				done(p, who)
+			end))
+		end
+	end
+	return out
+end
+
 -- One person, one step. True when nobody has to wait for them.
 function S.move(J, d, g, dt, force)
 	if not g.done then return not g.rider end
+	if g.gone then return true end
 	if not g.ped or not W.valid(g.ped) or W.ped_dead(g.ped) then return true end
 	local v = d.v
 	g.t = g.t + dt
@@ -223,7 +284,8 @@ function S.move(J, d, g, dt, force)
 		end
 		return true
 	end
-	if not g.rider or not g.seat then
+	if g.rider and not g.seat then return walk_in(J, d, g, dt, force) end
+	if not g.rider then
 		if not g.sent then
 			g.sent = true
 			W.approach(g.ped, v, math.max(3, J.def.size * (g.rider and 0.3 or 0.5)), g.pace)

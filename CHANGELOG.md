@@ -5,7 +5,11 @@
 ### Fixed
 - Rooftop helicopters no longer appear on a ledge beside the building or on top of something. The spot needs clear air all around it, at roof height.
 - Each rooftop helicopter is checked while the screen is still black. If it's damaged or standing on something, it's replaced from another spot.
+- Clients no longer walk away when the aircraft has no free cabin seat, for instance with your partner in front. They walk up, go inside, and step out again when you arrive.
 - An aircraft that breaks before you reach it is replaced instead of ending your contract.
+
+### Changed
+- The mod remembers how many seats each aircraft has and picks one with room for everybody when it can.
 
 ## 0.8.1 - 2026-12-22
 

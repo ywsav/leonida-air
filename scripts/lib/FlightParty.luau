@@ -16,6 +16,8 @@ function P.begin(J)
 	if J.party or J.no_party or not J.ac or c.mode ~= "vip" and c.mode ~= "charter" and c.mode ~= "tour" then return end
 	local r = J.rnd()
 	local inside = c.mode == "vip" and r < 0.45 or c.mode == "charter" and not c.client.family and r < 0.25
+	-- nobody can be sitting inside already when there is nowhere to sit
+	if inside and W.seats(J.ac) - 1 < c.pax then inside = false end
 	if not inside and r > 0.85 then return end -- now and then they are still on their way
 	local say, wait = client_line(c, inside)
 	local p = { v = J.ac, inside = inside, people = {}, todo = {}, requests = {}, scene = { id = inside and "aboard" or "waiting", say = say, wait = wait }, t = 0 }

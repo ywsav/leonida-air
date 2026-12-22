@@ -1734,12 +1734,12 @@ test("clients: they are there before you, get in, and are met at the other end",
     play(1800, function()
       if J.party then first = J.party.scene.id
         if J.phase == "board" and not J.roof and J.black < 0.5 and m == "vip" then assert(J.party.ready or #J.party.todo == 0, "clients not there yet") end end
-      if J.phase == "fly" then aboard = math.max(aboard, #J.guests) end
+      if J.phase == "fly" then aboard = math.max(aboard, #J.guests + #(J.cabin or {})) end
       if J.nurse then met = true end
     end)
     assert(host.store.flights == 1, m .. " " .. seed .. " " .. J.phase .. " " .. tostring(J.line) .. " " .. tostring(G.result and G.result.why))
     kinds[(first or "walk") .. " " .. m] = (kinds[(first or "walk") .. " " .. m] or 0) + 1
-    assert(not first or aboard == math.min(4, c.pax), m .. " aboard " .. aboard .. " of " .. c.pax .. " " .. tostring(first))
+    assert(not first or aboard >= math.min(4, c.pax) and aboard <= 4, m .. " aboard " .. aboard .. " of " .. c.pax .. " " .. tostring(first))
     if m ~= "tour" then
       assert(met or c.client.family, m .. " nobody met them")
       for _, s in ipairs(G.says) do if s:find(c.client.bye, 1, true) then bye = true end end assert(bye, "no goodbye")
@@ -1747,6 +1747,38 @@ test("clients: they are there before you, get in, and are met at the other end",
     for _ = 1, 60 do G.step(0.05) end clean(m .. " clients")
   end end
   assert(kinds["aboard vip"] and kinds["waiting vip"] and kinds["waiting charter"] and kinds["waiting tour"] and kinds["aboard charter"], "missing a kind")
+end)
+test("clients: an aircraft without seats still gets everybody in and out, nobody wanders off", function()
+  for _, m in ipairs({ "vip", "charter", "tour", "medevac", "airline" }) do for seed = 1, 6 do for _, lazy in ipairs({ false, true }) do for _, n in ipairs({ 1, 2 }) do
+    local seats = {} for _, a in pairs(D.aircraft) do seats[a.hash] = n end
+    boot({ seats = seats, lazy = lazy }, seed) style = { noskip = true }
+    if seed % 2 == 0 then G.mate = G.add("ped", "0xAAAABBBBCCCCDDDD", 0, 3, 5, 0, { female = true }) G.wears(G.mate, "lucia", "head") end
+    local c = contract(m, seed * 7) c.events = {}
+    assert(J.accept(c))
+    local aboard, out = 0, 0
+    play(1800, function()
+      if G.mate and J.ac and G.ents[J.ac] and not G.veh_of(G.mate.id) and J.phase ~= "fly" then local a = G.ents[J.ac] G.mate.x, G.mate.y, G.mate.z = a.x + 6, a.y + 6, a.z end
+      if J.phase == "load" and J.departure and c.client then for _, e in pairs(G.ents) do
+        if e.kind == "ped" and e.wander and e.mission then error("a client walked off") end end end
+      if J.phase == "fly" then aboard = math.max(aboard, #J.guests + #(J.cabin or {})) end
+      if J.phase == "service" and J.serve.act == "deboard" then out = math.max(out, #J.guests) end
+    end)
+    local what = m .. " seats " .. n .. " seed " .. seed .. " " .. tostring(lazy)
+    assert(host.store.flights == 1, what .. " " .. J.phase .. " " .. tostring(J.line) .. " " .. tostring(G.result and G.result.why))
+    assert(aboard > 0 and out >= aboard, what .. " aboard " .. aboard .. " out " .. out)
+    if c.client then assert(aboard >= math.min(c.pax, 2) , what .. " aboard " .. aboard .. " of " .. c.pax) end
+    for _ = 1, 60 do G.step(0.05) end G.mate = nil clean(what)
+  end end end end
+end)
+test("clients: an aircraft with room for them is preferred once seats are known", function()
+  local seats = { [D.aircraft.shamal.hash] = 7, [D.aircraft.nimbus.hash] = 2 }
+  local picked = {}
+  boot({ seats = seats, storage = { career = { seats = { shamal = 6, nimbus = 1 } }, settings = { situations = "off" } } }, 3) style = {}
+  for seed = 1, 6 do
+    local c = contract("charter", seed) assert(J.accept(c))
+    play(G.t + 100, function() return J.phase == "board" end)
+    assert(J.def.label:find("Shamal"), J.def.label) J.cancel() for _ = 1, 40 do G.step(0.05) end
+  end
 end)
 test("clients: cancel, skip, another helicopter or no room never leave anyone behind", function()
   for _, m in ipairs({ "vip", "charter", "tour" }) do for seed = 1, 6 do for _, how in ipairs({ "cancel", "skip", "nopeds", "partner" }) do

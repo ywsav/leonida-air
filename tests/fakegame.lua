@@ -55,7 +55,8 @@ local N = {}
 N["MAP::_BLIP_SET_TEXT_BY_HASH"]=function(id,key) G.names[id]=key end
 N["ITEMSETS::IS_ITEMSET_VALID"] = function(s) return G.sets[s] ~= nil end
 N["PED::IS_PED_SITTING_IN_VEHICLE"] = function(p,v) return (veh_of(p) or {}).id == v end
-N["TASK::TASK_GO_TO_ENTITY"] = function(p,v) E(v) E(p).walkTarget = v end
+N["TASK::TASK_GO_TO_ENTITY"] = function(p,v) E(v) E(p).walkTarget = v E(p).enterTask = nil end
+N["TASK::TASK_WANDER_STANDARD"] = function(p) E(p).walkTarget = nil E(p).wander = true end
 N["PED::_FAKE_SET_PED_LOCO_INJURED"] = function(p, on, a) assert(a >= 0 and a <= 1) E(p).limp = on and a G.limps = (G.limps or 0) + 1 end
 N["PED::_SET_PED_DRUNKNESS"] = function(p, on, a) assert(a >= 0 and a <= 1) E(p).drunk = on and a end
 N["PED::APPLY_PED_DAMAGE_PACK"] = function(p, k, a) assert(k > 0) E(p).blood = k end
@@ -88,7 +89,7 @@ N["PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS"] = function() end
 N["VEHICLE::IS_VEHICLE_DRIVEABLE"] = function(v) return not E(v).dead and not E(v).stalled end
 N["VEHICLE::GET_IS_VEHICLE_ENGINE_RUNNING"] = function(v) return not E(v).stalled end
 N["ENTITY::IS_ENTITY_VISIBLE"] = function(h) return not E(h).hidden end
-N["ENTITY::SET_ENTITY_ALPHA"] = function(h, a) assert(a == 255) E(h) end
+N["ENTITY::SET_ENTITY_ALPHA"] = function(h, a) assert(a >= 0 and a <= 255 and a % 1 == 0) E(h).alpha = a end
 N["VEHICLE::GET_VEHICLE_ENGINE_HEALTH"] = function(v) return E(v).eh end
 N["VEHICLE::SET_VEHICLE_ENGINE_HEALTH"] = function(v, f) assert(f >= 0 and f <= 1) E(v).eh = f end
 N["VEHICLE::GET_VEHICLE_BODY_HEALTH"] = function(v) return E(v).bh end
@@ -132,7 +133,6 @@ N["MAP::IS_WAYPOINT_ACTIVE"] = function() return G.way ~= nil end
 N["MAP::_GET_WAYPOINT_COORDS"] = function() return G.way[1], G.way[2], 0 end
 N["MAP::SET_WAYPOINT_OFF"] = function() G.way = nil end
 N["HUD::_SET_NEW_WAYPOINT_AT_COORD"] = function(x, y) G.way = { x, y } end
-N["TASK::TASK_WANDER_STANDARD"] = function() end
 N["PED::SET_PED_KEEP_TASK"] = function() end
 local function fly(p, v, _, _, x, y, z, m, sp) if G.opts.dumb_ai then return end E(v).goal = { x, y, z, sp } end
 N["TASK::TASK_PLANE_MISSION"], N["TASK::TASK_HELI_MISSION"], N["TASK::TASK_BOAT_MISSION"] = fly, fly, fly
@@ -321,6 +321,15 @@ function G.step(dt, control)
     end
   end
   G.tick(dt)
+  -- people walk to what they were sent to
+  for _, e in pairs(G.ents) do
+    local t = e.walkTarget and G.ents[e.walkTarget]
+    if t and not veh_of(e.id) and not G.opts.lazy then
+      local dx, dy = t.x - e.x, t.y - e.y
+      local d = math.sqrt(dx * dx + dy * dy)
+      if d > 2.5 then e.x, e.y = e.x + dx / d * 1.4 * dt, e.y + dy / d * 1.4 * dt end
+    end
+  end
   local n=0
   for _,e in pairs(G.ents) do if e.kind=="ped" and e.mission then n=n+1 end end
   G.peakPeople=math.max(G.peakPeople,n)

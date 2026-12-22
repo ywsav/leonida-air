@@ -126,6 +126,7 @@ return function(host)
 	local function wrap(keep)
 		Departure.stop(J)
 		Party.stop(J)
+		J.cabin = nil
 		J.sit, J.deadline, J.blind, J.callsign = nil, nil, nil, nil
 		J.aiming, J.runway = nil, nil
 		if J.ride and J.ride.paid and not J.held then
@@ -301,11 +302,22 @@ return function(host)
 				if W.valid(g.ped) and W.sitting(g.ped, J.ac) then W.leave(g.ped, J.ac) end
 			end
 		end
+		local aboard = #J.guests + #(J.cabin or {})
+		if leg.act == "deboard" and J.cabin then
+			local c = J.c
+			for _, q in ipairs(Scenes.step_out(J, function(p, who)
+				if not p then return end
+				if J.c ~= c or J.phase ~= "service" then W.delete(p, "ped") return end
+				W.calm(p)
+				table.insert(J.guests, { ped = p, seat = 0, hurt = who.hurt or who.dizzy })
+				J.met = nil
+			end)) do table.insert(J.pending, q) end
+		end
 		-- The hospital sends somebody out to meet the patient.
 		J.nurse = nil
 		local client = J.c.client
-		local role = leg.act == "deboard" and (J.c.patient and "emt" or client and #J.guests > 0 and #J.guests < 4 and (J.c.mode == "vip" and "assistant" or "valet")) or leg.act == "fuel" and #J.guests < 4 and "ground"
-		J.meet_line = leg.act == "deboard" and client and #J.guests > 0 and { client.label, client.bye } or nil
+		local role = leg.act == "deboard" and (J.c.patient and "emt" or client and aboard > 0 and aboard < 4 and (J.c.mode == "vip" and "assistant" or "valet")) or leg.act == "fuel" and #J.guests < 4 and "ground"
+		J.meet_line = leg.act == "deboard" and client and aboard > 0 and { client.label, client.bye } or nil
 		if role then
 			local x, y, z, h = Scenes.place(J.ac, J.def.size, role == "emt" and 14 or 10, 1, 0, false)
 			if x then
@@ -346,7 +358,7 @@ return function(host)
 		if J.service_elapsed > 45 then J.fail("Ground service timed out.", true) return end
 		if W.speed(J.ac) > 3 then J.t = 0 J.line = "Hold still." return end
 		J.line = SERVICE[J.serve.act] or "On the ground"
-		local long = J.serve.act == "deboard" and (J.c.patient or J.c.client and #J.guests > 0) and 7.5 or J.serve.act == "fuel" and 7.5 or 4.5
+		local long = J.serve.act == "deboard" and (J.c.patient or J.c.client and #J.guests > 0) and 8 or J.serve.act == "fuel" and 7.5 or 4.5
 		J.bar = { math.min(1, J.t / long), J.line, nil }
 		if J.serve.act == "deboard" then meet_tick() end
 		if J.t < long then return end
@@ -658,8 +670,21 @@ return function(host)
 	end
 
 	-- Getting an aircraft ---------------------------------------------------------
+	-- The game says how many seats an aircraft has only once it is there, so that is remembered. One with room for
+	-- everybody goes first, then ones never tried.
 	local function hashes(keys)
 		local out = {}
+		local need = J.c.pax > 0 and J.c.pax < 9 and J.c.pax + (set.crew and 1 or 0) or 0
+		if need > 0 then
+			local rank, order = {}, {}
+			for i, k in ipairs(keys) do
+				local n = (store.seats or {})[k]
+				rank[k] = (not n and 100 or n >= need and 0 or 200 - n) + i * 0.01
+				table.insert(order, k)
+			end
+			table.sort(order, function(a, b) return rank[a] < rank[b] end)
+			keys = order
+		end
 		for _, k in ipairs(keys) do table.insert(out, D.aircraft[k].hash) end
 		return out
 	end
@@ -718,6 +743,16 @@ return function(host)
 	end
 	local function got_aircraft(h, def)
 		J.ac, J.def, J.spawning = h, def, false
+		for k, a in pairs(D.aircraft) do
+			if a == def and not def.big then
+				local n = W.seats(h)
+				store.seats = store.seats or {}
+				if store.seats[k] ~= n then
+					store.seats[k] = n
+					vise.log("flight_deck: " .. def.label .. " has " .. n .. " passenger seats")
+				end
+			end
+		end
 		host.blip_entity("ac", h, "goal")
 		host.unblip("goal")
 		go("board")

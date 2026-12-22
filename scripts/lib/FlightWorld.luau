@@ -262,6 +262,7 @@ function W.show(h)
 	call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", h, true)
 	call("ENTITY::SET_ENTITY_ALPHA", "h,i32,b->", h, 255, false)
 end
+function W.fade(h, alpha) call("ENTITY::SET_ENTITY_ALPHA", "h,i32,b->", h, alpha, false) end
 local function reveal_tick(dt)
 	for i = #reveal, 1, -1 do
 		local r = reveal[i]

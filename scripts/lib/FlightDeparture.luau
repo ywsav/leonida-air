@@ -133,9 +133,11 @@ local function checks(J, d)
 				W.wander(g.ped)
 				W.release(g.ped)
 			elseif W.valid(g.ped) then
-				-- no seat for this one: they walk off instead of vanishing in front of you
-				W.wander(g.ped)
-				W.release(g.ped)
+				if g.seat and not d.skip then
+					-- did not make it in time: they walk off instead of vanishing in front of you
+					W.wander(g.ped)
+					W.release(g.ped)
+				else Scenes.stow(J, g) end
 			end
 			g.ped = nil
 		end

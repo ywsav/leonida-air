@@ -24,7 +24,7 @@
 </p>
 
 > [!WARNING]
-> **Pre-release.** Cargo, private charter, VIP helicopter, airline, storm recon and air cargo escort contracts have been flown from start to payday in the game. Medevac and the boat escort were flown too, and what went wrong there has been fixed but not flown again. Sky tours, passenger trips and road convoys have only been tested in a simulator so far. Keep a save you can go back to.
+> **Pre-release.** Cargo, private charter, VIP helicopter, airline, storm recon air cargo escort and boat escort contracts have been flown from start to payday in the game. Medevac was flown too, and what went wrong there has been fixed but not flown to the end again. The gun boats, crew gunner, front-door boarding and travel pay are new in 0.8.7 and have only been simulated. Sky tours, passenger trips and road convoys have only been tested in a simulator so far. Keep a save you can go back to.
 
 <img src="docs/img/departures.png" alt="Departures board listing nine contracts: Commercial Airline, VIP Helicopter, Private Jet Charter, Military Escort, Cargo and Smuggling, Medevac, Storm Recon, Sky Tour and Fly as a Passenger" width="100%">
 
@@ -57,6 +57,14 @@
 <tr>
 <td align="center"><sub>VIP work starts on the rooftops</sub></td>
 <td align="center"><sub>Escort duty over Vice City</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/img/shots/11-medevac-storm.jpg" alt="A helicopter flying toward Hornback Farm under a storm, with the casualty's location marked"></td>
+<td width="50%"><img src="docs/img/shots/12-medevac-cockpit.jpg" alt="Rain on the helicopter's windshield, with Hornback Farm marked ahead"></td>
+</tr>
+<tr>
+<td align="center"><sub>Medevac: a casualty at Hornback Farm</sub></td>
+<td align="center"><sub>The same call, from the cockpit</sub></td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/img/shots/3-crew.jpg" alt="Jason in an airline captain's uniform and Lucia beside an airliner"></td>
@@ -153,6 +161,8 @@ Skilled flying is worth your time, and no job makes you rich overnight. Pay foll
 
 **The drive is paid too.** This map is big, so every job adds travel pay for the way to your aircraft: about $1,290 for 5 km, up to $2,400. It isn't in the figures above. The contract list shows it before you accept.
 
+**Short runways pay extra.** Land a plane where the runway is short for it and the job pays about 8% more, or 16% where it is very short, as long as you don't slam it down.
+
 **The load sets the price.** The same table by what is aboard:
 
 | Job | Safest load | Riskiest load |
@@ -242,7 +252,7 @@ Common fixes are in [the guide](docs/GUIDE.md#troubleshooting).
 
 ## Credits
 
-Built on [VISE](https://github.com/letilav0/VISE) by letilav0, with locations from [Kerosene](https://github.com/ACDevkit/Kerosene) by ACDevkit and contributors, and native declarations from [vi-natives](https://github.com/ragetools/vi-natives). Written with help from Claude and ChatGPT. Details are in [THIRD_PARTY.md](THIRD_PARTY.md).
+Built on [VISE](https://github.com/letilav0/VISE) by letilav0, with locations from [Kerosene](https://github.com/ACDevkit/Kerosene) by ACDevkit and contributors, and native declarations from [vi-natives](https://github.com/ragetools/vi-natives). Runway positions were measured on the [GTADB](https://map.gtadb.org) community map (CC BY 4.0). Written with help from Claude and ChatGPT. Details are in [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## Not open source
 

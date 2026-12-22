@@ -12,6 +12,8 @@ return function(alt)
 		{ "Touch Down and Stop", "A landing counts once you've flown there, landed inside the marked area and stopped." },
 		{ "Gear", "Your wheels. Down before you land, up after you take off." },
 		{ "Flaps", "Extra wing for flying slowly. They help on takeoff and landing." },
+		{ "Runway Number", "Which way the runway points, in tens of degrees. Runway 09 points east, 27 west, 36 north." },
+		{ "Cruise", "The height to fly at between airports. The guide shows a good one for the job and the weather. It never costs you pay." },
 		{ "Final", "The last straight part before you land, lined up with the runway." },
 		{ "Headwind and Tailwind", "Wind from the front slows you down and helps you land. Wind from behind pushes you along." },
 		{ "Turbulence", "Bumpy air. Slow down and keep the wings level to keep your passengers happy." },

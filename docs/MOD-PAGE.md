@@ -6,7 +6,7 @@
 
 **Tags:** missions, planes, helicopters, career, VISE, Luau
 
-**Main picture:** the Leonida Air banner. Then `2-captain-and-jumbo.jpg`, `7-storm-delay.jpg`, `8-climbing-out.jpg`, `1-rooftop-pickup.jpg`, `3-crew.jpg`, `6-escort-jet.jpg` and `5-menu.jpg`.
+**Main picture:** the Leonida Air banner. Then `2-captain-and-jumbo.jpg`, `7-storm-delay.jpg`, `8-climbing-out.jpg`, `1-rooftop-pickup.jpg`, `3-crew.jpg`, `11-medevac-storm.jpg`, `6-escort-jet.jpg` and `5-menu.jpg`.
 
 **Description:**
 
@@ -19,7 +19,7 @@ Leonida Air turns story mode into a full flying career. Take a call from a casin
 - Commercial Airline: fly two- and four-engine airliners between Vice City International and Mile Zero, and keep the cabin comfortable.
 - VIP Helicopter: rooftop pickups from 12 towers across the city.
 - Private Jet Charter: business jets, demanding clients and families of four.
-- Military Escort: protect a cargo plane, a supply boat or a road convoy from armed helicopters.
+- Military Escort: protect a cargo plane, a supply boat or a road convoy from armed helicopters, and gun boats out at sea. Whoever flies with you shoots back.
 - Cargo & Smuggling: honest freight, or a low run under the radar for better money.
 - Medevac: reach the casualty, load them up, and get them to the hospital fast and smooth.
 - Storm Recon: carry sensors through thunderstorms and hurricanes.
@@ -69,7 +69,11 @@ The full list is in the game under Pilot Terms.
 - Custom airport icons on your map, and a waypoint set for every stop
 - No wanted level at airfields or in the air during contracts, unless radar catches you on a low run
 - Lost your aircraft? Ask for a new one and carry on with the same job
+- A small landing guide that shows which way to turn, when you're lined up with the runway and if you're too high or low
+- A recommended altitude for every job and weather. It's only advice, fly how you like
+- A clear contract list: pick a job to see its pay, distance, weather and load before you accept
 - Get a ride to an aircraft parked too far away
+- A bonus for landing a jet on a short runway or a helicopter on a tight roof
 - Settings for events, delays, pay, passengers, crowds, units and more
 
 **What you need**
@@ -87,7 +91,7 @@ To update, copy the new files over the old ones. Your career and settings are ke
 
 **Before you fly**
 
-This is a pre-release. Cargo, private charter, VIP helicopter, airline, storm recon and air cargo escort have been flown to payday in the game. The rest has mostly been tested in a simulator, so back up your save first. If something goes wrong, close the game, copy vise.log before you start it again, and send it with your report.
+This is a pre-release. Cargo, private charter, VIP helicopter, airline, storm recon air cargo escort and boat escort have been flown to payday in the game. The rest has mostly been tested in a simulator, so back up your save first. If something goes wrong, close the game, copy vise.log before you start it again, and send it with your report.
 
 **Official source**
 

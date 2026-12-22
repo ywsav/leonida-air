@@ -137,8 +137,10 @@ N["PED::SET_PED_KEEP_TASK"] = function() end
 local function fly(p, v, _, _, x, y, z, m, sp) if G.opts.dumb_ai then return end E(v).goal = { x, y, z, sp } end
 N["TASK::TASK_PLANE_MISSION"], N["TASK::TASK_HELI_MISSION"], N["TASK::TASK_BOAT_MISSION"] = fly, fly, fly
 N["TASK::TASK_VEHICLE_DRIVE_TO_COORD"] = function(p, v, x, y, z, sp) if G.opts.dumb_ai then return end E(v).goal = { x, y, z, sp } end
+N["WEAPON::_GIVE_WEAPON_COLLECTION_TO_PED"] = function(p) E(p).gun = true end
+N["VEHICLE::EXPLODE_VEHICLE"] = function(v) local e = E(v) assert(not e.inv, "blew up the escort") e.dead, e.broken = true, true G.blown = (G.blown or 0) + 1 end
 N["TASK::TASK_HELI_CHASE"] = function(p, t) local v = veh_of(p) v.chase = t end
-N["TASK::TASK_COMBAT_PED"] = function(p, t) local v = veh_of(p) v.chase = t end
+N["TASK::TASK_COMBAT_PED"] = function(p, t) local v = veh_of(p) assert(v, "ordered to fight on foot") E(p).foe = t if v.seats[-1] == p then local tv = veh_of(t) v.chase = tv and tv.id or t end end
 N["VEHICLE::SET_VEHICLE_FORWARD_SPEED"] = function(v, s) local e = E(v) e.vx, e.vy = -math.sin(e.h) * s, math.cos(e.h) * s end
 N["VEHICLE::SET_HELI_BLADES_FULL_SPEED"] = function() end
 N["VEHICLE::CONTROL_LANDING_GEAR"] = function() end
@@ -158,7 +160,7 @@ N["STREAMING::IS_PLAYER_SWITCH_IN_PROGRESS"] = function() return false end
 N["VISE::_ADD_CASH"] = function(_, d) if G.opts.no_wallet then return -1 end G.cash = G.cash + d return G.cash end
 N["MISC::SET_WEATHER_TYPE"] = function(h) G.weather = h end
 N["MISC::SET_WIND_SPEED"] = function() end
-N["MISC::_GET_NEXT_WEATHER_TYPE_HASH_NAME"] = function() return G.weather or 0 end
+N["MISC::GET_NEXT_WEATHER_TYPE_HASH_NAME"] = function() return G.weather or 0 end
 N["MISC::CLEAR_OVERRIDE_WEATHER"] = function() G.weather = nil end
 N["MISC::CLEAR_WEATHER_TYPE_PERSIST"] = function() end
 N["MISC::_SET_WEATHER_TYPE_FROZEN"] = function() end
@@ -250,7 +252,7 @@ vise = {
 local function noop() end
 G.sprites, G.max_sprites = 0, 0
 local UI = { _busy = false }
-UI.draw = { rect = function(x, y, w, h, c) assert(x == x and w == w) G.sprites = G.sprites + 1 end }
+UI.draw = { line = function(a, b, c, d) assert(a == a and b == b and c == c and d == d) G.sprites = G.sprites + 1 end, rect = function(x, y, w, h, c) assert(x == x and w == w) G.sprites = G.sprites + 1 end }
 function UI.text(s) assert(type(s) == "string", "text is " .. type(s)) G.sprites = G.sprites + #(s:gsub(" ", "")) G.lines[#G.lines + 1] = s end
 function UI.width() return 1920 end
 function UI.height() return 1080 end

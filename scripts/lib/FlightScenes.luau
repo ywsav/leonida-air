@@ -8,7 +8,7 @@ local D = require("FlightData")
 local S = {}
 
 -- A person: role, rider (takes a seat), dist (metres out from the aircraft), pace (1 walk, 2 run), delay (seconds),
--- after (waits for that person), with (walks beside that person), hurt / dizzy (0 to 1), blood, side (1 or -1).
+-- join (comes only when that many seats are left, so the patient still gets one), after (waits for that person), with (walks beside that person), hurt / dizzy (0 to 1), blood, side (1 or -1).
 -- A scene: jobs it suits, pax it needs, say { who, line }, mate (what your partner says if they are aboard), wait (strip text).
 local SCENES = {
 	-- picking up a casualty
@@ -26,7 +26,7 @@ local SCENES = {
 	{ id = "scramble", jobs = { medevac = true }, wait = "Medic running to you", say = { "Medic", "Go, go! I'm right behind you!" },
 		{ role = "emt", rider = true, dist = 13, pace = 2.4 } },
 	{ id = "handover", jobs = { medevac = true }, wait = "Medic boarding", say = { "Medic", "Kit's packed. Get us there and I'll do the rest." },
-		{ role = "emt", rider = true, dist = 9, pace = 1.6 }, { role = "emt", with = 1, dist = 11, pace = 1.6 } },
+		{ role = "emt", rider = true, dist = 9, pace = 1.6 }, { role = "emt", rider = true, join = 2, dist = 11, pace = 1.6, delay = 0.6 } },
 	-- VIPs and charters
 	{ id = "sweep", jobs = { vip = true, charter = true }, pax = 2, wait = "Security is checking first", say = { "Security", "Hold there. Let me check the aircraft. ...Clear." }, mate = "Fancy. Do we get one of those?",
 		{ role = "guard", rider = true, dist = 9, pace = 1.4 }, { role = "vip", rider = true, dist = 17, after = 1 } },
@@ -94,6 +94,13 @@ local function d2(ax, ay, bx, by) return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2
 
 -- The front door of a big jet is this far ahead of its middle, clear of the wings and engines.
 S.DOOR = 24
+-- Planes are boarded on the left, ahead of the wing. Helicopters from either side, level with the middle.
+-- Returns the side (1 right, -1 left) and how far forward the door is.
+function S.door(def, side)
+	if def.big then return -1, S.DOOR end
+	if def.kind == "plane" then return -1, def.size * 0.5 end
+	return side or 1, 0
+end
 -- What people walk to: whoever stands at the door, or the aircraft itself when nobody does.
 function S.toward(d) return d.host and W.valid(d.host) and d.host or d.v end
 
@@ -103,16 +110,28 @@ function S.place(v, size, dist, side, lane, big)
 	if not x then return nil end
 	local h = W.heading(v)
 	local rx, ry, fx, fy = math.cos(h), math.sin(h), -math.sin(h), math.cos(h)
-	for _, k in ipairs({ 1, 0.6, 0.3 }) do
-		for _, sd in ipairs({ side, -side }) do
+	-- closer in on the asked side before going round to the other: nobody should have to walk around the aircraft
+	for _, sd in ipairs({ side, -side }) do
+		for _, k in ipairs({ 1, 0.6, 0.3 }) do
 			local off = size * 0.6 + math.max(3, dist * k)
 			local px, py = x + rx * off * sd + fx * lane, y + ry * off * sd + fy * lane
 			local gz = W.ground(px, py, z + 5)
 			if gz and math.abs(gz - z) <= (big and 12 or 4) then
 				local water = W.water(px, py, gz + 1)
-				if not (water and water > gz + 0.4) and W.clear_line(px, py, gz + 1.2, x + rx * size * 0.6 * sd, y + ry * size * 0.6 * sd, gz + 1.2, v, 17) then
+				if not (water and water > gz + 0.4) and W.clear_line(px, py, gz + 1.2, x + rx * size * 0.6 * sd + fx * lane, y + ry * size * 0.6 * sd + fy * lane, gz + 1.2, v, 17) then
 					return px, py, gz, math.atan2(-(x - px), y - py)
 				end
+			end
+		end
+	end
+	-- a small pad: right up against the aircraft, wherever there is floor
+	if not big then
+		for _, k in ipairs({ 0.75, 0.5 }) do
+			for i = 0, 7 do
+				local a = h + (side == 1 and 0 or math.pi) + ({ 0, 1, -1, 2, -2, 3, -3, 4 })[i + 1] * math.pi / 4
+				local px, py = x + math.cos(a) * size * k, y + math.sin(a) * size * k
+				local gz = W.ground(px, py, z + 2)
+				if gz and math.abs(gz - z) <= 2.2 then return px, py, gz, math.atan2(-(x - px), y - py) end
 			end
 		end
 	end
@@ -131,7 +150,7 @@ function S.cast(J, d, scene, seats, limit)
 	d.scene, d.todo, d.longest = scene, {}, 0
 	local taken = 0
 	for i, p in ipairs(scene) do
-		if #d.people < limit and (p.pax or 0) <= (J.c.pax or 0) then
+		if #d.people < limit and (p.pax or 0) <= (J.c.pax or 0) and #seats >= (p.join or 0) then
 			local g = { rider = p.rider, role = p.role, dist = J.def.big and math.min(p.dist, 9) or p.dist, pace = p.pace or 1, delay = p.delay or 0,
 				after = p.after, beside = p.with, hurt = p.hurt, dizzy = p.dizzy, blood = p.blood, side = p.side or 1, lane = (i - 2) * 1.7, n = i, t = 0, still = 0, tries = 0 }
 			if p.rider then
@@ -173,8 +192,15 @@ end
 function S.arrive(J, d)
 	local g = table.remove(d.todo, 1)
 	if not g then return end
-	local px, py, gz, h = S.place(d.v, J.def.size, g.dist, J.def.big and 1 or g.side, g.lane + (J.def.big and S.DOOR or 0), J.def.big)
-	if not px then g.done = true return end
+	local side, door = S.door(J.def, g.side)
+	local px, py, gz, h = S.place(d.v, J.def.size, g.dist, side, g.lane + door, J.def.big)
+	-- no floor for them at all: they are already in their seat
+	local aboard = not px and g.rider and g.seat and W.seats(d.v) > 1
+	if aboard then
+		px, py, gz = W.pos(d.v)
+		if px then gz, h = gz + 3, W.heading(d.v) end
+	end
+	if not px then vise.log("flight_deck: no room for a " .. tostring(g.role)) g.done = true return end
 	table.insert(d.requests, W.spawn("ped", S.models(J, g), px, py, gz + 1, h, function(p)
 		g.done = true
 		if not p then return end
@@ -182,6 +208,7 @@ function S.arrive(J, d)
 		g.ped = p
 		W.guest(p)
 		effects(g)
+		if aboard then W.seat(p, d.v, g.seat) end
 	end))
 end
 
@@ -217,6 +244,11 @@ local function walk_in(J, d, g, dt, force)
 			local far = d2(x, y, vx, vy)
 			if g.x and d2(x, y, g.x, g.y) < 0.12 then g.still = g.still + dt else g.still = 0 end
 			g.x, g.y = x, y
+			if J.def.kind == "plane" and aim == d.v then
+				-- at the fuselage, not out by a wingtip
+				local vh = W.heading(d.v) or 0
+				if math.abs((x - vx) * math.cos(vh) + (y - vy) * math.sin(vh)) < 3 and far < J.def.size * 0.75 then g.still = 9 end
+			end
 			if g.still > 3 and far > near and g.tries < 1 then
 				g.tries, g.still = 1, 0
 				W.approach(g.ped, S.toward(d), 1.5, g.pace)
@@ -249,11 +281,12 @@ function S.step_out(J, done)
 	if not x then return out end
 	local h = W.heading(J.ac)
 	for i, who in ipairs(list) do
-		local side, fwd = 3.4, (i - 1) * 1.3
+		local sd, door = S.door(J.def, 1)
+		local side, fwd = (J.def.big and 7 or 3.4) * sd, door + (i - 1) * 1.3
 		local px, py = x + math.cos(h) * side - math.sin(h) * fwd, y + math.sin(h) * side + math.cos(h) * fwd
 		local gz = W.ground(px, py, z + 1)
 		if gz and who.model and math.abs(gz - z) < 5 then
-			table.insert(out, W.spawn("ped", { who.model }, px, py, gz + 1, h - math.pi / 2, function(p)
+			table.insert(out, W.spawn("ped", { who.model }, px, py, gz + 1, h - math.pi / 2 * sd, function(p)
 				if p then who.ped = p effects(who) end
 				done(p, who)
 			end))

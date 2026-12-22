@@ -8,6 +8,7 @@ No code from GPL projects is included.
 | --- | --- | --- |
 | [VISE](https://github.com/letilav0/VISE) by letilav0 | Character and vehicle hashes, some locations, and the documented steps for changing outfits. Its UI kit and navigation library are used at run time and are not included here. | MIT |
 | [Kerosene](https://github.com/ACDevkit/Kerosene) by ACDevkit and contributors | Some locations, pilot task arguments and wardrobe category names | MIT |
+| [GTADB](https://map.gtadb.org) community map | Runway end points, measured by eye | CC BY 4.0 |
 | [vi-natives](https://github.com/ragetools/vi-natives) | Native names and declarations, for reference | No licence file found |
 | [Krona One](https://fonts.google.com/specimen/Krona+One), [Montserrat](https://fonts.google.com/specimen/Montserrat), [Outfit](https://fonts.google.com/specimen/Outfit), [B612 and B612 Mono](https://fonts.google.com/specimen/B612) | Lettering in the pictures. No font files are included. | SIL Open Font License |
 

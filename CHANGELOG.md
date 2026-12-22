@@ -5,15 +5,29 @@
 ### Added
 - A normal map waypoint is set when you accept a contract, and again for each stop you fly to. Take it off whenever you like. A waypoint you had before comes back after the contract. **Settings > Set Waypoints** has Every Stop, To My Aircraft and Off.
 - A military crew member flies along on escorts, with or without your partner, if the aircraft has a free seat. **Settings > Escort Crew Member** has Always, When Alone and Off.
+- **Landing guide.** A small panel above the flight card shows the runway as you approach in a plane. It tells you which way to turn, when you're lined up, and whether you're too high or too low, so you don't need the map to plan it.
+- **Recommended altitude.** The same panel shows a good cruising height for the job and the weather, such as above the clouds for airliners or below them for helicopters. It's also in **Contract Details**. It's only advice and never costs you pay. **Settings > Landing and Altitude Guide** switches the panel off.
+- **Short runway bonus.** Landing a plane where the runway is short for it pays about 8% of the contract extra, or 16% where it is very short. Diversions count. A hard landing doesn't earn it. **Contract Details** says when a job has one.
+- **Rooftop bonus.** Landing on a roof pays about 8% extra, or 16% on a tight one with hardly more room than the helicopter needs.
 - **Pilot Terms** in the menu explains every pilot word in plain language. Tower fly-bys, go-arounds and holds now tell you on screen what to do.
 
 ### Changed
+- The contract list has one line for each contract. Pick one to see its pay, distance, weather and load on a page of its own, then accept it. **Refresh Contracts** is at the top, each list has up to six, and **Contracts Near You** shows one of each kind, nearest first.
+- Boat escorts also bring gun boats and jet skis. Attackers now shoot at whoever you protect, and at you when you get close. Only the escort's condition meter counts, as before.
+- Your partner and the escort crew member shoot back. Hold an attacker close and in front or beside you and they wear it down.
 - Every job pays about 1.4 times as much, on Low, Normal and High.
 - New travel pay for the drive to your aircraft, up to $2,400 before the Pay setting. The contract list shows it.
 - At big airliners everybody walks to a crew member at the front door, ahead of the wings, instead of to the wheels.
 - Guards at airfields and at Mile Zero should stay calm while you're on a contract. The mod now also keeps the restricted area itself from noticing you.
 
 ### Fixed
+- At small airfields, planes and jets now appear on the runway itself, lined up with it, close to you and usually with the long way ahead. Once in a while they face the other way, if that still leaves plenty of room. Elsewhere, an aircraft with more runway behind it than ahead is turned around.
+- An aircraft could be placed far outside a small airfield, even in the trees, when its saved spot or the space around you looked flat enough. Aircraft now only appear on the runway or right beside it, and old saved spots outside the airfield are ignored.
+- The plane you came in with is cleared away when you start the next contract there, so it no longer takes up the runway. A plane you're sitting in stays.
+- Jet contracts no longer start at Mariana Airfield. Its runway is too short for a jet to take off. You can still land there, for a bonus.
+- VIPs could be missing on small rooftops because there was no room for them beside the helicopter. They now stand closer, or are already in their seats.
+- Clients and passengers wait on the left of a plane, by the front door, instead of beside the right wing where they got stuck.
+- The second medic no longer walks away. Both fly along when there is room for them and the patient.
 - Starting the engines could kill people still standing by the aircraft. Everyone on the apron is now protected, and a big airliner waits for the crowd to clear before it starts up.
 - The contract's weather is checked while you fly and put back if the game moves on to its own. It is no longer started over at takeoff.
 

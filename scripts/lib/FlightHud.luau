@@ -20,6 +20,20 @@ return function(UI, set)
 		if m < 320 then return math.floor(m * 3.28084 / 50 + 0.5) * 50 .. " ft" end
 		return string.format("%.1f mi", m / 1609.34)
 	end
+	-- A range of heights, rounded the way pilots say them.
+	function H.band(lo, hi)
+		if set.metric then
+			local function r(v) return math.floor(v / 10 + 0.5) * 10 end
+			return r(lo) .. "-" .. r(hi) .. " m"
+		end
+		local function r(v)
+			local f = v * 3.28084
+			local k = f < 1000 and 50 or 100
+			local s = tostring(math.floor(f / k + 0.5) * k)
+			return (string.gsub(s, "^(%d+)(%d%d%d)$", "%1,%2"))
+		end
+		return r(lo) .. "-" .. r(hi) .. " ft"
+	end
 	function H.speed(ms)
 		if set.metric then return math.floor(ms * 3.6 + 0.5) .. " km/h" end
 		return math.floor(ms * 2.23694 + 0.5) .. " mph"
@@ -108,6 +122,87 @@ return function(UI, set)
 		end
 	end
 
+	-- The guide: a small panel above the strip. On the way it shows how high to cruise; near a runway it is a little
+	-- map with your nose up: bring the runway straight above the plane and you are lined up.
+	local GH, SCOPE = 84, 68
+	-- the part of a line inside a box, or nil
+	local function clip(x1, y1, x2, y2, bx, by, w, h)
+		local dx, dy, t0, t1 = x2 - x1, y2 - y1, 0, 1
+		for _, e in ipairs({ { -dx, x1 - bx }, { dx, bx + w - x1 }, { -dy, y1 - by }, { dy, by + h - y1 } }) do
+			local p, q = e[1], e[2]
+			if math.abs(p) < 1e-6 then if q < 0 then return nil end
+			elseif p < 0 then t0 = math.max(t0, q / p)
+			else t1 = math.min(t1, q / p) end
+		end
+		if t0 >= t1 then return nil end
+		return x1 + dx * t0, y1 + dy * t0, x1 + dx * t1, y1 + dy * t1
+	end
+	local function line(x1, y1, x2, y2, thick, c, bx, by)
+		local a, b, d, e = clip(x1, y1, x2, y2, bx, by, SCOPE, SCOPE)
+		if a then Draw.line(a, b, d, e, thick, c) end
+	end
+	local function guide()
+		local g = view and view.guide
+		if not g or UI.busy() then return end
+		local x, y = UI.width() - W0 - 44, 176 - GH - 6
+		Draw.rect(x, y, W0, GH, BG)
+		Draw.rect(x, y, 4, GH, AMBER)
+		local bx, by, tx, tw = x + 14, y + 8, x + 96, W0 - 112
+		Draw.rect(bx, by, SCOPE, SCOPE, { 255, 255, 255, 0.07 })
+		if g.land then
+			local px, py = bx + SCOPE / 2, by + SCOPE - 16
+			local n = math.max(0.01, math.sqrt(g.fx ^ 2 + g.fy ^ 2))
+			local fx, fy, w = g.fx / n, g.fy / n, g.w
+			local ex, ey = w.x + w.ux * w.len, w.y + w.uy * w.len
+			local reach = math.sqrt((ex - g.x) ^ 2 + (ey - g.y) ^ 2)
+			local k = (SCOPE - 22) / math.max(700, math.min(5000, reach))
+			local function at(wx, wy)
+				local dx, dy = wx - g.x, wy - g.y
+				return px + (dx * fy - dy * fx) * k, py - (dx * fx + dy * fy) * k
+			end
+			local sx, sy = at(w.x, w.y)
+			-- the way in: dashes out from the near end
+			for i = 0, 5 do
+				local a, b = at(w.x - w.ux * (120 + i * 420), w.y - w.uy * (120 + i * 420))
+				local c, d = at(w.x - w.ux * (340 + i * 420), w.y - w.uy * (340 + i * 420))
+				line(a, b, c, d, 2, AMBER, bx, by)
+			end
+			local rx, ry = at(ex, ey)
+			line(sx, sy, rx, ry, 5, g.lined and GREEN or WHITE, bx, by)
+			-- you
+			Draw.rect(px - 1.5, py - 7, 3, 15, WHITE)
+			Draw.rect(px - 7, py - 1, 14, 3, WHITE)
+			Draw.rect(px - 3.5, py + 6, 7, 2, WHITE)
+			local t = math.abs(g.turn)
+			local say
+			if g.over then say = "Over the runway"
+			elseif g.lined then say = "Lined up"
+			elseif t > 150 then say = "Turn around"
+			elseif t > 7 then say = (g.turn > 0 and "Turn left " or "Turn right ") .. math.max(10, math.floor(t / 10 + 0.5) * 10)
+			else say = "Hold this heading" end
+			text(say, tx, y + 7, 22, (g.lined or g.over) and GREEN or WHITE, nil, tw, true)
+			text("Runway " .. string.format("%02d", g.number) .. (g.short and "  short" or "") .. "   " .. H.dist(math.max(0, g.go)), tx, y + 34, 18, DIM, nil, tw)
+			local s, c = "Height is good", GREEN
+			if g.over then s, c = "Ease down and brake", DIM
+			elseif g.high then s, c = "Too high, aim for " .. H.alt(g.alt), RED
+			elseif g.low then s, c = "Too low, aim for " .. H.alt(g.alt), RED end
+			text(s, tx, y + 57, 18, c, nil, tw)
+		else
+			-- a height scale with the band to be in
+			local top = math.max(g.hi * 1.5, 150)
+			local function at(v) return by + SCOPE - 4 - (SCOPE - 8) * math.max(0, math.min(1, v / top)) end
+			local cx = bx + SCOPE / 2
+			Draw.rect(cx - 1, by + 4, 2, SCOPE - 8, TRACK)
+			Draw.rect(cx - 9, at(g.hi), 18, at(g.lo) - at(g.hi), { 128, 222, 158, 0.45 })
+			Draw.rect(cx - 16, at(g.agl) - 1.5, 32, 3, WHITE)
+			text("Cruise " .. H.band(g.lo, g.hi), tx, y + 7, 22, WHITE, nil, tw, true)
+			text(g.why, tx, y + 34, 18, DIM, nil, tw)
+			local s, c = "At a good height", GREEN
+			if g.agl < g.lo * 0.93 then s, c = "Climb when you can", AMBER elseif g.agl > g.hi * 1.07 then s, c = "Come down a little", AMBER end
+			text(s, tx, y + 57, 18, c, nil, tw)
+		end
+	end
+
 	local function card(dt)
 		local r = result
 		if not r then return end
@@ -174,7 +269,7 @@ return function(UI, set)
 			note.left = note.left - dt
 			if note.left <= 0 or not view then note = nil end
 		end
-		if set.hud then strip() end
+		if set.hud then guide() strip() end
 		card(dt)
 		if black > 0.003 then Draw.rect(0, 0, UI.width(), UI.height(), { 0, 0, 0, math.min(1, black) }) end
 	end)

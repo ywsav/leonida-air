@@ -94,6 +94,8 @@ New to flying? This is every pilot word the mod uses, and what to do when you he
 | **Touch Down and Stop** | A landing counts once you've flown there, landed inside the marked area and stopped. |
 | **Gear** | Your wheels. Down before you land, up after you take off. |
 | **Flaps** | Extra wing for flying slowly. They help on takeoff and landing. |
+| **Runway Number** | Which way the runway points, in tens of degrees. Runway 09 points east, 27 west, 36 north. |
+| **Cruise** | The height to fly at between airports. The guide shows a good one for the job and the weather. It never costs you pay. |
 | **Final** | The last straight part before you land, lined up with the runway. |
 | **Headwind and Tailwind** | Wind from the front slows you down and helps you land. Wind from behind pushes you along. |
 | **Turbulence** | Bumpy air. Slow down and keep the wings level to keep your passengers happy. |
@@ -129,6 +131,37 @@ Something real can hold you up on the ground, in the air, or both. You get one q
 | Escorts | The plane is sent to another field, or the convoy stops for repairs |
 
 Taking off during a ground delay costs you a little.
+
+## Choosing a contract
+
+Pick a kind of work, or **Contracts Near You** for one of each, nearest first. Each line is one contract with its pay. Select it to see the route, distance, weather, load and travel pay, then **Accept Contract**. **Refresh Contracts** brings a new set.
+
+## Landing and altitude guide
+
+A small panel sits above the flight display.
+
+**On the way** it shows a good height for the job and the weather, for example "Cruise 3,400-4,600 ft, above the clouds". The white line is you and the green block is where to be. It's only a recommendation: nothing happens if you ignore it. The same height is in **Contract Details** before you accept.
+
+**Close to the runway**, in a plane, it turns into a small map with your nose pointing up. The thick line is the runway and the dashes are the way in. Turn until the runway is straight above the little plane.
+
+| It says | Do this |
+| --- | --- |
+| Turn left 40 | Turn left by about 40 degrees |
+| Hold this heading | Keep going the way you're facing |
+| Lined up | You're straight in front of the runway |
+| Too high, Too low | Aim for the height it shows |
+
+It picks the end of the runway that is easiest from where you are, so you don't have to plan it on the map. If you miss, it leads you around for another try. The runways were measured off a map, so near the ground trust your eyes. Mile Zero is the least exact.
+
+**Short runways pay.** Landing a plane where the runway is short for it adds about 8% of the contract, or 16% where it is very short. **Roofs pay too:** 8% for a rooftop landing, or 16% on a tight one. Slam it down and there's no bonus. The panel says "short" next to the runway number.
+
+Switch the panel off with **Settings > Landing and Altitude Guide**.
+
+## Escorts
+
+Attackers come in waves: helicopters everywhere, and gun boats and jet skis when you guard a boat. They shoot at whoever you protect, and at you when you're close. What counts is the escort's condition, which drops while attackers are near it.
+
+There are three ways to deal with one: shoot it down, stay close until it breaks off, or let your crew do it. Your partner and the escort crew member fire when an attacker is within about 220 m, ahead or beside you, with nothing in between. Three hits finish it.
 
 ## Rooftop pickups
 
@@ -220,6 +253,7 @@ During a contract you can't get stars at an airfield, in the air or around your 
 | Airliner | Four Engines, Two Engines or Mix |
 | Fly With Your Partner | On or off |
 | Metric Units | On or off |
+| Landing and Altitude Guide | The small panel above the flight display. On or off |
 | Flight Strip | Shows or hides the flight display |
 | Airfields on the Map | Shows or hides airports you aren't using |
 

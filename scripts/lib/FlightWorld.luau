@@ -484,6 +484,49 @@ function W.run(x, y, z, h, max, half)
 	return math.max(0, got)
 end
 
+-- How far level ground goes on from a point along a heading, and whether it was the loaded map that ran out first.
+local function reach(x, y, z, h)
+	local fx, fy = -math.sin(h), math.cos(h)
+	local last, seen = z, 0
+	for d = 20, 900, 20 do
+		local px, py = x + fx * d, y + fy * d
+		local gz = W.ground(px, py, last + 25)
+		if not gz then return d - 20, true end
+		if math.abs(gz - last) > 1.3 then return d - 20, false end
+		local lvl = W.water(px, py, gz + 1)
+		if lvl and lvl > gz + 0.4 then return d - 20, false end
+		if d % 60 == 0 then
+			if not W.clear_line(x + fx * seen, y + fy * seen, last + 2, px, py, gz + 2) then return seen, false end
+			seen = d
+		end
+		last = gz
+	end
+	return 900, true
+end
+-- Whether an aircraft on a strip should face the other way, because there is more runway behind it. mid: the middle of
+-- the runway if it is known; only asked when the map isn't loaded far enough to tell.
+function W.backwards(b, need, mid)
+	-- a spot a degree or two off the runway's line runs off its side: look a little left and right as well
+	local function far(h)
+		local best, open = 0, false
+		for _, off in ipairs({ 0, 0.05, -0.05 }) do
+			local d, o = reach(b.x, b.y, b.z, h + off)
+			if d > best then best, open = d, o end
+		end
+		return best, open
+	end
+	local on, on_open = far(b.h)
+	local back, back_open = far(b.h + math.pi)
+	local turn
+	if on_open and back_open then
+		local n = mid and math.sqrt((mid.x - b.x) ^ 2 + (mid.y - b.y) ^ 2) or 0
+		turn = n > 60 and (-(mid.x - b.x) * math.sin(b.h) + (mid.y - b.y) * math.cos(b.h)) / n < -0.7
+	elseif back_open then turn = true
+	elseif on_open then turn = false
+	else turn = back > on + 60 end
+	return turn and back >= need, on, back
+end
+
 -- Signs, lamps and boxes stand lower than the other checks look. This sweeps the full width of the wings just above the
 -- ground, from the tail to the end of the takeoff run, one 15 m strip a call. Returns true when it got to the end,
 -- or false and how far ahead of the aircraft the first thing stands (below zero: beside or behind it).
@@ -549,11 +592,12 @@ function W.find_stand(o)
 				c.cost = r
 				if o.look then c.cost = r * (1 - 0.4 * (-math.sin(o.look) * math.cos(a) + math.cos(o.look) * math.sin(a))) end
 				if o.hint then c.cost = c.cost + 0.1 * math.sqrt((c.x - o.hint.x) ^ 2 + (c.y - o.hint.y) ^ 2) end
-				table.insert(s.cands, c)
+				if not o.inside or o.inside(c.x, c.y) then table.insert(s.cands, c) end
 			end
 		end
 	end
-	if o.hint or o.look then table.sort(s.cands, function(a, b) return a.cost < b.cost end) end
+	if o.places then s.cands = o.places
+	elseif o.hint or o.look then table.sort(s.cands, function(a, b) return a.cost < b.cost end) end
 	if o.center then table.insert(s.cands, 1, { x = o.x, y = o.y, r = 0 }) end
 	local want = o.run * 1.5 -- further than needed tells a runway from a car park
 	local half = math.min(o.size, 12)
@@ -562,6 +606,10 @@ function W.find_stand(o)
 	-- first: a spot that worked before. Only the sweep is left to do for it.
 	if o.first then s.best, s.phase = { x = o.first.x, y = o.first.y, z = o.first.z, h = o.first.h, run = o.run }, "sweep" end
 	s.swept = 0
+	-- before all that: known places on the runway itself
+	local after_line, line_i = s.phase, 0
+	local first_best = s.best
+	if o.lineup and #o.lineup > 0 then s.best, s.phase = nil, "lineup" end
 	-- To the middle of the level area, so a helicopter stands on its pad and not on the edge of it.
 	local function centered(c)
 		for _ = 1, 2 do
@@ -589,7 +637,29 @@ function W.find_stand(o)
 	end
 	function s.step(budget)
 		while budget > 0 and not s.done do
-			if s.phase == "patch" then
+			if s.phase == "lineup" then
+				line_i = line_i + 1
+				local c = o.lineup[line_i]
+				budget = budget - 3
+				if not c then s.best, s.phase = first_best, after_line
+				else
+					local z = W.flat(c.x, c.y, o.z + 40, o.size, o.tol or 0.9)
+					local ok = z and math.abs(z - o.z) < 20
+					if ok then
+						local around, all = W.near(c.x, c.y, z, o.size + 4, 2)
+						ok = all
+						for _, v in ipairs(around) do if v ~= o.mine then ok = false end end
+						for _, a in ipairs(o.avoid or {}) do if (a.x - c.x) ^ 2 + (a.y - c.y) ^ 2 < 144 then ok = false end end
+					end
+					if ok and W.open_space(c.x, c.y, z, o.size, o.size * 0.75) then
+						local got = W.run(c.x, c.y, z, c.h, o.run, half)
+						if got >= math.min(o.run, c.left) - 25 then
+							s.best = { x = c.x, y = c.y, z = z, h = c.h, run = got, faced = true, on_runway = c.left }
+							s.phase = "sweep"
+						end
+					end
+				end
+			elseif s.phase == "patch" then
 				s.i = s.i + 1
 				local c = s.cands[s.i]
 				s.progress = math.min(1, s.i / #s.cands)
@@ -635,11 +705,41 @@ function W.find_stand(o)
 					end
 				end
 			elseif s.phase == "sweep" then
-				s.broom = s.broom or W.sweep(s.best.x, s.best.y, s.best.h, s.best.z, o.size, o.run)
+				if not s.best.faced then
+					local b = s.best
+					b.faced = true
+					local turn, on, back = W.backwards(b, o.run, o.mid)
+					local h = (b.h + math.pi) % (2 * math.pi)
+					local got = turn and W.run(b.x, b.y, b.z, h, o.run * 2.5, half) or 0
+					if got >= o.run then
+						vise.log(string.format("flight_deck: more runway behind (%.0f m) than ahead (%.0f m), turned around", back, on))
+						b.other, b.other_run, b.h, b.run = b.h, b.run, h, got
+					end
+				end
+				s.broom = s.broom or W.sweep(s.best.x, s.best.y, s.best.h, s.best.z, o.size, s.best.on_runway and math.min(o.run, s.best.on_runway - 10) or o.run)
 				local ok, at = s.broom.step()
 				budget = budget - 1.5
 				if ok ~= nil then
 					local b = s.best
+					if not ok and b.other and (b.nudge or 0) < 4 then
+						-- a few degrees to either side of straight around first
+						b.nudge = (b.nudge or 0) + 1
+						b.h, s.broom = (b.other + math.pi + ({ 0.05, -0.05, 0.1, -0.1 })[b.nudge]) % (2 * math.pi), nil
+						break
+					end
+					if not ok and b.other then
+						-- something in the way on that side after all: back to how it was
+						b.h, b.run, b.other, s.broom = b.other, b.other_run, nil, nil
+						break
+					end
+					if b.on_runway then
+						s.broom = nil
+						if ok then
+							vise.log(string.format("flight_deck: on the runway, %.0f m ahead", b.on_runway))
+							s.done = true
+						else s.best, s.phase = nil, "lineup" end
+						break
+					end
 					s.broom, s.swept = nil, s.swept + 1
 					b.run = math.max(0, math.min(b.run, at))
 					if ok then s.done = true break end
@@ -699,6 +799,9 @@ function W.fly_heli(ped, v, x, y, z, speed)
 end
 function W.chase(ped, target, dx, dy, dz) call("TASK::TASK_HELI_CHASE", "h,h,v3->", ped, target, dx, dy, dz) end
 function W.fight(ped, target) call("TASK::TASK_COMBAT_PED", "h,h,u32,i32,i32,i32->", ped, target, 0, 16, 0, 0) end
+-- A firearm for somebody in a boat: the set VISE's own library hands out.
+function W.gun(ped) call("WEAPON::_GIVE_WEAPON_COLLECTION_TO_PED", "h,u32,u32->", ped, 0xADBC0C67, 0x066532DD) end
+function W.explode(v) call("VEHICLE::EXPLODE_VEHICLE", "h,b,b,h->", v, true, false, NONE) end
 function W.sail(ped, v, x, y, z, speed)
 	call("TASK::TASK_BOAT_MISSION", "h,h,h,h,v3,i32,f32,u32,f32,i32->", ped, v, NONE, NONE, x, y, z, GOTO, speed, FLAGS, 10, 0)
 end
@@ -798,7 +901,7 @@ function W.hold_weather(dt, z)
 	sky.wait = sky.wait - dt
 	if sky.wait > 0 then return end
 	sky.wait = 5
-	local now = call("MISC::_GET_NEXT_WEATHER_TYPE_HASH_NAME", "->u32")
+	local now = call("MISC::GET_NEXT_WEATHER_TYPE_HASH_NAME", "->u32")
 	if sky.sure == nil then
 		sky.sure = now == sky.hash -- only trust the reading when it knew the weather we asked for
 		vise.log(string.format("flight_deck: weather %s, reads 0x%08X%s", sky.key, now or 0, sky.sure and "" or ", not what was asked"))

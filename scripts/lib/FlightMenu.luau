@@ -5,6 +5,7 @@ local D = require("FlightData")
 local R = require("FlightRules")
 local Goods = require("FlightGoods")
 local Terms = require("FlightTerms")
+local Guide = require("FlightGuide")
 
 return function(UI, J, H, host)
 	local store, set = host.store, host.settings
@@ -16,6 +17,7 @@ return function(UI, J, H, host)
 	end
 
 	local board = UI.menu("Contracts", {})
+	local brief = UI.menu("Contract Details", {})
 	local career = UI.menu("Career", {})
 	local settings = UI.menu("Settings", {})
 	local tools = UI.menu("Airfield Tools", {})
@@ -30,31 +32,71 @@ return function(UI, J, H, host)
 			if ok then host.wardrobe.begin(c) else host.note(why) end
 		end)
 	end
-	local function offers(mode)
+	-- One contract on a page of its own: everything about it, and nothing about the others.
+	local function show(c, x, y)
+		local dist = R.dist(x, y, c.start.x, c.start.y)
+		local drive = c.ticket and 0 or R.travel(dist) * set.pay
+		local rows = {
+			UI.action("Accept Contract", function() accept(c) end),
+			UI.header(c.title),
+			c.ticket and UI.info("Ticket", H.money(c.ticket)) or UI.info("Base pay", H.money(c.pay * set.pay)),
+		}
+		if drive > 0 then table.insert(rows, UI.info("Travel pay", H.money(drive))) end
+		table.insert(rows, UI.info("From", c.start.name))
+		local last = c.legs[#c.legs]
+		if last and last.name and last.name ~= c.start.name and last.t ~= "escort" then table.insert(rows, UI.info("To", last.name)) end
+		table.insert(rows, UI.info("Away", H.dist(dist)))
+		table.insert(rows, UI.info("Weather", D.weather[c.weather].label))
+		local lo, hi, why = Guide.cruise(c)
+		table.insert(rows, UI.info("Cruise at", H.band(lo, hi)))
+		table.insert(rows, UI.info("Fly", why))
+		if last and last.t == "land" and not c.legs[1].dest then
+			local tight = Guide.short(Guide.field(last), D.aircraft[c.aircraft[1]]) or Guide.roof(last, D.aircraft[c.aircraft[1]])
+			if tight then table.insert(rows, UI.info("Landing bonus", tight)) end
+		end
+		if c.load then
+			local freight = c.mode == "cargo" or c.mode == "escort"
+			table.insert(rows, UI.info(c.client and "Client" or c.patient and "Triage" or "Load", c.load.label))
+			local how = freight and Goods.RISK[c.load.risk] or c.client and (c.load.wants == "fast" and "In a hurry" or "Likes it smooth")
+			if how then table.insert(rows, UI.info(freight and "Risk" or "Mood", how)) end
+		end
+		if c.mode == "airline" or c.mode == "passenger" then table.insert(rows, UI.info("At the runway", "Line up on foot")) end
+		if store.last_mode == c.mode and c.mode ~= "passenger" then
+			table.insert(rows, UI.info("Same job again", "Pays " .. math.floor(R.repeat_cut((store.streak or 0) + 1) * 100 + 0.5) .. "% less"))
+		end
+		brief:set_rows(rows)
+		brief:open()
+	end
+	-- The list: one line for one contract. mode nil mixes every kind, nearest first.
+	local again
+	local function fill_offers(mode)
 		local x, y = host.where()
-		local rows = {}
-		if store.last_mode == mode.id and mode.id ~= "passenger" then
-			local cut = R.repeat_cut((store.streak or 0) + 1)
-			table.insert(rows, UI.info("Flown last time", "Pays " .. math.floor(cut * 100 + 0.5) .. "% less"))
-		end
-		for _, c in ipairs(R.offers(mode.id, x, y, host.rnd, 4, { bad = store.bad, level = set.events })) do
-			local w = D.weather[c.weather].label
-			local away = H.dist(R.dist(x, y, c.start.x, c.start.y))
-			local price = c.ticket and "Ticket " .. H.money(c.ticket) or H.money(c.pay * set.pay)
-			table.insert(rows, UI.action(c.title .. "   " .. price, function() accept(c) end))
-			local drive = c.ticket and 0 or R.travel(R.dist(x, y, c.start.x, c.start.y)) * set.pay
-			table.insert(rows, UI.info("From " .. c.start.name .. ", " .. away .. " away", drive > 0 and w .. ", travel pay " .. H.money(drive) or w))
-			if c.load then
-				local freight = c.mode == "cargo" or c.mode == "escort"
-				table.insert(rows, UI.info((c.client and "Client: " or c.patient and "Triage: " or "Load: ") .. c.load.label, freight and Goods.RISK[c.load.risk] or c.client and (c.load.wants == "fast" and "In a hurry" or "Likes it smooth") or ""))
+		local opts, list = { bad = store.bad, level = set.events }, {}
+		if mode then list = R.offers(mode.id, x, y, host.rnd, 6, opts)
+		else
+			for _, m in ipairs(D.modes) do
+				if m.id ~= "passenger" then
+					for _, c in ipairs(R.offers(m.id, x, y, host.rnd, 1, opts)) do
+						c.kind = m.name
+						table.insert(list, c)
+					end
+				end
 			end
+			table.sort(list, function(a, b) return R.dist(x, y, a.start.x, a.start.y) < R.dist(x, y, b.start.x, b.start.y) end)
 		end
-		if #rows == 0 then table.insert(rows, UI.info("Nothing right now", "Try again later")) end
-		if mode.id == "airline" or mode.id == "passenger" then
-			table.insert(rows, UI.info("VCIA and Mile Zero only", "Line up on foot"))
+		local rows = { UI.action("Refresh Contracts", function() again(mode) end), UI.header(mode and mode.name or "One of each, nearest first") }
+		for _, c in ipairs(list) do
+			local price = c.ticket and H.money(c.ticket) or H.money(c.pay * set.pay)
+			-- a row fits about 30 letters, so the pay comes first
+			table.insert(rows, UI.action(price .. "  " .. (c.kind or c.title), function() show(c, x, y) end))
 		end
-		table.insert(rows, UI.action("Show Other Contracts", function() offers(mode) end))
+		if #list == 0 then table.insert(rows, UI.info("Nothing right now", "Refresh or move on")) end
 		board:set_rows(rows)
+	end
+	again = fill_offers
+	local function offers(mode)
+		fill_offers(mode)
+		board:open()
 	end
 
 	local function fill_career()
@@ -95,6 +137,7 @@ return function(UI, J, H, host)
 		UI.toggle("Fly With Your Partner", set.crew, save_and(function(on) set.crew = on later(host.wardrobe.refresh) end)),
 		UI.choice("Escort Crew Member", { "Always", "When Alone", "Off" }, index({ "always", "alone", "off" }, set.wingman, 1), save_and(function(_, i) set.wingman = ({ "always", "alone", "off" })[i] end)),
 		UI.toggle("Metric Units", set.metric, save_and(function(on) set.metric = on end)),
+		UI.toggle("Landing and Altitude Guide", set.guide, save_and(function(on) set.guide = on end)),
 		UI.toggle("Flight Strip", set.hud, save_and(function(on) set.hud = on end)),
 		UI.choice("Set Waypoints", { "Every Stop", "To My Aircraft", "Off" }, index({ "all", "start", "off" }, set.waypoints, 1), save_and(function(_, i) set.waypoints = ({ "all", "start", "off" })[i] end)),
 		UI.toggle("Airfields on the Map", set.map, save_and(function(on) set.map = on later(host.refresh_map) end)),
@@ -152,8 +195,9 @@ return function(UI, J, H, host)
 			table.insert(rows, UI.info(J.c and J.c.title or "Finishing up", ""))
 			table.insert(rows, UI.action("Cancel Contract", function() UI.close_all() later(J.cancel) end))
 		else
+			table.insert(rows, UI.action("Contracts Near You", function() offers(nil) end))
 			for _, m in ipairs(D.modes) do
-				table.insert(rows, UI.action(m.name, function() offers(m) board:open() end))
+				table.insert(rows, UI.action(m.name, function() offers(m) end))
 			end
 		end
 		table.insert(rows, UI.submenu("Wardrobe", wardrobe))

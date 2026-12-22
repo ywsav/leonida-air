@@ -44,7 +44,13 @@ function P.tick(J, dt)
 	p.t = p.t + dt
 	local g = table.remove(p.todo, 1)
 	if g then
-		local x, y, z, h = Scenes.place(p.v, J.def.size, g.dist, g.side, g.lane, J.def.big)
+		local side, door = Scenes.door(J.def, g.side)
+		local x, y, z, h = Scenes.place(p.v, J.def.size, g.dist, side, g.lane + door, J.def.big)
+		if not x and g.rider and W.seats(p.v) > 1 then
+			-- nowhere to stand on this roof: they are already sitting inside
+			x, y, z = W.pos(p.v)
+			if x then z, h, g.aboard = z + 3, W.heading(p.v), true end
+		end
 		if x then
 			table.insert(p.people, g)
 			table.insert(p.requests, W.spawn("ped", Scenes.models(J, g), x, y, z + 1, h, function(ped)
@@ -64,7 +70,7 @@ function P.tick(J, dt)
 	local driver = W.driver(p.v)
 	for _, q in ipairs(p.people) do
 		if not q.done then ready = false
-		elseif p.inside and q.rider and q.ped and W.valid(q.ped) then
+		elseif (p.inside or q.aboard) and q.rider and q.ped and W.valid(q.ped) then
 			if not W.sitting(q.ped, p.v) or driver == q.ped then
 				ready = false
 				-- the back seats first: the front one is for your partner

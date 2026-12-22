@@ -11,7 +11,7 @@ local D = require("FlightData")
 local W = require("FlightWorld")
 local Route = require("FlightRoute")
 
-local defaults = { weather = true, events = "normal", situations = "some", crowds = true, waypoints = "all", wingman = "always", strict = 1, pay = 1, clearance = true, metric = false, hud = true, map = true, jumbo = "big", uniform = "default", look = "captain", crew = true }
+local defaults = { weather = true, events = "normal", situations = "some", crowds = true, waypoints = "all", wingman = "always", strict = 1, pay = 1, clearance = true, metric = false, hud = true, guide = true, map = true, jumbo = "big", uniform = "default", look = "captain", crew = true }
 local saved = vise.storage.get("settings")
 local settings = {}
 for k, v in pairs(defaults) do

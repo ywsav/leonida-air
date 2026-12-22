@@ -115,14 +115,14 @@ local function run_in(J, d, dt)
 		local h = x and W.heading(d.v)
 		if not x or not h then d.runner = nil return end
 		local off = J.def.size * 0.65 + 22
-		local fwd = J.def.big and Scenes.DOOR or 0
-		local px, py = x + math.cos(h) * off - math.sin(h) * fwd, y + math.sin(h) * off + math.cos(h) * fwd
+		local sd, fwd = Scenes.door(J.def, 1)
+		local px, py = x + math.cos(h) * off * sd - math.sin(h) * fwd, y + math.sin(h) * off * sd + math.cos(h) * fwd
 		local gz = W.ground(px, py, z + 5)
 		if not gz or math.abs(gz - z) > (J.def.big and 10 or 4) then d.runner = nil return end
 		local g = { rider = true, sent = true, delay = 0, late = true }
 		r.g = g
 		table.insert(d.people, g)
-		table.insert(d.requests, W.spawn("ped", { D.people.tourist[1], D.people.tourist[2] }, px, py, gz + 1, h + math.pi / 2, function(p)
+		table.insert(d.requests, W.spawn("ped", { D.people.tourist[1], D.people.tourist[2] }, px, py, gz + 1, h + math.pi / 2 * sd, function(p)
 			g.done = true
 			if not p then return end
 			if J.departure ~= d or not W.valid(d.v) then W.delete(p, "ped") return end

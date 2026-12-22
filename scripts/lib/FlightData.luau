@@ -33,6 +33,8 @@ D.units = {
 	boat = { hash = "0x13BE53D008CE965F", label = "Calder Yakuruna" }, -- vise-validate: model-hash
 	boat2 = { hash = "0x14B868D41CBF2B96", label = "Rugger Fortune" }, -- vise-validate: model-hash
 	boat3 = { hash = "0x12AD0BECCB5DE87C", label = "Dingus Garda" }, -- vise-validate: model-hash
+	dinghy = { hash = "0xCA0D7CD291657C2A", label = "Dingus Como" }, -- vise-validate: model-hash
+	ski = { hash = "0x22E9AE3CD4DC5EFF", label = "Hydroblast" }, -- vise-validate: model-hash
 	truck = { hash = "0x813B4B530E463889", label = "Hauners Brigade" }, -- vise-validate: model-hash
 }
 
@@ -61,21 +63,21 @@ D.people = {
 	hostile = { "0xDFED216B39D75100" }, -- vise-validate: model-hash
 }
 
--- Airfields. r: how far from the point still counts as "at the field". hint: where the runway is, if known.
+-- Airfields. runways: both ends of each, x1, y1, x2, y2, measured off the map, main one first. r: how far from the point still counts as "at the field". hint: where the runway is, if known.
 -- Candidate hubs only. Players must still identify and check the departure strip.
 D.commercial = { vcia = true, milezero = true }
 D.fields = {
-	{ id = "vcia", name = "Vice City International", x = -2426, y = -300, z = 5, r = 1500, meet = 330, big = true, sure = true,
+	{ id = "vcia", name = "Vice City International", runways = { { -2112, -257.4, -3610, -257.4 }, { -2126, -1484, -3590, -562 } }, x = -2426, y = -300, z = 5, r = 1500, meet = 330, big = true, sure = true,
 		hint = { x = -2860.3, y = -273.3 }, door = { x = -1726.4, y = -487.0, z = 4.7 } },
-	{ id = "milezero", name = "Mile Zero Air Station", x = -7177.9, y = -6867.5, z = 4.1, r = 1000, meet = 420, big = true, sure = true, military = true, door = { x = -7212.5, y = -7011.0, z = 4.1 } },
-	{ id = "edwards", name = "H J Edwards Airport", x = -5918.5, y = -2384.3, z = 2.7, r = 800, meet = 320, sure = true, door = { x = -5894.4, y = -2456.2, z = 2.8 } },
-	{ id = "wildhog", name = "Wild Hog Airfield", x = -7241.5, y = 3421.1, z = 7.5, r = 700, meet = 300, sure = true },
-	{ id = "kelly", name = "Kelly County Airfield", x = -4257, y = 5549.9, z = 110, r = 700, meet = 300, sure = true },
-	{ id = "mariana", name = "Mariana Airfield", x = -4106.5, y = -2917.1, z = 3, r = 700, meet = 300, sure = true },
-	{ id = "southpoint", name = "Southpoint Airfield", x = -2776.2, y = -4421.3, z = 3, r = 650, meet = 300, sure = false },
-	{ id = "ambrosia", name = "Ambrosia Airfield", x = -4237.6, y = 4070.9, z = 38, r = 650, meet = 300, sure = false },
-	{ id = "leonard", name = "Leonard Private Airfield", x = -1572.9, y = 3338.7, z = 30, r = 600, meet = 300, sure = false },
-	{ id = "lummox", name = "Lummox Airfield", x = -3606.7, y = 7822.9, z = 60, r = 600, meet = 300, sure = false },
+	{ id = "milezero", name = "Mile Zero Air Station", runways = { { -7508, -7054, -6755, -6213 } }, x = -7177.9, y = -6867.5, z = 4.1, r = 1000, meet = 420, big = true, sure = true, military = true, door = { x = -7212.5, y = -7011.0, z = 4.1 } },
+	{ id = "edwards", name = "H J Edwards Airport", runways = { { -5938, -2312, -5686, -2669 } }, x = -5918.5, y = -2384.3, z = 2.7, r = 800, meet = 320, sure = true, door = { x = -5894.4, y = -2456.2, z = 2.8 } },
+	{ id = "wildhog", name = "Wild Hog Airfield", runways = { { -7124.8, 3504.7, -7542.6, 3020.2 } }, x = -7241.5, y = 3421.1, z = 7.5, r = 700, meet = 300, sure = true },
+	{ id = "kelly", name = "Kelly County Airfield", runways = { { -4478, 5550.7, -4029.6, 5550.7 } }, x = -4257, y = 5549.9, z = 110, r = 700, meet = 300, sure = true },
+	{ id = "mariana", name = "Mariana Airfield", runways = { { -4160, -2918, -4045, -2897.5 } }, x = -4106.5, y = -2917.1, z = 3, r = 700, meet = 300, sure = true },
+	{ id = "southpoint", name = "Southpoint Airfield", runways = { { -2777.5, -4202.5, -2777.5, -4604 } }, x = -2776.2, y = -4421.3, z = 3, r = 650, meet = 300, sure = false },
+	{ id = "ambrosia", name = "Ambrosia Airfield", runways = { { -4454.5, 4053.4, -4022.6, 4083.1 } }, x = -4237.6, y = 4070.9, z = 38, r = 650, meet = 300, sure = false },
+	{ id = "leonard", name = "Leonard Private Airfield", runways = { { -1572, 3550, -1572, 3150 } }, x = -1572.9, y = 3338.7, z = 30, r = 600, meet = 300, sure = false },
+	{ id = "lummox", name = "Lummox Airfield", runways = { { -3568, 7947, -3646, 7708 } }, x = -3606.7, y = 7822.9, z = 60, r = 600, meet = 300, sure = false },
 }
 
 -- Rooftops. z is a surveyed height on or near the roof; the pad itself is found by probing.

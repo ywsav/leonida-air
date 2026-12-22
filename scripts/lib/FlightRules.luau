@@ -2,6 +2,7 @@
 -- Copyright (c) 2026 ywsav. All rights reserved. Not open source, do not reuse or re-upload: see LICENSE.txt.
 -- Leonida Air: contracts, events, scoring and career. Pure logic: no game calls, so all of it is tested offline.
 local D = require("FlightData")
+local Guide = require("FlightGuide")
 local Goods = require("FlightGoods")
 local R = {}
 
@@ -125,6 +126,10 @@ function R.contract(mode, x, y, rnd, opts)
 	local c = { mode = mode, pax = 0, crew = "tourist" }
 	local near = R.nearest(D.fields, x, y, 3, function(f) return ok_field(f) and not f.military end)
 	local field = near[1]
+	-- fields where a plane that likes this much runway can still get off the ground
+	local function starts(run)
+		return R.nearest(D.fields, x, y, 3, function(f) return ok_field(f) and not f.military and Guide.longest(f) >= run * 0.55 end)
+	end
 	if mode == "airline" or mode == "passenger" then
 		local big = filter(D.fields, function(f) return D.commercial[f.id] and ok_field(f) end)
 		local from = R.nearest(big, x, y, 1)[1]
@@ -153,7 +158,7 @@ function R.contract(mode, x, y, rnd, opts)
 		c.legs = { stop(to, "land", r, { act = "deboard" }) }
 		c.title = from.name .. " to " .. to.name
 	elseif mode == "charter" then
-		local from = R.pick(near, rnd)
+		local from = R.pick(starts(240), rnd)
 		local to = R.pick(filter(D.fields, function(f) return f ~= from and not f.military and ok_field(f) and km(f, from or f) > 2 end), rnd)
 		if not from or not to then return nil end
 		c.start, c.start_kind = from, "field"
@@ -167,6 +172,8 @@ function R.contract(mode, x, y, rnd, opts)
 		local p = opts.escort or (rnd() < 0.4 and "plane" or rnd() < 0.5 and "boat" or "convoy")
 		c.escort = p
 		if p == "plane" then
+			field = starts(240)[1] or field
+			c.start = field
 			local to = R.pick(filter(D.fields, function(f) return f ~= field and ok_field(f) and km(f, field) > 5 end), rnd)
 			c.aircraft = { "lazer", "buzzard", "annihilator" }
 			c.legs = { { t = "escort", unit = "plane", name = "the cargo plane", x = field.x, y = field.y, z = field.z, r = 0, dest = to } }

@@ -9,7 +9,7 @@ for line in (kerosene / "data/vehicles.txt").read_text(encoding="utf8").splitlin
     p = line.split("|")
     if len(p) > 1: kind.setdefault(p[1], p[0])
 name = {h.upper(): n for n, h in re.findall(r'\{"([^"]+)", "[^"]+", "[^"]+", 0x([0-9A-F]+)ULL', (vise / "plugins/vise-menu/src/vehicle_catalog.hpp").read_text(encoding="utf8"))}
-OK = {"plane": {"Planes", "Emergency & Military"}, "heli": {"Helicopters", "Emergency & Military"}, "boat": {"Boats", "Emergency & Military"}, "truck": {"Emergency & Military", "Industrial & Utility"}}
+OK = {"dinghy": {"Boats", "Emergency & Military"}, "ski": {"Boats"}, "plane": {"Planes", "Emergency & Military"}, "heli": {"Helicopters", "Emergency & Military"}, "boat": {"Boats", "Emergency & Military"}, "truck": {"Emergency & Military", "Industrial & Utility"}}
 bad = 0
 for key, h, rest in re.findall(r'(\w+) = \{ hash = "0x([0-9A-F]{16})"([^\n]*)', data):
     want = re.search(r'kind = "(\w+)"', rest)

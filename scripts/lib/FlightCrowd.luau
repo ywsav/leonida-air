@@ -29,7 +29,7 @@ function C.start(J, d)
 	-- Somebody stands at the front door, ahead of the wings, and everybody walks to them: never past the engines.
 	local ax, ay, az = W.pos(d.v)
 	local hd = W.heading(d.v)
-	local gx, gy = ax + math.cos(hd) * 7 - math.sin(hd) * Scenes.DOOR, ay + math.sin(hd) * 7 + math.cos(hd) * Scenes.DOOR
+	local gx, gy = ax - math.cos(hd) * 7 - math.sin(hd) * Scenes.DOOR, ay - math.sin(hd) * 7 + math.cos(hd) * Scenes.DOOR
 	local gz = W.ground(gx, gy, az + 5)
 	local lots = J.crowds()
 	local s = { d = d, v = d.v, size = J.def.size, todo = {}, people = {}, t = 0, lots = lots, turn = 0 }
@@ -42,14 +42,14 @@ function C.start(J, d)
 		local k = math.random(i)
 		faces[i], faces[k] = faces[k], faces[i]
 	end
-	if lots then table.insert(s.todo, { models = D.people.ground, dist = 6, side = -1, lane = Scenes.DOOR, staff = true }) end
+	if lots then table.insert(s.todo, { models = D.people.ground, dist = 6, side = 1, lane = Scenes.DOOR, staff = true }) end
 	for i = 1, lots and PASSENGERS or 0 do
 		table.insert(s.todo, { models = { faces[(i - 1) % #faces + 1], D.people.tourist[1] }, dist = 3 + (i * 5) % 12 + math.random() * 2,
-			side = 1, lane = Scenes.DOOR + ((i * 3) % 7 - 3) * 2.4, pace = 1.1 + math.random() * 0.6 })
+			side = -1, lane = Scenes.DOOR + ((i * 3) % 7 - 3) * 2.4, pace = 1.1 + math.random() * 0.6 })
 	end
 	now = s
 	if gz and math.abs(gz - az) <= 12 then
-		s.request = W.spawn("ped", D.people.ground, gx, gy, gz + 1, hd - math.pi / 2, function(p)
+		s.request = W.spawn("ped", D.people.ground, gx, gy, gz + 1, hd + math.pi / 2, function(p)
 			s.request = nil
 			if not p then return end
 			if now ~= s or s.over or not W.valid(s.v) then W.delete(p, "ped") return end

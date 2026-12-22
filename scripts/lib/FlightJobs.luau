@@ -6,6 +6,7 @@ local D = require("FlightData")
 local R = require("FlightRules")
 local W = require("FlightWorld")
 local Runway = require("FlightRunway")
+local Guide = require("FlightGuide")
 local Escort = require("FlightEscort")
 local Departure = require("FlightDeparture")
 local Crowd = require("FlightCrowd")
@@ -160,7 +161,10 @@ return function(host)
 		guests_out(false)
 		if J.ac then
 			if J.def.kind == "plane" and W.valid(J.ac) then W.chop(J.ac, 1) end
-			if keep then W.release(J.ac) else W.delete(J.ac, "vehicle") end
+			if keep then
+				if J.ac == J.made and J.def.kind == "plane" then J.spent = J.spent or {} table.insert(J.spent, J.ac) end
+				W.release(J.ac)
+			else W.delete(J.ac, "vehicle") end
 		end
 		for _, k in ipairs({ "goal", "ac", "target" }) do host.unblip(k) end
 		for i = 1, 4 do for k = 1, 2 do host.unblip("foe" .. i .. "_" .. k) end end
@@ -317,6 +321,17 @@ return function(host)
 				if W.valid(g.ped) and W.sitting(g.ped, J.ac) then W.leave(g.ped, J.ac) end
 			end
 		end
+		-- a big jet on a small strip is worth something, unless it was slammed down
+		if leg.t == "land" and not leg.initial and J.flown and (J.score.landing or 1) >= 1 then
+			local label, points = Guide.short(Guide.field(leg), J.def)
+			if label then J.bonus(label, points) end
+			local roof, some, tight, more = Guide.roof(leg, J.def)
+			if roof then
+				local x, y, z = W.pos(J.ac)
+				local room = x and W.flat(x, y, z + 2, J.def.size + 2, 0.9)
+				J.bonus(room and roof or tight, room and some or more)
+			end
+		end
 		local aboard = #J.guests + #(J.cabin or {})
 		if leg.act == "deboard" and J.cabin then
 			local c = J.c
@@ -334,7 +349,8 @@ return function(host)
 		local role = leg.act == "deboard" and (J.c.patient and "emt" or client and aboard > 0 and aboard < 4 and (J.c.mode == "vip" and "assistant" or "valet")) or leg.act == "fuel" and #J.guests < 4 and "ground"
 		J.meet_line = leg.act == "deboard" and client and aboard > 0 and { client.label, client.bye } or nil
 		if role then
-			local x, y, z, h = Scenes.place(J.ac, J.def.size, role == "emt" and 14 or 10, 1, 0, false)
+			local side, door = Scenes.door(J.def, 1)
+			local x, y, z, h = Scenes.place(J.ac, J.def.size, role == "emt" and 14 or 10, side, door, false)
 			if x then
 				local c = J.c
 				table.insert(J.pending, W.spawn("ped", D.people[role], x, y, z + 1, h, function(p)
@@ -882,6 +898,7 @@ return function(host)
 				store.stands[saved_key] = { x = spot.x, y = spot.y, z = spot.z, h = spot.h or 0, aimed = true }
 				host.save()
 			end
+			J.made = h
 			got_aircraft(h, aircraft_def(W.model(h)) or first)
 			if after then after(h) end
 		end, spot.guard))
@@ -895,8 +912,26 @@ return function(host)
 		local x, y, z = W.pos(me)
 		if not x then return end
 		local def = D.aircraft[J.c.aircraft[1]]
+		-- the airfield you are at. A new aircraft in the middle of a job can come anywhere.
+		local field = J.c.start_kind == "field" and J.c.start or {}
+		if J.resume or J.moved then
+			field = {}
+			for _, f in ipairs(D.fields) do if Guide.inside(f, x, y, 150) then field = f break end end
+		end
 		local s = (store.stands or {})[stand_key(def)]
 		local open = false
+		-- one saved by an older version, off the airfield
+		if s and not Guide.inside(field, s.x, s.y, Guide.margin(field)) then s = nil end
+		-- the one you came in with is in the way of the next: it goes, unless somebody sits in it
+		for _, h in ipairs(J.spent or {}) do
+			local vx, vy = W.pos(h)
+			if vx and d2(vx, vy, x, y) < 450 and h ~= W.vehicle_of(me) and not W.driver(h) then
+				vise.log("flight_deck: clearing away the last aircraft")
+				W.own(h)
+				W.delete(h, "vehicle")
+			end
+		end
+		J.spent = nil
 		-- spots from before 0.8.1 were not lined up with anything: those are looked for again
 		for _, a in ipairs(store.avoid or {}) do if s and d2(a.x, a.y, s.x, s.y) < 12 then s = nil end end
 		if s and s.aimed and d2(x, y, s.x, s.y) < 110 and W.flat(s.x, s.y, s.z + 60, def.size, 1.2) then
@@ -909,8 +944,9 @@ return function(host)
 			bring(s, nil)
 			return
 		end
-		J.search = W.find_stand({ x = x, y = y, z = W.ground(x, y, z + 2) or z, size = def.size, run = def.run, reach = 270, hint = J.c.start.hint,
-			look = W.heading(W.vehicle_of(me) or me), mine = W.vehicle_of(me), band = 14, tol = pass == 2 and 1.5 or nil, first = open and s or nil, avoid = store.avoid })
+		J.search = W.find_stand({ x = x, y = y, z = W.ground(x, y, z + 2) or z, size = def.size, run = def.run, reach = 270, hint = field.hint,
+			mid = Guide.mid(field), lineup = Guide.lineup(field, x, y, def, rnd), places = Guide.places(field, x, y, def),
+			inside = field.runways and function(px, py) return Guide.inside(field, px, py, Guide.margin(field)) end or nil, look = W.heading(W.vehicle_of(me) or me), mine = W.vehicle_of(me), band = 14, tol = pass == 2 and 1.5 or nil, first = open and s or nil, avoid = store.avoid })
 		J.search_def, J.search_pass, J.search_again, J.search_at = def, pass or 1, again or 0, { x = x, y = y }
 	end
 
@@ -1023,8 +1059,9 @@ return function(host)
 			if s.step(3) then
 				J.search, J.bar = nil, nil
 				local b, def = s.best, J.search_def
-				local tight = b and b.run < def.run * 0.45
-				if b and (not tight or J.search_pass == 2 and s.swept > 0 and b.run >= 40) then
+				local tight = b and not b.on_runway and b.run < def.run * 0.45
+				if b and b.on_runway and b.on_runway < def.run * 0.7 then host.note("Short strip: about " .. host.dist(b.on_runway) .. ". Use full power and all of it.") end
+				if b and (not tight or J.search_pass == 2 and s.swept > 0 and b.run >= 20) then
 					if tight then host.note("Tight spot. Taxi to the runway before you take off.") end
 					vise.log(string.format("flight_deck: spot found, %.0f m clear, pass %d", b.run, J.search_pass))
 					bring(b, not J.moved and stand_key(def) or nil)
@@ -1757,6 +1794,7 @@ return function(host)
 	function J.view()
 		if J.phase == "idle" or not J.c then return nil end
 		local c, v = J.c, {}
+		if set.guide then v.guide = Guide.view(J) end
 		v.title = c.title
 		if J.departure and J.departure.step == "brief" then v.brief = J.departure.brief end
 		v.line = J.flash and J.flash[1] or J.line

@@ -156,7 +156,8 @@ function X.ground(J, d, dt)
 		g.step, g.left, g.total = "hold", g.hold or 0, math.max(1, g.hold or 0)
 		if g.left > 0 then R.overtime(J.c, g.left) end
 		if g.person and s.person and #J.guests < 4 then
-			local x, y, z, h = Scenes.place(d.v, J.def.size, s.person == "assistant" and 16 or 11, 1, 0, J.def.big)
+			local side, door = Scenes.door(J.def, 1)
+			local x, y, z, h = Scenes.place(d.v, J.def.size, s.person == "assistant" and 16 or 11, side, door, J.def.big)
 			if x then
 				table.insert(d.requests, W.spawn("ped", D.people[s.person], x, y, z + 1, h, function(p)
 					if not p then return end

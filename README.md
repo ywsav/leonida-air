@@ -24,7 +24,7 @@
 </p>
 
 > [!WARNING]
-> **Pre-release.** Cargo, private charter, airline and air cargo escort contracts have been flown from start to payday in the game. The other contracts have only been tested in a simulator so far. Keep a save you can go back to.
+> **Pre-release.** Cargo, private charter, VIP helicopter, airline and air cargo escort contracts have been flown from start to payday in the game. The other contracts have only been tested in a simulator so far. Keep a save you can go back to.
 
 <img src="docs/img/departures.png" alt="Departures board listing nine contracts: Commercial Airline, VIP Helicopter, Private Jet Charter, Military Escort, Cargo and Smuggling, Medevac, Storm Recon, Sky Tour and Fly as a Passenger" width="100%">
 

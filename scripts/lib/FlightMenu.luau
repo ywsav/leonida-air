@@ -72,6 +72,12 @@ return function(UI, J, H, host)
 			local how = freight and Goods.RISK[c.load.risk] or c.client and (c.load.wants == "fast" and "In a hurry" or "Likes it smooth")
 			if how then table.insert(rows, row(freight and "Risk" or "Mood", how)) end
 		end
+		if c.sky then
+			local s, n = D.find(D.sky, c.sky), 0
+			for _, w in ipairs(s.waves) do n = n + w[1] end
+			table.insert(rows, row("Enemy aircraft", tostring(n)))
+			table.insert(rows, row("Your wing", s.wings and s.wings .. (s.wings == 1 and " jet" or " jets") or "Nobody"))
+		end
 		if c.mode == "airline" or c.mode == "passenger" then table.insert(rows, row("At the runway", "Line up on foot")) end
 		if not busy and store.last_mode == c.mode and c.mode ~= "passenger" then
 			table.insert(rows, row("Same job again", math.floor(R.repeat_cut((store.streak or 0) + 1) * 100 + 0.5) .. "% less"))
@@ -107,7 +113,8 @@ return function(UI, J, H, host)
 			table.insert(rows, row(#from + #away + #sky <= ROOM and from .. away or from, sky))
 			local _, worth = bonus(c)
 			local extra = worth and worth .. " bonus" or nil
-			local who = "   " .. (c.load and c.load.label or c.ticket and "Sit back and relax" or c.pax > 0 and c.pax .. " passengers" or "Sensors aboard")
+			local dog = c.sky and D.find(D.sky, c.sky)
+			local who = "   " .. (dog and (dog.wings and "You and " .. dog.wings .. (dog.wings == 1 and " wingman" or " wingmen") or "On your own") or c.load and c.load.label or c.ticket and "Sit back and relax" or c.pax > 0 and c.pax .. " passengers" or "Sensors aboard")
 			local mood = c.client and (c.load.wants == "fast" and ", in a hurry" or ", smooth ride") or ""
 			table.insert(rows, row(#who + #mood + #(extra or "") <= ROOM and who .. mood or who, extra))
 			if i < #list then table.insert(rows, UI.info("")) end
@@ -161,6 +168,7 @@ return function(UI, J, H, host)
 		UI.choice("Airliner", { "Four Engines", "Two Engines", "Mix" }, index({ "big", "small", "any" }, set.jumbo, 1), save_and(function(_, i) set.jumbo = ({ "big", "small", "any" })[i] end)),
 		UI.toggle("Fly With Your Partner", set.crew, save_and(function(on) set.crew = on later(host.wardrobe.refresh) end)),
 		UI.choice("Escort Crew Member", { "Always", "When Alone", "Off" }, index({ "always", "alone", "off" }, set.wingman, 1), save_and(function(_, i) set.wingman = ({ "always", "alone", "off" })[i] end)),
+		UI.choice("Enemy Pilots", { "Easy", "Normal", "Ace" }, index({ "easy", "normal", "ace" }, set.enemies, 2), save_and(function(_, i) set.enemies = ({ "easy", "normal", "ace" })[i] end)),
 		UI.toggle("Metric Units", set.metric, save_and(function(on) set.metric = on end)),
 		UI.toggle("Landing and Altitude Guide", set.guide, save_and(function(on) set.guide = on end)),
 		UI.toggle("Flight Strip", set.hud, save_and(function(on) set.hud = on end)),

@@ -54,6 +54,7 @@ end
 
 local function weather_for(mode, rnd)
 	if mode == "storm" then return rnd() < 0.35 and "hurricane" or "storm" end
+	if mode == "sky" then return rnd() < 0.6 and "fair" or "cloudy" end
 	local p = rnd()
 	if p < 0.45 then return "fair" elseif p < 0.68 then return "cloudy" elseif p < 0.86 then return "rain"
 	elseif p < 0.94 then return "fog" end
@@ -82,6 +83,7 @@ local TERMS = {
 	vip = { rate = 310, comfort = 1.0, events = { "chop", "plans", "birds" }, n = 1 },
 	charter = { rate = 310, comfort = 0.8, events = { "chop", "plans", "medical", "gear", "hold" }, n = 2 },
 	escort = { rate = 365, comfort = 0, events = {}, n = 0 },
+	sky = { rate = 390, comfort = 0, events = {}, n = 0 },
 	cargo = { rate = 265, comfort = 0.2, events = { "chop", "birds" }, n = 1 },
 	medevac = { rate = 335, comfort = 0.6, events = { "chop" }, n = 1 },
 	storm = { rate = 320, comfort = 0, events = {}, n = 0 },
@@ -189,6 +191,24 @@ function R.contract(mode, x, y, rnd, opts)
 			c.title = (p == "boat" and "Boat to " or "Convoy to ") .. route.to.name
 		end
 		c.waves = 2 + math.floor(rnd() * 2)
+	elseif mode == "sky" then
+		field = starts(D.aircraft.lazer.run)[1]
+		if not field then return nil end
+		local s = opts.sky and D.find(D.sky, opts.sky) or R.pick(D.sky, rnd)
+		-- over another airfield, a few minutes away. The base that gets attacked is the real one if it is in reach.
+		local there = filter(D.fields, function(f) local k = km(f, field) return f ~= field and k > 2.6 and k < 7.5 end)
+		if #there == 0 then there = R.nearest(D.fields, field.x, field.y, 3, function(f) return f ~= field end) end
+		local at = R.pick(there, rnd)
+		for _, f in ipairs(there) do if s.post and f.military then at = f end end
+		if not at then return nil end
+		c.start, c.start_kind = field, "field"
+		c.sky, c.arena = s.id, { x = at.x, y = at.y, z = at.z, name = at.name }
+		c.aircraft = { "lazer" }
+		c.legs = {
+			{ t = "fly", name = at.name, x = at.x, y = at.y, z = at.z, r = 1500, min_agl = 110, say = "Head for " .. at.name .. ". Stay above " .. "the trees." },
+			{ t = "sky", name = s.name, x = at.x, y = at.y, z = at.z, r = 0 },
+		}
+		c.title = s.name .. (s.post and " at " or " near ") .. at.name
 	elseif mode == "cargo" then
 		local from = R.pick(near, rnd)
 		c.low = rnd() < 0.45
@@ -255,10 +275,12 @@ function R.contract(mode, x, y, rnd, opts)
 	local t = TERMS[mode]
 	local ac = D.aircraft[c.aircraft[1]]
 	c.budget = math.floor(c.km * 1000 / (ac.speed * 0.62) + 90 * #c.legs + 60)
+	local s = c.sky and D.find(D.sky, c.sky)
+	if s then c.budget = c.budget + s.secs end
 	-- What is aboard sets the rest of the price: value and danger, never a jackpot.
 	local worth = Goods.assign(c, rnd, opts.load)
 	if c.load and c.load.rush then c.budget = math.floor(c.budget * c.load.rush) end
-	local risk = (c.low and 1.2 or 1) * worth * ((c.weather == "storm" or c.weather == "hurricane") and 1.15 or 1)
+	local risk = (c.low and 1.2 or 1) * (s and s.worth or 1) * worth * ((c.weather == "storm" or c.weather == "hurricane") and 1.15 or 1)
 	c.pay = math.floor(t.rate * c.budget / 60 / (c.load and c.load.rush or 1) * risk / 10) * 10
 	return c
 end
@@ -345,7 +367,7 @@ function R.settle(c, s, mult, rank, streak)
 		elseif f > 1.25 then add("Late", -c.pay * math.min(0.3, (f - 1.25) * 0.4)) end
 	end
 	if s.health and s.health < 0.95 then add("Repairs", -c.pay * 0.5 * (1 - s.health)) end
-	if s.hull then add("Escort condition", c.pay * (s.hull - 0.6) * 0.5) end
+	if s.hull then add(c.sky and "Jet condition" or "Escort condition", c.pay * (s.hull - 0.6) * 0.5) end
 	if s.heat and s.heat > 0.5 then add("Radar heat", -c.pay * (s.heat - 0.5) * 0.6) end
 	local top, floor = math.floor(c.pay * R.BEST), math.floor(c.pay * R.WORST)
 	if pay > top then add("Pay limit", top - pay) elseif pay < floor then add("Guaranteed pay", floor - pay) end

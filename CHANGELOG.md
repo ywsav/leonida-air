@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.0 - unreleased, being tested in the game
+
+### Added
+- **Sky Dominion: dogfights in a fighter jet.** A new kind of contract with six missions. You take off from an airfield, fly to the fight, win it, and land again to get paid.
+  - Lone Wolf: five bandits in three waves, and nobody but you.
+  - Wingmen: you and two others against six.
+  - Five on Five: exactly that.
+  - Hijack: shoot down the fighters around a hijacked airliner, then fly beside it until it gives up. Don't hit the airliner.
+  - Base Defense: jets and helicopters are strafing an airfield. Get them off it.
+  - Clear Skies: bandits are harassing an airliner. Draw them off.
+- Enemy pilots that chase, lead their shots, break when you get behind them, and make mistakes. They fly about as fast as you do, and no more than two go for you at once. **Settings > Enemy Pilots** has Easy, Normal and Ace.
+- A radar above the flight card: bandits red, your wing green, with the clock direction, distance, missile lock, and a warning that says which way to break when somebody is behind you.
+- Hold a bandit in front of you until it says LOCKED, then hold **Y** or **D-pad Right** to fire a missile. Your jet's own guns and missiles count as well.
+- **Your partner gets a jet too.** If the fighter has no seat for Jason or Lucia, they join you in the air in their own, in Sky Dominion and on air cargo escorts, and go after attackers.
+- Pilot Terms explains Bandit, Lock and Break.
+
 ## 0.8.8 - 2026-12-22
 
 ### Added

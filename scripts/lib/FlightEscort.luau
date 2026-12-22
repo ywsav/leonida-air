@@ -474,6 +474,17 @@ local function cover(J, e, dt)
 	end
 end
 
+-- A partner in a jet of their own scored a hit.
+function E.hit(J, e, f, who)
+	if J.escort ~= e or f.state ~= "in" or f.blown then return end
+	f.hits, f.by = f.hits + 1, who
+	if f.hits >= HITS then
+		vise.log("flight_deck: " .. f.key .. " shot down by " .. who)
+		W.explode(f.v)
+		f.blown = true
+	else W.set_engine_health(f.v, f.hits == 1 and 0.6 or 0.35) end
+end
+
 -- Steers a plane or boat along a straight line when its pilot does not.
 local function rails(e, dt)
 	local x, y, z = W.pos(e.v)

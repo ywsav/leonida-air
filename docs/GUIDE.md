@@ -13,7 +13,7 @@ You change into a pilot uniform a few seconds after accepting a contract, and ba
 | Try It On | Puts My Uniform on right now, no contract needed |
 | Back to My Own Clothes | Changes you back |
 
-**Match the Contract** goes by the job, then by where it starts: suits downtown, whites at the beach and in the Keys, bush gear upcountry, a flight suit for escorts, coast guard for storms and a medic uniform for medevac. Where two fit, they take turns. Passenger trips always keep your own clothes.
+**Match the Contract** goes by the job, then by where it starts: suits downtown, whites at the beach and in the Keys, bush gear upcountry, a flight suit for escorts and dogfights, coast guard for storms and a medic uniform for medevac. Where two fit, they take turns. Passenger trips always keep your own clothes.
 
 How it works: a character who wears that uniform is created behind you, hidden, and removed once their clothes are copied. Your head, hair and body stay yours. Clothes come from the game, so the exact shirt or hat can vary. The game has no female airline or navy pilot, so Lucia wears the yacht captain and coast guard uniforms for those. If you save while in uniform, the mod tries to change you back on the next load; if it can't, use any wardrobe.
 
@@ -169,6 +169,29 @@ Attackers come in waves: helicopters everywhere, and gun boats and jet skis when
 
 There are three ways to deal with one: shoot it down, stay close until it breaks off, or let your crew do it. Your partner and the escort crew member fire when an attacker is within about 220 m, ahead or beside you, with nothing in between. Three hits finish it.
 
+## Sky Dominion
+
+Dogfights in the Lazer. Take off, fly to the fight, win it, and land at the nearest field to get paid.
+
+| Mission | Against you | With you |
+| --- | --- | --- |
+| Lone Wolf | 5 jets in three waves, the last one an ace | Nobody |
+| Wingmen | 6 jets in two waves | 2 wingmen |
+| Five on Five | 5 jets | 4 wingmen |
+| Hijack | 4 jets around a hijacked airliner | 1 wingman |
+| Base Defense | 6 aircraft, some of them helicopters | 1 wingman |
+| Clear Skies | 4 jets harassing an airliner | 1 wingman |
+
+**Finding them.** The panel above the flight card turns into a radar with your nose up: bandits are red, your wing is green, an airliner is amber. It also gives the closest one as a clock direction, with 12 straight ahead.
+
+**Hitting them.** Keep a bandit in front of you for about a second and a half. When it says LOCKED, hold **Y** or **D-pad Right** to fire. You carry six missiles and get a new one every 14 seconds. A pilot who is turning hard can dodge one, so shoot from behind. The jet's own guns and missiles work too.
+
+**Staying alive.** The bar shows your jet. When it says somebody is on your tail, turn hard toward the side it names: they can hardly hit you while you do. At zero the contract is over, but you can still try to land.
+
+**Your partner.** A fighter has one seat, so Jason or Lucia takes another jet and joins you in the air. They do the same on air cargo escorts. The one you see on the ground stays there, safe.
+
+Leaving the area gives you 30 seconds to come back. **Settings > Enemy Pilots** makes them easier or harder.
+
 ## Rooftop pickups
 
 - Take the elevator from the street, or get to the roof your own way.
@@ -218,6 +241,7 @@ If the automatic parking search for a smaller aircraft fails, stand near a clear
 
 | Job | Per minute |
 | --- | --- |
+| Sky Dominion | $390, times 1 to 1.3 by mission |
 | Military Escort | $365 |
 | Commercial Airline, Medevac | $335 |
 | Storm Recon | $320 |
@@ -250,6 +274,7 @@ During a contract you can't get stars at an airfield, in the air or around your 
 | Contracts Set the Weather | On or off |
 | In-Flight Events | None, Normal or Busy |
 | Delays and Diversions | Off, Sometimes or Often |
+| Enemy Pilots | Easy, Normal or Ace, in Sky Dominion |
 | Escort Crew Member | A crew member rides along on escorts: Always, When Alone or Off |
 | Set Waypoints | Every Stop, To My Aircraft or Off |
 | Airliner Boarding Crowds | Extra people around a big airliner while it boards |

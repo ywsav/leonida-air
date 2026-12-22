@@ -160,7 +160,36 @@ return function(UI, set)
 		Draw.rect(x, y, 4, GH, AMBER)
 		local bx, by, tx, tw = x + 14, y + 8, x + 122, W0 - 138
 		Draw.rect(bx, by, SCOPE, SCOPE, { 255, 255, 255, 0.07 })
-		if g.land then
+		if g.sky then
+			-- radar: you in the middle, nose up
+			local cx, cy = bx + SCOPE / 2, by + SCOPE / 2
+			local m = math.max(0.01, math.sqrt(g.me.dx ^ 2 + g.me.dy ^ 2))
+			local fx, fy = g.me.dx / m, g.me.dy / m
+			Draw.rect(cx - 0.5, by + 4, 1, SCOPE - 8, TRACK)
+			Draw.rect(bx + 4, cy - 0.5, SCOPE - 8, 1, TRACK)
+			for _, o in ipairs(g.dots) do
+				local dx, dy = o.x - g.me.x, o.y - g.me.y
+				local rx, ry = dx * fy - dy * fx, dx * fx + dy * fy
+				local n = math.max(1, math.sqrt(rx * rx + ry * ry))
+				-- closer ones get more room
+				local k = math.min(1, math.sqrt(n / 2400)) * (SCOPE / 2 - 5) / n
+				local px, py = cx + rx * k, cy - ry * k
+				local s = o.mark and 8 or 6
+				Draw.rect(px - s / 2, py - s / 2, s, s, o.side == "foe" and RED or o.side == "friend" and GREEN or AMBER)
+			end
+			Draw.rect(cx - 1.5, cy - 5, 3, 11, WHITE)
+			Draw.rect(cx - 5, cy - 1, 10, 3, WHITE)
+			local say, c = "Look for them", WHITE
+			if g.tail then say = "Wingman with you"
+			elseif g.shot then say, c = "Missile away", AMBER
+			elseif g.target then
+				if g.lock >= 1 then say, c = g.missiles > 0 and "LOCKED" or "Locked, no missiles", GREEN else say, c = "Locking " .. math.floor(g.lock * 100) .. "%", AMBER end
+			elseif g.clock then say = "Bandit at " .. g.clock .. " o'clock" end
+			text(say, tx, y + 7, 22, c, nil, tw, true)
+			if g.n then text(H.dist(g.n) .. (g.up > 60 and ", above you" or g.up < -60 and ", below you" or ", level"), tx, y + 34, 18, DIM, nil, tw) end
+			if not g.tail then text("Missiles " .. g.missiles, tx, y + 57, 18, g.missiles > 0 and DIM or RED, nil, tw) end
+			if g.tailed then text("On your tail! Break " .. g.tailed.side, tx, y + 80, 18, RED, nil, tw) end
+		elseif g.land then
 			local n = math.max(0.01, math.sqrt(g.fx ^ 2 + g.fy ^ 2))
 			local fx, fy, w = g.fx / n, g.fy / n, g.w
 			-- metres to the right of the nose and ahead of it, then sized so that the whole way in fits

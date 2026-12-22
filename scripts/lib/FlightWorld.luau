@@ -811,6 +811,25 @@ function W.drive(ped, v, x, y, z, speed)
 	call("TASK::TASK_VEHICLE_DRIVE_TO_COORD", "h,h,v3,f32,i32,u64,i32,f32,f32->", ped, v, x, y, z, speed, 1, 0, FLAGS, 8, -1)
 end
 function W.shove(v, speed) call("VEHICLE::SET_VEHICLE_FORWARD_SPEED", "h,f32,b->", v, speed, false) end
+-- Holds an aircraft at an attitude and a velocity, frame by frame. Setting the rotation stops it, so the velocity always
+-- comes second. Radians: pitch up, bank to the right, heading.
+function W.fly(v, pitch, roll, h, vx, vy, vz)
+	call("ENTITY::SET_ENTITY_ROTATION", "h,v3,i32,b->", v, pitch, roll, h, 2, false)
+	call("ENTITY::SET_ENTITY_VELOCITY", "h,v3->", v, vx, vy, vz)
+end
+function W.lockable(v) call("VEHICLE::SET_VEHICLE_ALLOW_HOMING_MISSLE_LOCKON", "h,b->", v, true) end
+-- Gives a pilot somewhere to go, so that the game keeps the engine and the controls busy while W.fly does the flying.
+function W.busy_pilot(ped, v, x, y, z, speed)
+	if call("VEHICLE::IS_THIS_MODEL_A_HELI", "u64->b", W.model(v)) == true then
+		W.rotors(v)
+		W.fly_heli(ped, v, x, y, z, speed)
+	else W.fly_plane(ped, v, x, y, z, speed) end
+end
+-- A shot to look at. It belongs to nobody (the game doesn't fire one that belongs to a character) and hurts nobody.
+local TRACER = 0x5875B5DC
+function W.tracer(x1, y1, z1, x2, y2, z2)
+	call("MISC::SHOOT_SINGLE_BULLET_BETWEEN_COORDS", "v3,v3,i32,b,u32,h,b,f32,b->", x1, y1, z1, x2, y2, z2, 0, true, TRACER, NONE, true, 900, false)
+end
 function W.rotors(v) call("VEHICLE::SET_HELI_BLADES_FULL_SPEED", "h->", v) end
 function W.gear_up(v) call("VEHICLE::CONTROL_LANDING_GEAR", "h,i32->", v, 1) end
 function W.chop(v, f) call("VEHICLE::SET_PLANE_TURBULENCE_MULTIPLIER", "h,f32,b->", v, f, false) end

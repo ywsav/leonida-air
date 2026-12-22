@@ -5,7 +5,7 @@
 -- `sure = false` marks a place those lists call unconfirmed.
 local D = {}
 
-D.VERSION = "0.8.8"
+D.VERSION = "0.9.0"
 
 -- size: footprint radius in metres kept clear around the aircraft. run: metres of clear strip it wants ahead.
 -- speed: cruise m/s used for time budgets and AI pilots.
@@ -163,11 +163,30 @@ D.modes = {
 	{ id = "vip", name = "VIP Helicopter", desc = "Private pick-ups from rooftops across Vice City." },
 	{ id = "charter", name = "Private Jet Charter", desc = "Business jets, demanding clients, plans that change mid-air." },
 	{ id = "escort", name = "Military Escort", desc = "Keep a cargo plane, a boat or a road convoy alive until it gets there." },
+	{ id = "sky", name = "Sky Dominion", desc = "Dogfights in a fighter jet: alone, with wingmen, or five against five." },
 	{ id = "cargo", name = "Cargo & Smuggling", desc = "Honest freight, or a low run under the radar for a lot more." },
 	{ id = "medevac", name = "Medevac", desc = "Reach the casualty, then the hospital, fast and smooth." },
 	{ id = "storm", name = "Storm Recon", desc = "Fly instruments through a storm front, one sensor point at a time." },
 	{ id = "tour", name = "Sky Tour", desc = "Show tourists the sights. Slow, low and level." },
 	{ id = "passenger", name = "Fly as a Passenger", desc = "Buy a ticket, sit back, and get off at another airport." },
+}
+
+-- Sky Dominion. waves: { how many, skill 0 to 1, how many of them are helicopters }. wings: who flies with you.
+-- post: they came for the airfield below. guest: an airliner in the middle of it; taken: by hijackers.
+D.sky = {
+	{ id = "wolf", name = "Lone Wolf", worth = 1, secs = 210, waves = { { 2, 0.35 }, { 2, 0.45 }, { 1, 0.75 } },
+		brief = "Two bandits on patrol. You're alone up there. Get behind them.", won = "Sky's clear. That was all you. Come home." },
+	{ id = "wing", name = "Wingmen", worth = 1.1, secs = 200, wings = 2, waves = { { 3, 0.4 }, { 3, 0.55 } },
+		brief = "Bandits ahead. Your wingmen will pick their own. Good hunting.", won = "That's the last of them. Bring your wing home." },
+	{ id = "five", name = "Five on Five", worth = 1.3, secs = 260, wings = 4, waves = { { 5, 0.5 } },
+		brief = "Five of them, five of you. Whoever owns the sky goes home.", won = "The sky is ours. Outstanding work." },
+	{ id = "hijack", name = "Hijack", worth = 1.25, secs = 220, wings = 1, taken = true, guest = "Airliner", waves = { { 2, 0.45 }, { 2, 0.6 } },
+		brief = "Hijackers have an airliner, with fighters guarding it. Take the fighters. Do not hit the airliner!",
+		won = "They're giving up. The airliner will follow our tanker in.", lost = "The airliner was shot down." },
+	{ id = "base", name = "Base Defense", worth = 1.2, secs = 230, wings = 1, post = true, waves = { { 3, 0.35, 2 }, { 3, 0.5, 1 } },
+		brief = "They're strafing the field. Jets and helicopters. Get them off it!", won = "They're gone. The base owes you one.", lost = "The airfield took too much damage." },
+	{ id = "clear", name = "Clear Skies", worth = 1.15, secs = 200, wings = 1, guest = "Airliner", waves = { { 2, 0.4 }, { 2, 0.5 } },
+		brief = "Bandits are harassing an airliner. Draw them off and take them down.", won = "The airliner is safe. They'll be talking about you on board.", lost = "The airliner was shot down." },
 }
 
 -- Uniforms. m, f: a character of the game who wears it, for Jason and for Lucia.
@@ -190,6 +209,7 @@ D.dress = {
 	cargo = { country = { "bush" }, any = { "bush", "school" } },
 	tour = { country = { "bush", "school" }, keys = { "island" }, beach = { "island", "school" }, any = { "school" } },
 	escort = { any = { "navy" } },
+	sky = { any = { "navy" } },
 	storm = { any = { "coast" } },
 	medevac = { any = { "medic" } },
 }

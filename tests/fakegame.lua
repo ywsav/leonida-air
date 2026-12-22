@@ -138,6 +138,10 @@ N["MAP::SET_WAYPOINT_OFF"] = function() G.way = nil end
 N["HUD::_SET_NEW_WAYPOINT_AT_COORD"] = function(x, y) G.way = { x, y } end
 N["PED::SET_PED_KEEP_TASK"] = function() end
 local function fly(p, v, _, _, x, y, z, m, sp) if G.opts.dumb_ai then return end E(v).goal = { x, y, z, sp } end
+-- as in the game: turning it this way stops it
+N["ENTITY::SET_ENTITY_ROTATION"] = function(v, p, r, h, o, b) assert(o == 2 and b == false and p == p and r == r and h == h and math.abs(p) < 1.6 and math.abs(r) < 3.2) local e = E(v) e.pitch, e.roll, e.h = math.deg(p), math.deg(r), h e.vx, e.vy, e.vz = 0, 0, 0 G.turned = (G.turned or 0) + 1 end
+N["MISC::SHOOT_SINGLE_BULLET_BETWEEN_COORDS"] = function(x1, y1, z1, x2, y2, z2, dmg, _, w, owner) assert(dmg == 0 and w > 0 and owner == NONE) G.tracers = (G.tracers or 0) + 1 end
+N["VEHICLE::SET_VEHICLE_ALLOW_HOMING_MISSLE_LOCKON"] = function(v, on) assert(on) E(v) end
 N["TASK::TASK_PLANE_MISSION"], N["TASK::TASK_HELI_MISSION"], N["TASK::TASK_BOAT_MISSION"] = fly, fly, fly
 N["TASK::TASK_VEHICLE_DRIVE_TO_COORD"] = function(p, v, x, y, z, sp) if G.opts.dumb_ai then return end E(v).goal = { x, y, z, sp } end
 N["WEAPON::_GIVE_WEAPON_COLLECTION_TO_PED"] = function(p) E(p).gun = true end

@@ -268,6 +268,7 @@ function G.cruise(c)
 		if c.escort == "plane" then return 260, 500, "Level with the plane" end
 		return 60, 180, "Low, close to them"
 	end
+	if c.sky then return 350, 900, "Height is your friend" end
 	if c.mode == "tour" then return 120, 250, "Low, for the view" end
 	if kind == "heli" then
 		if fog then return 250, 420, "Above the fog" end
@@ -325,7 +326,7 @@ function G.view(J)
 	end
 	J.guide_plan = nil
 	-- low jobs, sights and marked points say themselves how high to be; close to a landing it is over
-	if leg.t == "escort" and J.c.escort ~= "plane" then return nil end
+	if leg.t == "sky" or leg.t == "escort" and J.c.escort ~= "plane" then return nil end
 	if leg.max_agl or leg.min_agl or leg.initial then return nil end
 	if (J.dist or 1e9) < (J.def.kind == "heli" and 900 or 1500) then return nil end
 	if J.guide_for ~= J.c then

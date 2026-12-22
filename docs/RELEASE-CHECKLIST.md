@@ -12,6 +12,7 @@
 - [x] Escort: plane
 - [x] Escort: boat (0.8.6)
 - [ ] Escort: convoy
+- [ ] Sky Dominion: each of the six missions, and a partner in their own jet
 - [ ] Jumbo take-off and landing at both airports
 - [ ] Fly as a Passenger, to arrival
 - [ ] Cancel and reload in the middle of a contract

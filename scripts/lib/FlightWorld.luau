@@ -390,6 +390,15 @@ function W.clear_line(x1, y1, z1, x2, y2, z2, skip, flags)
 	local state = call("SHAPETEST::GET_SHAPE_TEST_RESULT", "i32,buf,buf,buf,buf,b->u32", id, hit, ea, eb, ec, false)
 	return state == 2 and buffer.readu8(hit, 0) == 0
 end
+-- Everything there is, signs and lamps included: 19 (map, vehicles, objects) goes straight through airport signs.
+-- Used above knee height only, where grass doesn't count.
+local ALL = -1
+local function free_line(x1, y1, z1, x2, y2, z2)
+	local me = W.player()
+	return W.clear_line(x1, y1, z1, x2, y2, z2, me and W.vehicle_of(me) or me, ALL)
+end
+-- Things known to stand somewhere, whatever the checks say: { x, y }.
+W.known = {}
 function W.load_ground(x, y, z) call("STREAMING::REQUEST_COLLISION_AT_COORD", "v3->", x, y, z) end
 local node, node_h = buffer.create(16), buffer.create(16)
 function W.road(x, y, z)
@@ -424,13 +433,14 @@ end
 -- wide: how far the rotor or wings reach, when that is more than the patch it stands on.
 function W.open_space(x, y, z, size, wide)
 	local r = (wide or size) + 2
-	if not W.clear_line(x, y, z + 25, x, y, z + 0.5) then return false end
+	for _, k in ipairs(W.known) do if (k.x - x) ^ 2 + (k.y - y) ^ 2 < (size + 3) ^ 2 then return false end end
+	if not free_line(x, y, z + 25, x, y, z + 0.9) then return false end
 	for i = 0, 7 do
 		local a = i * math.pi / 4
 		local c, s = math.cos(a), math.sin(a)
-		if not W.clear_line(x, y, z + 3.2, x + c * r, y + s * r, z + 3.2) then return false end
-		if not W.clear_line(x, y, z + 1.2, x + c * size * 0.8, y + s * size * 0.8, z + 1.2) then return false end
-		if i % 2 == 0 and not W.clear_line(x + c * size * 0.6, y + s * size * 0.6, z + 25, x + c * size * 0.6, y + s * size * 0.6, z + 0.6) then return false end
+		if not free_line(x, y, z + 3.2, x + c * r, y + s * r, z + 3.2) then return false end
+		if not free_line(x, y, z + 1.1, x + c * size * 0.8, y + s * size * 0.8, z + 1.1) then return false end
+		if i % 2 == 0 and not free_line(x + c * size * 0.6, y + s * size * 0.6, z + 25, x + c * size * 0.6, y + s * size * 0.6, z + 0.9) then return false end
 	end
 	return true
 end
@@ -473,7 +483,7 @@ function W.sweep(x, y, h, z, size, length)
 			local o = -wing + i * wing * 2 / lanes
 			local px, py = x + fx * d + rx * o, y + fy * d + ry * o
 			local gz = W.ground(px, py, (s.z or z) + 4)
-			out[i] = gz and { px, py, gz + 0.55 } or false
+			out[i] = gz and { px, py, gz + 0.9 } or false
 		end
 		local mid = out[math.floor(lanes / 2)]
 		if mid then s.z = mid[3] end
@@ -482,9 +492,13 @@ function W.sweep(x, y, h, z, size, length)
 	function s.step()
 		if not s.prev then s.prev = row(s.d) end
 		local next = row(s.d + 15)
+		for _, k in ipairs(W.known) do
+			local ahead, side = (k.x - x) * fx + (k.y - y) * fy, (k.x - x) * rx + (k.y - y) * ry
+			if ahead > s.d - 3 and ahead < s.d + 15 and math.abs(side) < wing + 3 then return false, s.d end
+		end
 		for i = 0, lanes do
 			local a, b = s.prev[i], next[i]
-			if not a or not b or not W.clear_line(a[1], a[2], a[3], b[1], b[2], b[3]) then return false, s.d end
+			if not a or not b or not free_line(a[1], a[2], a[3], b[1], b[2], b[3]) then return false, s.d end
 		end
 		s.prev, s.d = next, s.d + 15
 		if s.d >= length then return true, s.d end
@@ -515,10 +529,10 @@ function W.find_stand(o)
 			for k = 0, 11 do
 				local a = k * math.pi / 6 + r * 0.01
 				local c = { x = o.x + math.cos(a) * r, y = o.y + math.sin(a) * r, r = r }
-				-- close by and where the player is looking comes first; near a known runway beats both
+				-- close by and where the player is looking comes first; a known runway only tips the balance
 				c.cost = r
 				if o.look then c.cost = r * (1 - 0.4 * (-math.sin(o.look) * math.cos(a) + math.cos(o.look) * math.sin(a))) end
-				if o.hint then c.cost = c.cost * 0.4 + math.sqrt((c.x - o.hint.x) ^ 2 + (c.y - o.hint.y) ^ 2) end
+				if o.hint then c.cost = c.cost + 0.1 * math.sqrt((c.x - o.hint.x) ^ 2 + (c.y - o.hint.y) ^ 2) end
 				table.insert(s.cands, c)
 			end
 		end
@@ -582,7 +596,7 @@ function W.find_stand(o)
 							end
 							if not busy then
 								budget = budget - 1.5
-								if o.avoid then for _, a in ipairs(o.avoid) do if (a.x - c.x) ^ 2 + (a.y - c.y) ^ 2 < 64 then busy = true end end end
+								if o.avoid then for _, a in ipairs(o.avoid) do if (a.x - c.x) ^ 2 + (a.y - c.y) ^ 2 < 144 then busy = true end end end
 								if not busy and o.wide ~= 0 and not W.open_space(c.x, c.y, z, o.size, o.wide) then
 									busy = true
 									s.why.blocked = s.why.blocked + 1
@@ -710,6 +724,15 @@ function W.shield(on)
 	shielded, cap = nil, nil
 end
 function W.shielded() return shielded ~= nil end
+-- Guards and staff at an airfield take no notice of the player: no suspicion, no trespass, nobody raising the alarm.
+local unseen = nil
+function W.unseen(on)
+	local me = on and W.player() or nil
+	if me == unseen then return end
+	if unseen and W.valid(unseen) then call("PLAYER::SET_EVERYONE_IGNORE_PLAYER", "h,b->", unseen, false) end
+	if me then call("PLAYER::SET_EVERYONE_IGNORE_PLAYER", "h,b->", me, true) end
+	unseen = me
+end
 -- After a crash or reload in mid-contract: put back a cap that was never returned.
 function W.restore_cap(old)
 	if call("PLAYER::GET_MAX_WANTED_LEVEL", "->i32") == 0 then call("PLAYER::SET_MAX_WANTED_LEVEL", "i32->", old) end

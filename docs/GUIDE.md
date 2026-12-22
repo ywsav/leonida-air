@@ -114,6 +114,13 @@ Taking off during a ground delay costs you a little.
 - Getting into any helicopter yourself starts the job with it. If you aren't on the roof yet, land there first.
 - If a roof has no room, the pickup moves to the nearest other one.
 
+## Away from your aircraft
+
+- **Waiting for you, a short walk off:** hold the action button for **Get a ride to it**.
+- **Waiting for you, very far off:** **Bring one here instead**. You fly to the pickup first.
+- **In the middle of a contract:** **Bring me a new aircraft** appears once you're well away from yours. You carry on with the same leg, and your passengers come along. A jumbo has to be lined up again from the start.
+- **Badly placed:** **Airfield Tools > Move My Aircraft**. That spot isn't used again. **Forget Saved Parking Spots** clears the list.
+
 ## Airport map
 
 | Symbol | Meaning |
@@ -170,7 +177,7 @@ In the simulator, a flawless pilot makes roughly $19,000 to $29,000 an hour at r
 
 ## Wanted level
 
-During a contract you can't get stars at an airfield, in the air or around your aircraft, and any you bring to an airfield are cleared. Elsewhere on the ground the law works as usual. The cover lasts up to three minutes after the contract while you leave the airfield. One exception: a low cargo run that maxes out its radar meter still gets you two to four stars, depending on the load.
+During a contract you can't get stars at an airfield, in the air or around your aircraft, and any you bring to an airfield are cleared. Elsewhere on the ground the law works as usual. The cover lasts three minutes after the contract, and up to ten while you're still at an airfield. Guards and staff there ignore you too while you're on the ground. One exception: a low cargo run that maxes out its radar meter still gets you two to four stars, depending on the load.
 
 ## Settings
 
@@ -181,7 +188,7 @@ During a contract you can't get stars at an airfield, in the air or around your 
 | Delays and Diversions | Off, Sometimes or Often |
 | Passengers | Easygoing, Normal or Picky |
 | Pay | Low, Normal or High ([what each pays](../README.md#the-economy)) |
-| No Wanted Level On Contracts | On means no stars at airfields, in the air or around your aircraft during a contract |
+| No Wanted Level On Contracts | On means no stars at airfields, in the air or around your aircraft during a contract, and guards at airfields ignore you |
 | Airliner | Four Engines, Two Engines or Mix |
 | Fly With Your Partner | On or off |
 | Metric Units | On or off |

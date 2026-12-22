@@ -120,9 +120,17 @@ return function(UI, J, H, host)
 				if not ok then host.note(why) end
 			end)
 		end),
+		UI.action("Move My Aircraft", function()
+			UI.close_all()
+			later(function()
+				local ok, why = J.move_aircraft()
+				host.note(ok and "Bringing it somewhere else. That spot won't be used again." or why)
+			end)
+		end),
 		UI.info("Jumbos need a fresh lineup", "On foot"),
 		UI.action("Forget Saved Parking Spots", function()
 			store.stands = {}
+			store.avoid = {}
 			store.bad = {}
 			host.save()
 			UI.notify("Parking spots and closed rooftops cleared.", { title = "Leonida Air" })

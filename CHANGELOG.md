@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.8.4 - 2026-12-22
+
+### Added
+- Away from your aircraft during a contract? Hold the action button for **Bring me a new aircraft** and carry on from the same leg. No more waiting out the countdown. It costs a little pay.
+- **Get a ride to it** when a waiting aircraft is more than about 45 m away, and **Bring one here instead** when it's very far.
+- **Airfield Tools > Move My Aircraft** puts a waiting aircraft somewhere else and never uses that spot again.
+
+### Fixed
+- Medevac could finish at the pickup when the nearest hospital was next door. Hospitals are now a real flight away, and a landing only counts after you've flown to it.
+- Escort boats stay on their lane, steer around piers and no longer jerk about. Bumping into something doesn't damage what you're escorting; only attackers do.
+- Aircraft no longer appear on or beside airport signs. The earlier checks looked straight through them.
+
+- Airport guards and staff no longer get suspicious of you while you're on the ground at an airfield on a contract, which could end with the alarm going off. After a contract the cover lasts longer while you're still at the airfield. **No Wanted Level On Contracts** switches both off.
+
+### Changed
+- Aircraft appear closer to where you're standing, at Vice City International above all.
+
 ## 0.8.3 - 2026-12-22
 
 ### Fixed

@@ -18,6 +18,7 @@ return function(host)
 	--       unblip(key), store (table), save(), rnd(), settings (table)
 	local J = { phase = "idle", T = {}, black = 0, dark = 0 }
 	local store, set, rnd = host.store, host.settings, host.rnd
+	W.known = D.obstacles
 	local LIFT = { [34] = 5.5, [14] = 1.9, [13] = 1.9 }
 
 	local function d2(ax, ay, bx, by) return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2) end
@@ -86,6 +87,7 @@ return function(host)
 	-- On a contract there are no stars at airfields, in the air or around your aircraft. On the ground elsewhere the
 	-- law works as usual. It holds a little after the contract, so you can leave the field in peace.
 	function J.law_off()
+		W.unseen(false)
 		if W.shielded() then W.shield(false) end
 		if store.cap then store.cap = nil host.save() end
 	end
@@ -109,7 +111,8 @@ return function(host)
 	function J.law(dt)
 		if J.phase == "idle" then
 			if not W.shielded() then return end
-			J.law_left = (J.law_left or 0) - dt
+			-- three minutes to get away, and longer while you are still at the airfield
+			J.law_left = (J.law_left or 0) - dt * (J.at_field and 0.3 or 1)
 		end
 		J.law_wait = (J.law_wait or 0) - dt
 		if J.law_wait > 0 then return end
@@ -119,6 +122,10 @@ return function(host)
 		if covered(me) then
 			local cap = W.shield(true)
 			if cap and store.cap ~= cap then store.cap = cap host.save() end
+			-- Only on the ground at an airfield. In the air an escort's attackers must still see you.
+			local x, y = W.pos(me)
+			J.at_field = x ~= nil and near_field(x, y)
+			W.unseen(J.at_field and not (J.T.air or flying(me)))
 		else J.law_off() end
 	end
 
@@ -222,6 +229,7 @@ return function(host)
 		local leg = J.c.legs[i]
 		J.leg = leg
 		J.hold, J.still = 0, 0
+		J.flown = false -- a landing only counts after flying to it
 		J.leg_total = math.max(1, d2(J.T.x or leg.x, J.T.y or leg.y, leg.x, leg.y))
 		if leg.t == "escort" then
 			host.unblip("goal")
@@ -616,6 +624,7 @@ return function(host)
 			J.bar = nil
 			J.say("Tower", "You're down already. Carry on.")
 			next_leg()
+			J.flown = true
 			return
 		end
 		J.progress = R.clamp(1 - dist / J.leg_total, 0, 1)
@@ -651,7 +660,12 @@ return function(host)
 			end
 		else
 			J.line = "Land at " .. leg.name
+			if T.air then J.flown = true end
 			local down = not T.air and T.speed < 1.6 and dist < leg.r
+			if down and not J.flown and not leg.initial then
+				down = false
+				J.line = "Take off for " .. leg.name
+			end
 			if down and leg.place and J.c.start_kind == "roof" and leg.r < 60 and math.abs(T.z - leg.z) > 45 then
 				down = false
 				J.line = "Land on the roof, not the street"
@@ -713,6 +727,81 @@ return function(host)
 		next_leg()
 	end
 	-- You brought or found an aircraft of the right kind: fly the contract with it. True when it is taken on.
+	-- Carrying on in another aircraft: same leg, same score, a little less pay. People from the old one come along.
+	local function resume_flight()
+		local r = J.resume
+		J.resume, J.moved = nil, nil
+		no_ask()
+		J.search, J.marker, J.stage_hint, J.bar = nil, nil, nil, nil
+		host.unblip("ac")
+		W.read(J.ac, J.T, 0)
+		if J.def.kind == "plane" then W.chop(J.ac, D.weather[J.c.weather].chop) end
+		J.bonus("Replacement aircraft", -150)
+		J.phase, J.t, J.gone, J.airtime, J.sink, J.settle = "fly", 0, 0, 0, 0, nil
+		if J.escort then J.leg_i, J.leg = r, J.c.legs[r] else begin_leg(r) end
+		vise.log("flight_deck: carrying on with leg " .. r)
+		J.flown = true
+		J.say("Dispatch", "New aircraft, same job. Carry on.")
+	end
+	-- Leaves the old aircraft and brings one to where you are. In flight you pick up where you left off.
+	local look_for_stand
+	local function replace_aircraft()
+		local old, resume = J.ac, J.phase ~= "board" and J.leg_i or J.resume
+		vise.log("flight_deck: another aircraft asked for")
+		Party.stop(J)
+		if resume then
+			for _, g in ipairs(J.guests or {}) do
+				local m = g.seat and W.valid(g.ped) and W.model(g.ped)
+				if m then
+					J.cabin = J.cabin or {}
+					table.insert(J.cabin, { model = m, hurt = g.hurt and 0.6 or nil })
+				end
+			end
+			guests_out(true)
+		end
+		host.unblip("ac")
+		if old then W.delete(old, "vehicle") end
+		J.resume, J.moved = resume, true
+		J.ac, J.def, J.settle, J.marker, J.gone, J.bar = nil, nil, nil, nil, 0, nil
+		if D.aircraft[J.c.aircraft[1]].big then
+			-- a jumbo needs its runway: start again from the lineup
+			J.resume, J.cabin = nil, nil
+			go("travel")
+			local s = J.c.start
+			goal(s.x, s.y, s.z, s.name, true)
+			return
+		end
+		go("stage")
+		look_for_stand()
+	end
+	-- From the menu: this spot is no good. Remembered, and the aircraft comes back somewhere else.
+	function J.move_aircraft()
+		if J.phase ~= "board" or not J.ac or not J.def or J.roof or J.on_black then return false, "Do this while your aircraft is waiting for you." end
+		if J.def.big then return false, "Cancel, then line the jet up again." end
+		local x, y, z = W.pos(J.ac)
+		if not x then return false, "Your aircraft's position could not be read." end
+		store.avoid = store.avoid or {}
+		table.insert(store.avoid, { x = x, y = y, z = z })
+		while #store.avoid > 60 do table.remove(store.avoid, 1) end
+		if store.stands then
+			store.stands[J.c.start.id .. ":" .. J.def.kind] = nil
+		end
+		host.save()
+		vise.log(string.format("flight_deck: pilot refused the spot at %.1f, %.1f, %.1f", x, y, z))
+		if J.c.start_kind == "roof" and not J.resume then
+			-- on a roof the elevator does the searching
+			Party.stop(J)
+			host.unblip("ac")
+			W.delete(J.ac, "vehicle")
+			J.ac, J.def, J.settle, J.marker = nil, nil, nil, nil
+			J.roof_up()
+			return true
+		end
+		local moved, resume = J.moved, J.resume
+		replace_aircraft()
+		J.moved, J.resume = moved, resume
+		return true
+	end
 	local function own_ride(me)
 		local c, s = J.c, J.c.start
 		local v = W.vehicle_of(me)
@@ -728,6 +817,7 @@ return function(host)
 		no_ask()
 		J.search, J.marker, J.stage_hint = nil, nil, nil
 		J.ac, J.def = v, def
+		if J.resume then resume_flight() return true end
 		W.read(v, J.T, 0)
 		local there = not W.in_air(v) and d2(x, y, s.x, s.y) <= (s.r or 45) and (c.start_kind ~= "roof" or math.abs(z - s.z) < 15)
 		if there then
@@ -757,7 +847,7 @@ return function(host)
 		host.unblip("goal")
 		go("board")
 		host.objective("Your **" .. def.label .. "** is ready. Get in.")
-		if not (J.roof and J.roof.trying) then Party.begin(J) end
+		if not (J.roof and J.roof.trying) and not J.moved then Party.begin(J) end
 	end
 
 	local realign
@@ -792,7 +882,7 @@ return function(host)
 	local function stand_key(def) return J.c.start.id .. ":" .. def.kind end
 
 	-- pass 2 is less fussy about the ground. again: how often the field was still loading.
-	local function look_for_stand(pass, again)
+	look_for_stand = function(pass, again)
 		local me = W.player()
 		local x, y, z = W.pos(me)
 		if not x then return end
@@ -800,7 +890,8 @@ return function(host)
 		local s = (store.stands or {})[stand_key(def)]
 		local open = false
 		-- spots from before 0.8.1 were not lined up with anything: those are looked for again
-		if s and s.aimed and d2(x, y, s.x, s.y) < 280 and W.flat(s.x, s.y, s.z + 60, def.size, 1.2) then
+		for _, a in ipairs(store.avoid or {}) do if s and d2(a.x, a.y, s.x, s.y) < 12 then s = nil end end
+		if s and s.aimed and d2(x, y, s.x, s.y) < 110 and W.flat(s.x, s.y, s.z + 60, def.size, 1.2) then
 			local around, complete = W.near(s.x, s.y, s.z, def.size + 4, 2)
 			open = complete and #around == 0 and W.open_space(s.x, s.y, s.z, def.size) and d2(x, y, s.x, s.y) > def.size + 3
 				and (def.run == 0 or W.run(s.x, s.y, s.z, s.h, def.run, math.min(def.size, 12)) >= def.run * 0.45)
@@ -811,7 +902,7 @@ return function(host)
 			return
 		end
 		J.search = W.find_stand({ x = x, y = y, z = W.ground(x, y, z + 2) or z, size = def.size, run = def.run, reach = 270, hint = J.c.start.hint,
-			look = W.heading(W.vehicle_of(me) or me), mine = W.vehicle_of(me), band = 14, tol = pass == 2 and 1.5 or nil, first = open and s or nil })
+			look = W.heading(W.vehicle_of(me) or me), mine = W.vehicle_of(me), band = 14, tol = pass == 2 and 1.5 or nil, first = open and s or nil, avoid = store.avoid })
 		J.search_def, J.search_pass, J.search_again, J.search_at = def, pass or 1, again or 0, { x = x, y = y }
 	end
 
@@ -928,7 +1019,7 @@ return function(host)
 				if b and (not tight or J.search_pass == 2 and s.swept > 0 and b.run >= 40) then
 					if tight then host.note("Tight spot. Taxi to the runway before you take off.") end
 					vise.log(string.format("flight_deck: spot found, %.0f m clear, pass %d", b.run, J.search_pass))
-					bring(b, stand_key(def))
+					bring(b, not J.moved and stand_key(def) or nil)
 				elseif s.unloaded > #s.cands * 0.4 and J.search_again < 3 then
 					J.search, J.search_wait, J.search_again = s, 2, J.search_again + 1
 				elseif J.search_pass == 1 then look_for_stand(2, J.search_again)
@@ -939,7 +1030,7 @@ return function(host)
 			end
 			return
 		end
-		J.line = "Go to the runway and look along it"
+		J.line = D.aircraft[J.c.aircraft[1]].kind == "heli" and "Go to open ground, away from walls" or "Go to the runway and look along it"
 		-- moved on: try again without being asked
 		local mx, my = W.pos(W.player())
 		if mx and J.search_at and d2(mx, my, J.search_at.x, J.search_at.y) > 45 and W.speed(W.vehicle_of(W.player()) or W.player()) < 3 then
@@ -1000,7 +1091,8 @@ return function(host)
 			-- well above it: a helicopter made where somebody is standing would land on them
 			W.place(me, roof.x, roof.y, roof.z + 28)
 			-- Where to look, in order: where you were standing if that was up here, the spot that worked last time, the roof.
-			local r = { t = 0, avoid = {}, tries = {}, at = 0 }
+			local r = { t = 0, avoid = {}, bad = 0, tries = {}, at = 0 }
+			for _, a in ipairs(store.avoid or {}) do if d2(a.x, a.y, roof.x, roof.y) < 90 then table.insert(r.avoid, a) end end
 			local saved = (store.stands or {})[roof.id .. ":heli"]
 			if saved and roof.z - saved.z > ROOF_BAND then saved = nil end
 			local up = math.abs(oz - roof.z) < 20 and d2(ox, oy, roof.x, roof.y) < 75
@@ -1098,6 +1190,7 @@ return function(host)
 					local _, _, z = W.pos(J.ac)
 					vise.log(string.format("flight_deck: bad spot on %s, %.1f m above it, trying another", roof.id, z and z - n.b.z or -99))
 					table.insert(r.avoid, n.b)
+					r.bad = r.bad + 1
 					J.settle = nil
 					host.unblip("ac")
 					W.delete(J.ac, "vehicle")
@@ -1109,7 +1202,7 @@ return function(host)
 					r.lost, r.find, r.at = nil, nil, math.max(0, r.at - 1)
 					go("roof")
 					J.line = "Going up"
-					if #r.avoid >= 5 then out(false) end
+					if r.bad >= 5 then out(false) end
 					return
 				end
 				if J.spawning or r.t < 1.5 then return end
@@ -1146,6 +1239,8 @@ return function(host)
 			end
 		end)
 	end
+
+	J.roof_up = roof_up
 
 	-- Riding as a passenger -------------------------------------------------------
 	local function ride_end()
@@ -1323,7 +1418,7 @@ return function(host)
 		J.pay, J.leg_i, J.slow, J.story_in, J.read_lost, J.absent = set.pay, nil, 0, 0, 0, 0
 		J.line, J.dist, J.skip_lock = nil, nil, false
 		J.law_wait, J.force, J.moves, J.promise, J.back = 0, nil, 0, nil, nil
-		J.search, J.search_wait, J.search_at, J.redo = nil, nil, nil, 0
+		J.search, J.search_wait, J.search_at, J.redo, J.resume, J.moved = nil, nil, nil, 0, nil, nil
 		J.no_power, J.flameouts, J.engine_look, J.broken = nil, 0, 0, 0
 		J.warned, J.busted, J.event, J.rough, J.flash, J.bar, J.heat, J.score = nil, nil, nil, nil, nil, nil, 0, { comfort = 100, bonus = {} }
 		J.spawning, J.airtime, J.gone = false, 0, 0
@@ -1390,6 +1485,37 @@ return function(host)
 		if x and ax and d2(x, y, ax, ay) < J.def.size + 14 then W.seat(p, J.ac, -1) end
 	end
 
+	-- Across the apron without the walk.
+	local function ride_over()
+		local me, v = W.player(), J.ac
+		local ox, oy, oz = W.pos(me)
+		if not ox or not W.valid(v) then return end
+		local mate = J.crew.near()
+		J.cut(function()
+			if W.player() ~= me or J.ac ~= v or not W.valid(v) then J.show() return end
+			local x, y, z, h = Scenes.place(v, J.def.size, 3, -1, 0, J.def.big)
+			if not x then
+				local ax, ay, az = W.pos(v)
+				local a = W.heading(v)
+				local off = J.def.size * 0.6 + 3
+				x, y, h = ax - math.cos(a) * off, ay - math.sin(a) * off, a - math.pi / 2
+				z = W.ground(x, y, az + 3) or az - 1
+			end
+			hold_player(me, ox, oy, oz)
+			W.place(me, x, y, z + 1.05)
+			W.face(me, h)
+			J.crew.lift(mate, v, { x = x + 1.4, y = y + 1.4, z = z + 1.05 })
+			local t = 0
+			J.roof = { tick = function(dt)
+				t = t + dt
+				W.load_ground(x, y, z)
+				if t < 0.8 then return end
+				free_player(false)
+				J.roof = nil
+				J.show()
+			end }
+		end)
+	end
 	local function board_tick(me, dt)
 		if own_ride(me) then return end
 		Party.tick(J, dt)
@@ -1416,6 +1542,18 @@ return function(host)
 		end
 		if W.vehicle_of(me) == J.ac and W.driver(J.ac) == me then
 			no_ask()
+			if J.resume then resume_flight() return end
+			if J.moved then
+				-- brought to you somewhere else: the pickup comes first
+				J.moved = nil
+				local s = J.c.start
+				local px, py, pz = W.pos(J.ac)
+				if px and (d2(px, py, s.x, s.y) > (s.r or 45) or J.c.start_kind == "roof" and math.abs(pz - s.z) > 15) then
+					table.insert(J.c.legs, 1, { t = "land", name = s.name, x = s.x, y = s.y, z = s.z, r = s.r or 45, place = s.id, initial = true, act = J.c.pax > 0 and "board" or "load" })
+					start_flight()
+					return
+				end
+			end
 			Departure.begin(J, start_flight)
 			return
 		end
@@ -1431,7 +1569,11 @@ return function(host)
 			return
 		end
 		if J.dist < J.def.size + 14 and not W.vehicle_of(me) then
-			if not J.action then J.ask("Take the controls", take_controls) end
+			if not J.action or J.action.label ~= "Take the controls" then J.ask("Take the controls", take_controls) end
+		elseif J.dist > 45 and not W.vehicle_of(me) then
+			local far = J.dist > 700
+			local label = far and "Bring one here instead" or "Get a ride to it"
+			if not J.action or J.action.label ~= label then J.ask(label, far and replace_aircraft or ride_over) end
 		else
 			no_ask()
 		end
@@ -1482,7 +1624,7 @@ return function(host)
 		trace(J.phase .. (J.phase == "fly" and J.leg and " leg " .. J.leg_i .. " " .. J.leg.t or ""))
 		if not held then J.skip_lock = false end
 		if J.phase == "board" and J.t > 180 then J.fail("Boarding gate closed.", true) return end
-		if (J.phase == "roof" or J.phase == "stage") and J.t > 120 then J.fail("Aircraft preparation timed out.", true) return end
+		if (J.phase == "roof" or J.phase == "stage") and J.t > (J.resume and 420 or 120) then J.fail("Aircraft preparation timed out.", true) return end
 		if J.flash then
 			J.flash[2] = J.flash[2] - dt
 			if J.flash[2] <= 0 then J.flash = nil end
@@ -1577,6 +1719,14 @@ return function(host)
 			if not J.T.air and not J.action then
 				local x, y = W.pos(me)
 				if x and d2(x, y, J.T.x, J.T.y) < J.def.size + 14 then J.ask("Take the controls", take_controls) end
+			end
+			-- too far to walk back to: no need to sit out the countdown
+			local fx, fy = W.pos(me)
+			local away = fx and d2(fx, fy, J.T.x, J.T.y) or 0
+			if away > J.def.size + 40 and p == "fly" then
+				local label = J.def.big and "Start again with a new jet" or "Bring me a new aircraft"
+				if not J.action or J.action.label ~= label then J.ask(label, replace_aircraft) end
+			elseif J.action and J.action.label ~= "Take the controls" then no_ask()
 			end
 			return
 		end

@@ -4,7 +4,7 @@
 -- `sure = false` marks a place those lists call unconfirmed.
 local D = {}
 
-D.VERSION = "0.8.3"
+D.VERSION = "0.8.4"
 
 -- size: footprint radius in metres kept clear around the aircraft. run: metres of clear strip it wants ahead.
 -- speed: cruise m/s used for time budgets and AI pilots.
@@ -139,6 +139,11 @@ D.convoys = {
 D.lanes = {
 	{ from = { name = "the southern sea lane", x = 2700, y = -1500, z = 0 }, to = { name = "the northern sea lane", x = 2700, y = 900, z = 0 } },
 	{ from = { name = "the outer reef", x = 2900, y = 1700, z = 0 }, to = { name = "the shipping lane", x = 2800, y = -700, z = 0 } },
+}
+
+-- Things that stand where an aircraft would like to be, found in the game.
+D.obstacles = {
+	{ x = -2625.7, y = -209.8 }, -- the taxiway A sign at Vice City International
 }
 
 D.weather = {

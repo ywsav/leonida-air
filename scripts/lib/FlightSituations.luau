@@ -496,7 +496,7 @@ function X.install(J, EV, host, o)
 		ready = patient,
 		start = function()
 			local leg = J.leg
-			local to = R.nearest(D.hospitals, J.T.x, J.T.y, 1, function(h) return h.id ~= leg.place end)[1]
+			local to = R.nearest(D.hospitals, J.T.x, J.T.y, 1, function(h) return h.id ~= leg.place and R.dist(h.x, h.y, J.T.x, J.T.y) > 1000 end)[1]
 			if not to or leg.t ~= "land" then return nil end
 			J.say("Dispatch", leg.name .. " is full. " .. to.name .. " will take him.")
 			send(leg, to, 130)

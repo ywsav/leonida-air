@@ -194,7 +194,8 @@ function R.contract(mode, x, y, rnd, opts)
 	elseif mode == "medevac" then
 		if not field then return nil end
 		local scene = R.pick(R.nearest(D.spots, x, y, 5), rnd)
-		local hosp = R.nearest(D.hospitals, scene.x, scene.y, 1)[1]
+		-- a hospital next door would be no flight at all
+		local hosp = R.nearest(D.hospitals, scene.x, scene.y, 1, function(h) return km(h, scene) > 1.2 end)[1]
 		c.start, c.start_kind = field, "field"
 		c.aircraft = { "polmav", "maverick", "swift" }
 		c.crew, c.patient = "tourist", true

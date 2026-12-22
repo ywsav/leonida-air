@@ -143,6 +143,7 @@ N["VEHICLE::SET_VEHICLE_FORWARD_SPEED"] = function(v, s) local e = E(v) e.vx, e.
 N["VEHICLE::SET_HELI_BLADES_FULL_SPEED"] = function() end
 N["VEHICLE::CONTROL_LANDING_GEAR"] = function() end
 N["VEHICLE::SET_PLANE_TURBULENCE_MULTIPLIER"] = function(v, f) E(v).chop = f end
+N["PLAYER::SET_EVERYONE_IGNORE_PLAYER"] = function(p, on) E(p).unseen = on end
 N["PLAYER::SET_POLICE_IGNORE_PLAYER"] = function(_, on) G.ignore = on end
 N["PLAYER::SET_PLAYER_WANTED_LEVEL"] = function(_, l) G.wanted = l G.maxw = math.max(G.maxw, l) end
 N["PLAYER::GET_MAX_WANTED_LEVEL"] = function() return G.maxw end

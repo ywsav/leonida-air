@@ -21,11 +21,98 @@ function E.begin(J, leg)
 	return e
 end
 
+-- Boats ---------------------------------------------------------------------------
+-- The game's own boat pilot wanders off toward the coast on long trips, so it is only ever sent a little way ahead along
+-- the lane. Something in the way is steered around, and a boat that is off the lane or not moving is guided by hand.
+-- A point on the lane, so many metres past the place level with x, y. Also how far off the lane that place is.
+local function lane(e, x, y, ahead)
+	local dx, dy = e.dest.x - e.a.x, e.dest.y - e.a.y
+	local n = math.max(1, math.sqrt(dx * dx + dy * dy))
+	dx, dy = dx / n, dy / n
+	local t = (x - e.a.x) * dx + (y - e.a.y) * dy
+	local off = math.abs((x - e.a.x) * dy - (y - e.a.y) * dx)
+	t = math.max(0, math.min(n, t + ahead))
+	return e.a.x + dx * t, e.a.y + dy * t, off
+end
+local function open_water(e, x, y, z, bearing, reach)
+	local fx, fy = -math.sin(bearing), math.cos(bearing)
+	local lvl = W.water(x, y, z + 5) or z
+	for _, d in ipairs({ 30, 70, 110 }) do
+		if d <= reach then
+			local px, py = x + fx * d, y + fy * d
+			local w = W.water(px, py, lvl + 5)
+			if not w then return false end
+			local g = W.ground(px, py, w + 12)
+			if g and g > w - 1 then return false end
+		end
+	end
+	-- as wide as the boat and some room to spare
+	for _, o in ipairs({ 0, 12, -12 }) do
+		local ox, oy = fy * o, -fx * o
+		if not W.clear_line(x + ox, y + oy, lvl + 1.7, x + fx * reach + ox, y + fy * reach + oy, lvl + 1.7, e.v, 31) then return false end
+	end
+	return true
+end
+local function glide(e, dt, x, y, z, gx, gy)
+	local h = W.heading(e.v)
+	local turn = (math.atan2(-(gx - x), gy - y) - h + math.pi) % (2 * math.pi) - math.pi
+	h = h + math.max(-0.45 * dt, math.min(0.45 * dt, turn))
+	-- slower in a tight turn, and up to speed gently
+	local want = e.speed * (math.abs(turn) > 0.8 and 0.45 or 1)
+	e.pace = math.max(0, math.min(want, (e.pace or 0) + 4 * dt))
+	local vz = e.last_z and math.max(-2, math.min(2, (z - e.last_z) / math.max(dt, 0.02))) or 0
+	W.face(e.v, h)
+	W.push(e.v, -math.sin(h) * e.pace, math.cos(h) * e.pace, vz)
+end
+local function boat(e, dt, x, y, z)
+	e.look = (e.look or 0) - dt
+	e.again = (e.again or 0) - dt
+	if e.aim then
+		e.aim.left = e.aim.left - dt
+		if e.aim.left <= 0 or d2(x, y, e.aim.x, e.aim.y) < 25 then e.aim, e.look, e.again = nil, 0, 0 end
+	end
+	local gx, gy, off = lane(e, x, y, 200)
+	if e.look <= 0 then
+		e.look = 1
+		local to = math.atan2(-(gx - x), gy - y)
+		local reach = math.min(110, math.max(35, d2(x, y, e.dest.x, e.dest.y)))
+		if not open_water(e, x, y, z, to, reach) then
+			local best
+			-- round it on the open-sea side (every lane runs off the east coast), and stay with that side
+			local sea = e.side or (-math.sin(to + 0.5) > -math.sin(to - 0.5) and 1 or -1)
+			for _, sd in ipairs({ sea, -sea }) do
+				for _, a in ipairs({ 0.45, 0.8, 1.15, 1.5, 1.9 }) do
+					if not best and open_water(e, x, y, z, to + a * sd, 110) then best = a * sd end
+				end
+			end
+			if best then
+				if not e.side then vise.log("flight_deck: boat steering around something") end
+				e.side = best > 0 and 1 or -1
+				e.aim = { x = x - math.sin(to + best) * 110, y = y + math.cos(to + best) * 110, left = 4 }
+			end
+		elseif not e.aim and off > 60 then e.aim = { x = gx, y = gy, left = 4 }
+		elseif e.aim and off < 40 then e.aim, e.side, e.again = nil, nil, 0 end
+	end
+	-- The boat's own pilot is always sent to the same point it is guided to, or the two pull against each other.
+	local tx, ty = e.aim and e.aim.x or gx, e.aim and e.aim.y or gy
+	if e.again <= 0 or e.aim and e.sent ~= e.aim then
+		e.again, e.sent = e.aim and 2 or 6, e.aim
+		W.sail(e.pilot, e.v, tx, ty, e.dest.z, e.speed)
+		W.keep(e.pilot)
+	end
+	if e.aim then glide(e, dt, x, y, z, e.aim.x, e.aim.y)
+	elseif e.hand then glide(e, dt, x, y, z, gx, gy)
+	else
+		e.pace = e.last_x and math.min(e.speed, d2(x, y, e.last_x, e.last_y) / math.max(dt, 0.02)) or 0
+	end
+	e.last_x, e.last_y, e.last_z = x, y, z
+end
+
 local function order(e)
 	if not W.valid(e.pilot) or not W.valid(e.v) or W.driver(e.v) ~= e.pilot then return end
 	local g = e.dest
 	if e.unit == "plane" then W.fly_plane(e.pilot, e.v, g.x, g.y, e.alt, e.speed)
-	elseif e.unit == "boat" then W.sail(e.pilot, e.v, g.x, g.y, g.z, e.speed)
+	elseif e.unit == "boat" then e.again = 0 -- sent along the lane, step by step
 	else W.drive(e.pilot, e.v, g.x, g.y, g.z, e.speed) end
 	W.keep(e.pilot)
 end
@@ -38,8 +125,12 @@ local function launch(J, e)
 		W.gear_up(e.v)
 		W.shove(e.v, e.speed)
 	end
-	order(e)
 	local x, y = W.pos(e.v)
+	e.a = { x = x or e.leg.x, y = y or e.leg.y }
+	-- Only the attackers wear it down. A bump against a dock or a kerb doesn't.
+	W.invincible(e.v, true)
+	W.invincible(e.pilot, true)
+	order(e)
 	e.total = math.max(1, d2(x or e.dest.x, y or e.dest.y, e.dest.x, e.dest.y))
 	e.left, e.mark, e.mark_t, e.stuck = e.total, e.total, 0, 0
 	e.state = "run"
@@ -222,10 +313,6 @@ local function rails(e, dt)
 	local vz = 0
 	if e.unit == "plane" then vz = math.max(-8, math.min(8, (e.alt - z) * 0.3)) end
 	W.face(e.v, math.atan2(-dx, dy))
-	if e.unit == "boat" then
-		local lvl = W.water(x, y, z + 5)
-		if lvl then vz = math.max(-3, math.min(3, lvl + 0.3 - z)) end
-	end
 	W.push(e.v, dx / n * e.speed, dy / n * e.speed, vz)
 end
 
@@ -311,6 +398,7 @@ function E.tick(J, dt)
 			order(e)
 			J.say("Dispatch", "They're moving again. Good cover.")
 		end
+	elseif e.unit == "boat" then boat(e, dt, x, y, z)
 	elseif e.rails then rails(e, dt) end
 	-- is it getting there?
 	e.mark_t = e.mark_t + dt
@@ -319,7 +407,20 @@ function E.tick(J, dt)
 		if e.mark - e.left < e.speed * 0.8 or early_drop then e.stuck = e.stuck + 1 else e.stuck = 0 end
 		e.mark, e.mark_t = e.left, 0
 		if early_drop or e.stuck >= 2 then
-			if e.unit ~= "truck" then
+			if e.unit == "boat" then
+				if not e.hand then vise.log("flight_deck: escort steered by hand (boat)") end
+				e.hand = true
+				if e.stuck >= 5 then
+					-- wedged for half a minute: set it back on the lane, a little further on
+					local gx, gy = lane(e, x, y, 60)
+					local lvl = W.water(gx, gy, z + 5)
+					if lvl then
+						vise.log("flight_deck: boat was stuck, back on its lane")
+						W.place(e.v, gx, gy, lvl + 0.8)
+						e.aim, e.side, e.pace, e.stuck, e.last_z = nil, nil, 0, 0, nil
+					end
+				end
+			elseif e.unit ~= "truck" then
 				if not e.rails then vise.log("flight_deck: escort steered by hand (" .. e.unit .. ")") end
 				e.rails = true
 			elseif e.stuck == 3 or e.stuck == 6 then order(e)
@@ -368,7 +469,11 @@ function E.stop(J)
 		if f.best then vise.log(string.format("flight_deck: attacker %s got within %.0f m, %s", f.key, f.best, f.state)) end
 	end
 	J.escort, J.bar = nil, nil
-	if e.pause and W.valid(e.v) then W.freeze(e.v, false) end
+	if W.valid(e.v) then
+		if e.pause then W.freeze(e.v, false) end
+		W.invincible(e.v, false)
+	end
+	if W.valid(e.pilot) then W.invincible(e.pilot, false) end
 	for _, f in ipairs(e.foes) do
 		if f.state ~= "gone" then
 			W.delete(f.p, "ped")

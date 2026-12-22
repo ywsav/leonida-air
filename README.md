@@ -8,7 +8,7 @@
 <p align="center"><sub>A free, unofficial fan mod for single-player story mode in GTA VI. Not affiliated with or endorsed by Rockstar Games or Take-Two Interactive.</sub></p>
 
 <p align="center">
-  <img alt="Version 0.8.7" src="https://img.shields.io/badge/version-0.8.7-FF2D92?style=for-the-badge&labelColor=1E0A33">
+  <img alt="Version 0.8.8" src="https://img.shields.io/badge/version-0.8.8-FF2D92?style=for-the-badge&labelColor=1E0A33">
   <img alt="Status: pre-release" src="https://img.shields.io/badge/status-pre--release-FF8552?style=for-the-badge&labelColor=1E0A33">
   <img alt="Needs VISE 0.9.5 or later" src="https://img.shields.io/badge/VISE-0.9.5%2B-4169E1?style=for-the-badge&labelColor=1E0A33">
   <img alt="All rights reserved" src="https://img.shields.io/badge/licence-all_rights_reserved-8E2BC4?style=for-the-badge&labelColor=1E0A33">
@@ -24,7 +24,7 @@
 </p>
 
 > [!WARNING]
-> **Pre-release.** Cargo, private charter, VIP helicopter, airline, storm recon, sky tour, air cargo escort and boat escort contracts have been flown from start to payday in the game. Medevac was flown too, and what went wrong there has been fixed but not flown to the end again. The landing guide, runway parking, bonuses, gun boats, crew gunner, front-door boarding and travel pay are new in 0.8.7 and have only been simulated. Passenger trips and road convoys have only been tested in a simulator so far. Keep a save you can go back to.
+> **Pre-release.** Cargo, private charter, VIP helicopter, airline, storm recon, sky tour, air cargo escort and boat escort contracts have been flown from start to payday in the game. Medevac was flown too, and what went wrong there has been fixed but not flown to the end again. The landing guide, runway parking, bonuses, gun boats, crew gunner, front-door boarding and travel pay are new in 0.8.7 and 0.8.8 and have only been simulated. Passenger trips and road convoys have only been tested in a simulator so far. Keep a save you can go back to.
 
 <img src="docs/img/departures.png" alt="Departures board listing nine contracts: Commercial Airline, VIP Helicopter, Private Jet Charter, Military Escort, Cargo and Smuggling, Medevac, Storm Recon, Sky Tour and Fly as a Passenger" width="100%">
 

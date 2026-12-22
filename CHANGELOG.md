@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.5 - 2026-12-22
+
+### Fixed
+- The payday card shows what the Pay setting adds or takes off, so its lines add up.
+
 ## 0.8.4 - 2026-12-22
 
 ### Added

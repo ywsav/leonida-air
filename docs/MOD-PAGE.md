@@ -6,7 +6,7 @@
 
 **Tags:** missions, planes, helicopters, career, VISE, Luau
 
-**Main picture:** use a real screenshot, not the banner.
+**Main picture:** `1-rooftop-pickup.jpg`. Then `2-jumbos.jpg`, `3-crew.jpg`, `6-escort-jet.jpg` and `5-menu.jpg`.
 
 **Description:**
 
@@ -16,10 +16,13 @@ Leonida Air gives you a flying career. Pick up VIPs from rooftops, fly a jumbo f
 - Crew, boarding, checks and tower clearance before you leave
 - Weather, turbulence and difficult passengers
 - Delays, closed runways, go-arounds and diversions, with an off switch
+- A new aircraft on request if you lose yours
 - Loads that pay by value and risk, and clients who wait for you, get in and get out
 - Eight uniforms, with your own clothes back afterward
 - Jason or Lucia as your co-pilot when they're together
 - Experience, ranks and pay that depends on how well you fly
+
+**Pre-release:** cargo, private charter, VIP helicopter, airline, storm recon and air cargo escort have been flown to payday in the game. The rest is tested in a simulator, so keep a save you can go back to.
 
 **Requirements:** game build 1.0.2.1 and VISE 0.9.5 or later.
 

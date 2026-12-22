@@ -551,6 +551,11 @@ test("economy: pay is bounded, follows job length and tires with repeats", funct
         local sum = 0
         for _, l in ipairs(hi.lines) do sum = sum + l[2] end
         assert(math.abs(sum - hi.pay) <= 5, "lines do not add up: " .. sum .. " vs " .. hi.pay)
+        for _, k in ipairs({ 0.75, 1.25 }) do
+          local p, n = R.settle(c, best, k, 7), 0
+          for _, l in ipairs(p.lines) do n = n + l[2] end
+          assert(math.abs(n - p.pay) <= 5, "lines do not add up with the pay setting: " .. n .. " vs " .. p.pay)
+        end
       end
     end
   end

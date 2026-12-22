@@ -8,7 +8,7 @@
 <p align="center"><sub>A free, unofficial fan mod for single-player story mode in GTA VI. Not affiliated with or endorsed by Rockstar Games or Take-Two Interactive.</sub></p>
 
 <p align="center">
-  <img alt="Version 0.8.4" src="https://img.shields.io/badge/version-0.8.4-FF2D92?style=for-the-badge&labelColor=1E0A33">
+  <img alt="Version 0.8.5" src="https://img.shields.io/badge/version-0.8.5-FF2D92?style=for-the-badge&labelColor=1E0A33">
   <img alt="Status: pre-release" src="https://img.shields.io/badge/status-pre--release-FF8552?style=for-the-badge&labelColor=1E0A33">
   <img alt="Needs VISE 0.9.5 or later" src="https://img.shields.io/badge/VISE-0.9.5%2B-4169E1?style=for-the-badge&labelColor=1E0A33">
   <img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-8E2BC4?style=for-the-badge&labelColor=1E0A33">
@@ -24,9 +24,34 @@
 </p>
 
 > [!WARNING]
-> **Pre-release.** Cargo, private charter, VIP helicopter, airline and air cargo escort contracts have been flown from start to payday in the game. The other contracts have only been tested in a simulator so far. Keep a save you can go back to.
+> **Pre-release.** Cargo, private charter, VIP helicopter, airline, storm recon and air cargo escort contracts have been flown from start to payday in the game. Medevac and the boat escort were flown too, and what went wrong there has been fixed but not flown again. Sky tours, passenger trips and road convoys have only been tested in a simulator so far. Keep a save you can go back to.
 
 <img src="docs/img/departures.png" alt="Departures board listing nine contracts: Commercial Airline, VIP Helicopter, Private Jet Charter, Military Escort, Cargo and Smuggling, Medevac, Storm Recon, Sky Tour and Fly as a Passenger" width="100%">
+
+## In the game
+
+<img src="docs/img/shots/1-rooftop-pickup.jpg" alt="Jason in a pilot's uniform at a rooftop helipad above the bay, with the contract shown in the corner" width="100%">
+
+<table>
+<tr>
+<td width="50%"><img src="docs/img/shots/2-jumbos.jpg" alt="Two airliners at Vice City International with the flight display showing distance, height, speed and comfort"></td>
+<td width="50%"><img src="docs/img/shots/6-escort-jet.jpg" alt="An escort jet over the city at dusk"></td>
+</tr>
+<tr>
+<td align="center"><sub>Two sizes of airliner, and the flight strip in the corner</sub></td>
+<td align="center"><sub>Escort duty over Vice City</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/img/shots/3-crew.jpg" alt="Jason in an airline captain's uniform and Lucia beside an airliner"></td>
+<td width="50%"><img src="docs/img/shots/5-menu.jpg" alt="The Leonida Air menu listing nine kinds of contract, wardrobe, airfield tools and career"></td>
+</tr>
+<tr>
+<td align="center"><sub>Your crew</sub></td>
+<td align="center"><sub>One menu for everything</sub></td>
+</tr>
+</table>
+
+<sub>Real in-game screenshots, cropped. Other mods and visual settings are active in them.</sub>
 
 ## On board
 

@@ -336,7 +336,9 @@ function R.settle(c, s, mult, rank, streak)
 	if pay > top then add("Pay limit", top - pay) elseif pay < floor then add("Guaranteed pay", floor - pay) end
 	add("Same job again", -pay * R.repeat_cut(streak))
 	add("Rank", pay * math.min(29, (rank or 1) - 1) * 0.01)
+	local before = pay
 	pay = math.floor(pay * math.min(1.25, mult or 1) / 5) * 5
+	if mult and mult ~= 1 then table.insert(lines, { mult > 1 and "High pay" or "Low pay", math.floor(pay - before + 0.5) }) end
 	local xp = math.floor(60 + c.km * 18 + clamp(s.comfort, 0, 100) * 0.6 + #(s.bonus or {}) * 25)
 	local q = clamp((t.comfort > 0 and s.comfort / 100 or (s.hull or 1)) * 0.6 + (s.health or 1) * 0.2 + ((s.landing or 1) - 0.65) / 0.45 * 0.2, 0, 1)
 	local stars = 1 + math.floor(q * 4 + 0.35)

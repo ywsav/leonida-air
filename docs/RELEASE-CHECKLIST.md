@@ -6,14 +6,28 @@
 - [ ] Wardrobe: on and back again, as Jason and as Lucia
 - [ ] Each of the eight uniforms
 - [ ] With your partner: seat, uniform, rooftop, passenger trip, getting out
-- [ ] VIP, Charter, Medevac, Storm Recon and Sky Tour
-- [ ] Escort: plane, boat and convoy
+- [x] VIP, Charter and Storm Recon
+- [ ] Medevac all the way to the hospital (0.8.4 or later)
+- [ ] Sky Tour
+- [x] Escort: plane
+- [ ] Escort: boat (0.8.4 or later) and convoy
 - [ ] Jumbo take-off and landing at both airports
 - [ ] Fly as a Passenger, to arrival
 - [ ] Cancel and reload in the middle of a contract
 - [ ] One hour of play without a crash
 - [ ] FPS with the mod on and off, in the same place
 - [ ] A clean install with only VISE and this mod
+
+## What Rockstar's mod guidelines mean here
+
+The [Mod Guidelines](https://www.rockstargames.com/community-resources/mod-guidelines) are dated 10 September 2026. Read the page itself before publishing.
+
+- Free and non-commercial: yes. Keep it that way, with no paid tiers or paid early access.
+- No use of Rockstar's logos and no hint of endorsement: checked in the README, mod page and banner.
+- Official storylines, missions and characters: the mod adds its own side contracts and edits none of the official ones. It does put Jason and Lucia in uniforms and gives them new lines. That is the part closest to the line.
+- Real-world brands, places and people: clients are invented and place names are the game's own. Don't use screenshots of a map with real city names on it.
+- Games may not be modified to run on other platforms. This mod doesn't do that, but it only runs with VISE.
+- The guidelines are not a licence, and Rockstar can ask for any mod to be taken down.
 
 ## Decide before anyone installs it
 

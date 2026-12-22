@@ -541,10 +541,10 @@ test("economy: pay is bounded, follows job length and tires with repeats", funct
           bonus = { { "a", 400 }, { "b", 350 }, { "c", 300 } } }
         local worst = { comfort = 0, health = 0, landing = 0.65, time = c.budget * 4, heat = 1, hull = m.id == "escort" and 0 or nil, bonus = {} }
         local hi, lo = R.settle(c, best, 1, 1), R.settle(c, worst, 1, 1)
-        assert(hi.pay <= c.pay * R.BEST + 5, m.id .. " over the limit")
+        assert(hi.pay <= c.pay * R.BEST + math.max(c.pay * R.BONUS, 600) + 5, m.id .. " over the limit")
         assert(lo.pay >= c.pay * R.WORST - 5 and lo.pay < hi.pay, m.id .. " floor")
         local hourly = R.settle(c, best, 1, 30).pay * 3600 / c.budget
-        assert(hourly < 56000, m.id .. " pays " .. hourly .. " an hour")
+        assert(hourly < 78000, m.id .. " pays " .. hourly .. " an hour")
         assert(R.settle(c, best, 4, 1).pay <= hi.pay * 1.25 + 5, "pay multiplies past High")
         assert(R.settle(c, best, 0.75, 1).pay < hi.pay and R.settle(c, best, 1.25, 1).pay > hi.pay)
         assert(R.settle(c, best, 1, 1, 9).pay <= hi.pay * 0.7 + 5, "repeating should pay less")
@@ -574,7 +574,7 @@ test("economy: an old pay setting is brought down on load", function()
   style = {}
   play(1500)
   local paid = G.cash - 5000
-  assert(paid > 0 and paid <= (c.pay * R.BEST + R.TRAVEL * R.TRAVEL_MAX) * 1.25 + 5, "paid " .. paid .. " on " .. c.pay)
+  assert(paid > 0 and paid <= (c.pay * (R.BEST + R.BONUS) + 1600 + R.TRAVEL * R.TRAVEL_MAX) * 1.25 + 5, "paid " .. paid .. " on " .. c.pay)
   assert(host.settings.pay == 1.25, "old Four Times should become High")
 end)
 test("hard landing costs you, smooth pays", function()
@@ -663,22 +663,42 @@ test("menu builds, offers and accepts; system check runs", function()
   G.open_menu()
   local home = G.menus["Leonida Air"]
   assert(#home.rows == 10 + 5, #home.rows)
-  local list, page = G.menus["Contracts"], G.menus["Contract Details"]
-  local function jobs() local n = {} for _, r in ipairs(list.rows) do if r.kind == "action" and r.label ~= "Refresh Contracts" then n[#n + 1] = r end end return n end
-  for i = 1, 10 do
-    home.rows[i].a()
-    local n = jobs()
-    assert(#n >= (i == 1 and 7 or 1), home.rows[i].label .. " has " .. #n)
-    for _, r in ipairs(list.rows) do assert(r.kind ~= "info", "details in the list") end
-    for _, r in ipairs(n) do
-      r.a() assert(G.top_menu == page and page.rows[1].label == "Accept Contract" and #page.rows >= 6)
-      assert(i == 1 or r.label:find(page.rows[2].label, 1, true), "page is about something else") assert(r.label:find("^%$"), "no pay in " .. r.label) for _, q in ipairs(page.rows) do if q.kind == "info" then assert(#q.label + #tostring(q.a) <= 36, "too long: " .. q.label .. " " .. tostring(q.a)) end end
+  local most = 0
+  -- as the side panel draws it: letters, lines and a little of its own
+  local function count(rows, title)
+    local n = #title:gsub(" ", "") + 22
+    for _, r in ipairs(rows) do
+      local right = r.kind == "info" and r.a or r.b and r.b.badge or ""
+      assert(#r.label + #tostring(right or "") <= 38, "too long for a row: " .. r.label .. " | " .. tostring(right))
+      n = n + #(r.label .. tostring(right or "")):gsub(" ", "") + 1
     end
-    local before = {} for _, r in ipairs(n) do before[r.label] = true end
-    local fresh = false for _ = 1, 8 do list.rows[1].a() for _, r in ipairs(jobs()) do if not before[r.label] then fresh = true end end end
-    assert(fresh or i == 1 or #n < 3 or home.rows[i].label:find("Passenger"), "refresh changed nothing in " .. home.rows[i].label)
+    most = math.max(most, n)
   end
-  home.rows[2].a() jobs()[1].a() page.rows[1].a()
+  local function jobs() local n = {} for _, r in ipairs(G.top_menu.rows) do if r.kind == "action" and r.label ~= "Refresh" then n[#n + 1] = r end end return n end
+  for i = 1, 10 do
+    G.top_menu = nil home.rows[i].a()
+    local n = jobs()
+    assert(#n >= 1 and #n <= 3, home.rows[i].label .. " has " .. #n) assert(#G.top_menu.rows <= 12, "refresh is off the screen")
+    count(G.top_menu.rows, G.top_menu.title)
+    local listing = G.top_menu
+    local fresh, before = false, {}
+    for _, r in ipairs(n) do
+      before[r.label .. r.b.badge] = true assert(r.b.badge:find("^%$"), "no pay")
+      r.a() local page = G.top_menu
+      assert(page ~= listing and page.rows[1].label == "Accept Contract" and page.rows[2].label:find(r.label, 1, true), "page is about something else")
+      local all = "" for _, q in ipairs(page.rows) do all = all .. q.label .. "|" end
+      assert(all:find("Weather") and all:find("Cruise at") and all:find("From"), all)
+      count(page.rows, page.title)
+      G.top_menu = listing
+    end
+    for _ = 1, 8 do
+      local rows = G.top_menu.rows rows[#rows].a() G.tick(0.05)
+      for _, r in ipairs(jobs()) do if not before[r.label .. r.b.badge] then fresh = true end end
+    end
+    assert(fresh or home.rows[i].label:find("Passenger"), "refresh changed nothing in " .. home.rows[i].label)
+  end
+  assert(most <= 345, "too many letters for the game to show: " .. most)
+  home.rows[2].a() jobs()[1].a() G.top_menu.rows[1].a()
   G.tick(0.05)
   assert(J.phase == "travel", J.phase)
   G.open_menu()
@@ -1813,31 +1833,113 @@ test("roof: on a pad with no room beside the helicopter the clients still come a
   end
   assert(seen == all, "clients on " .. seen .. " of " .. all)
 end)
-test("guide: following it from anywhere ends lined up over the runway", function()
+test("vip: a bodyguard rides in the back, unless your partner is along", function()
+  for seed = 1, 10 do
+    boot({}, seed) style = {}
+    local c = contract("vip", seed) assert(J.accept(c))
+    local most, calm = 0, false
+    play(900, function()
+      if J.phase == "load" and G.panic_off and G.t - G.panic_off < 0.2 then calm = true end
+      if J.phase == "fly" then
+        local n = 0
+        for _, g in ipairs(J.guests or {}) do if g.ped and G.ents[g.ped] and G.veh_of(g.ped) then n = n + 1 end end
+        most = math.max(most, n)
+      end
+      return J.phase == "service"
+    end)
+    assert(most >= 2, "only " .. most .. " aboard, seed " .. seed)
+    assert(calm, "bystanders not kept calm")
+    J.cancel()
+  end
+end)
+test("roof: landing in the street close by counts too, without the bonus, and far away it does not", function()
+  for _, q in ipairs({ { 0, true }, { 120, true }, { 400, false } }) do
+    local paid = 0
+    for seed = 1, 40 do
+      boot({}, seed) style = {}
+      local c = contract("vip", seed) c.events = {}
+      local leg = c.legs[1]
+      if require("FlightGuide").roof(leg, data().aircraft.swift) then
+        assert(J.accept(c))
+        play(600, function() return J.phase == "fly" and J.T.air end)
+        local v = G.ents[J.ac]
+        local bonus
+        local real = J.bonus J.bonus = function(l, p) if l:lower():find("rooftop") then bonus = true end return real(l, p) end
+        local keep = G.roofs G.roofs = {}
+        v.x, v.y, v.z, v.vx, v.vy, v.vz = leg.x + q[1], leg.y, 6, 0, 0, 0
+        for _ = 1, 80 do G.step(0.05) v.vx, v.vy, v.vz = 0, 0, 0 v.x, v.y = leg.x + q[1], leg.y if J.phase ~= "fly" then break end end
+        G.roofs = keep
+        assert((J.phase ~= "fly") == q[2], q[1] .. " m away: " .. J.phase .. " " .. tostring(J.line))
+        G.roofs = keep
+        assert(not bonus, "roof bonus for the street")
+        J.cancel()
+        paid = paid + 1
+        break
+      end
+    end
+    assert(paid == 1, "no roof job found")
+  end
+end)
+test("roof: already up there by other means, no elevator, whatever the surveyed height says", function()
+  for _, low in ipairs({ 0, 30 }) do
+    boot({}, 3) style = {}
+    local c for seed = 1, 400 do c = contract("vip", seed) if c.start.z > 90 then break end end
+    assert(J.accept(c))
+    local s = J.c.start
+    G.me.x, G.me.y, G.me.z = s.x + 6, s.y + 4, s.z - low
+    for _ = 1, 20 do G.step(0.05) end
+    assert(J.action and J.action.label == "Call a helicopter", low .. " " .. tostring(J.line))
+    G.me.z = 6 for _ = 1, 20 do G.step(0.05) end
+    assert(J.action and J.action.label == "Elevator to the roof", tostring(J.line))
+    J.cancel()
+  end
+end)
+test("guide: following it from anywhere, at any speed, ends lined up over the runway", function()
   boot()
   local Guide = require("FlightGuide")
   local D = data()
-  local miss = 0
+  local miss, all, longest = 0, 0, 0
   for _, f in ipairs(D.fields) do
-    for k = 0, 11 do
+    for _, speed in ipairs({ 45, 65, 85 }) do for k = 0, 11 do
       local a, face = k * math.pi / 6, k * 2.1
-      local T = { x = f.x + math.cos(a) * 3500, y = f.y + math.sin(a) * 3500, h = face, agl = 300 }
+      local T = { x = f.x + math.cos(a) * 3500, y = f.y + math.sin(a) * 3500, h = face, agl = 250, speed = speed, land = math.min(speed, 45) }
       local keep, ok, swaps = nil, false, 0
-      for _ = 1, 4000 do
+      -- a pilot who reacts a little late and banks a little less than asked
+      local most, held = speed * 0.1 / Guide.radius(speed) * 0.95, 0
+      for n = 0, 3000 do
         T.fx, T.fy = -math.sin(T.h), math.cos(T.h)
-        local g = Guide.approach(f, T, 216, keep)
+        local g = Guide.best(f, T, 0, keep)
         if keep and keep ~= g.id then swaps = swaps + 1 end
         keep = g.id
-        if g.over then ok = math.abs(g.off) < 15 and math.abs(g.skew) < 8 break end
-        -- a jet: 60 m/s and 12 degrees a second at most
-        T.h = T.h + math.rad(math.max(-1.2, math.min(1.2, g.turn * 0.2)))
-        T.x, T.y = T.x - math.sin(T.h) * 6, T.y + math.cos(T.h) * 6
+        if n % 50 == 0 then assert(#Guide.path(T, g) <= 44, "path of " .. #Guide.path(T, g)) end
+        -- eases off as told
+        if g.go < 5000 then T.speed = math.max(T.land, T.speed - 0.16) end
+        most = math.min(T.speed * 0.1 / Guide.radius(T.speed), 0.1 * 9.8 * 0.6 / T.speed)
+        if g.over then ok = math.abs(g.off) < 15 and math.abs(g.skew) < 8 longest = math.max(longest, n * speed / 10) break end
+        if n % 4 == 0 then held = math.rad(g.turn) end
+        T.h = T.h + math.max(-most, math.min(most, held))
+        T.x, T.y = T.x - math.sin(T.h) * T.speed * 0.1, T.y + math.cos(T.h) * T.speed * 0.1
       end
-      if not ok then miss = miss + 1 print("  missed " .. f.id .. " from " .. k) end
+      all = all + 1
+      if not ok then miss = miss + 1 print("  missed " .. f.id .. " from " .. k .. " at " .. speed) end
       assert(swaps < 3, f.id .. " keeps changing its mind")
-    end
+    end end
   end
-  assert(miss == 0, miss .. " approaches missed")
+  print("  longest way in " .. math.floor(longest) .. " m")
+  assert(miss == 0, miss .. " of " .. all .. " approaches missed")
+end)
+test("guide: on a low run it never sends you up into the radar", function()
+  boot(nil, 3) style = {}
+  local c for seed = 1, 200 do c = contract("cargo", seed, { low = true }) if c.low then break end end
+  c.events = {} assert(J.accept(c))
+  local seen
+  play(1500, function()
+    local v = J.view() local g = v and v.guide
+    if g and g.land and J.dist > J.leg.r * 1.2 then
+      seen = true assert(g.radar and not g.low and g.alt <= 55, "wants " .. g.alt)
+    elseif g and g.hi then assert(g.hi < 70, "cruise " .. g.hi) end
+  end)
+  assert(seen, "never near the field")
 end)
 test("guide: heights fit the job, and the panel fits the budget", function()
   boot(nil, 4) style = {}
@@ -2035,7 +2137,7 @@ test("goods: value and danger set the pay, and nothing pays too much", function(
         local c = assert(R.contract(case[1], 0, 0, r, o))
         assert(c.load.id == g.id and #c.title < 70)
         local perfect = { comfort = 100, health = 1, landing = 1.10, time = c.budget * 0.5, hull = case[1] == "escort" and 1 or nil, bonus = { { "a", 2000 } } }
-        for _ = 1, 3 do local h = R.settle(c, perfect, 1, 30).pay * 3600 / c.budget assert(h < 56000, g.id .. " " .. h) R.overtime(c, 200) end
+        for _ = 1, 3 do local h = R.settle(c, perfect, 1, 30).pay * 3600 / c.budget assert(h < 78000, g.id .. " " .. h) R.overtime(c, 200) end
         assert(c.pay <= c.base.pay * 1.6 + 1)
       end
       if case[2] ~= Goods.clients then assert(g.mult >= last and g.risk >= lastr, g.id .. " out of order") end

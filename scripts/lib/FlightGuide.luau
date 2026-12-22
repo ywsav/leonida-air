@@ -42,13 +42,13 @@ function G.mid(field)
 	return field.hint
 end
 
--- What landing this aircraft here is worth, in event points. nil when there is plenty of runway.
+-- What landing this aircraft here is worth, in dollars. nil when there is plenty of runway.
 function G.short(field, def)
 	if not field or not def or def.kind ~= "plane" then return nil end
 	local len = G.longest(field)
 	if len == 0 then return nil end
-	if len <= def.run * 1.3 then return "Very short runway", 320 end
-	if len <= def.run * 1.9 then return "Short runway", 170 end
+	if len <= def.run * 1.3 then return "Very short runway", 1600 end
+	if len <= def.run * 1.9 then return "Short runway", 800 end
 	return nil
 end
 
@@ -120,52 +120,140 @@ end
 function G.roof(leg, def)
 	if def.kind ~= "heli" or leg.t ~= "land" or (leg.r or 0) >= 60 then return nil end
 	for _, r in ipairs(D.roofs) do
-		if math.abs(r.x - leg.x) < 5 and math.abs(r.y - leg.y) < 5 then return "Rooftop landing", 170, "Tight rooftop landing", 320 end
+		if math.abs(r.x - leg.x) < 5 and math.abs(r.y - leg.y) < 5 then return "Rooftop landing", 500, "Tight rooftop landing", 1000 end
 	end
 	return nil
 end
 
--- How to get lined up from here. T: x, y, fx, fy (nose), agl. keep: the way chosen last time.
--- turn: degrees, left positive. alt: a good height above the ground right now.
-local FINAL = 1600
-function G.approach(field, T, need, keep)
-	local best, least = nil, nil
+-- The shortest way from one place and direction to another for something that can only turn so tightly (a Dubins path):
+-- a turn, a straight, a turn. h: radians, 0 east, counted to the left. Returns length, first turn, straight, last turn
+-- (radians, left positive).
+local TAU = 2 * math.pi
+local function shortest(x0, y0, h0, x1, y1, h1, r)
+	local dx, dy = x1 - x0, y1 - y0
+	local d, phi = math.sqrt(dx * dx + dy * dy) / r, math.atan2(dy, dx)
+	local a, b = h0 - phi, h1 - phi
+	local sa, ca, sb, cb, cab = math.sin(a), math.cos(a), math.sin(b), math.cos(b), math.cos(a - b)
+	local best, t1, st, t2 = 1e9, 0, 0, 0
+	local function try(p2, turn, q, sign1, sign2)
+		if p2 < 0 then return end
+		local p = math.sqrt(p2)
+		local t, e = turn(p) % TAU, q(p) % TAU
+		-- all but a full circle is a hair the other way
+		if t > TAU - 0.1 then t = 0 end
+		if e > TAU - 0.1 then e = 0 end
+		if t + p + e < best then best, t1, st, t2 = t + p + e, t * sign1, p, e * sign2 end
+	end
+	local l = math.atan2(cb - ca, d + sa - sb)
+	try(2 + d * d - 2 * cab + 2 * d * (sa - sb), function() return l - a end, function() return b - l end, 1, 1)
+	local k = math.atan2(ca - cb, d - sa + sb)
+	try(2 + d * d - 2 * cab + 2 * d * (sb - sa), function() return a - k end, function() return k - b end, -1, -1)
+	local m = math.atan2(-ca - cb, d + sa + sb)
+	try(-2 + d * d + 2 * cab + 2 * d * (sa + sb), function(p) return m - math.atan2(-2, p) - a end, function(p) return m - math.atan2(-2, p) - b end, 1, -1)
+	local n = math.atan2(ca + cb, d - sa - sb)
+	try(-2 + d * d + 2 * cab - 2 * d * (sa + sb), function(p) return a - n + math.atan2(2, p) end, function(p) return b - n + math.atan2(2, p) end, -1, 1)
+	return best * r, t1, st * r, t2
+end
+
+-- How wide it turns at a bank passengers don't mind (about 28 degrees), in metres. Faster is a lot wider.
+function G.radius(speed) return clamp(speed * speed / 5.2, 220, 1250) end
+-- The straight part before the runway: room to slow down to landing speed, to come down, and to settle after the turn.
+function G.straight(speed, land, agl)
+	local brake = math.max(0, speed * speed - land * land) / (2 * 1.6)
+	return clamp(math.max(brake + 250, math.min((agl or 0) * 5, 1500), speed * 9), 600, 1800)
+end
+
+-- How to get lined up with one way in (w, from ways) from here. T: x, y, fx, fy (nose), agl, speed.
+-- turn: degrees to turn now, left positive. after: the turn that comes next. alt: a good height above the ground now.
+local LEAD_IN = 1.2
+-- T.land: landing speed.
+function G.approach(T, w)
 	local n = math.max(0.01, math.sqrt((T.fx or 0) ^ 2 + (T.fy or 1) ^ 2))
 	local fx, fy = (T.fx or 0) / n, (T.fy or 1) / n
-	for _, w in ipairs(ways(field)) do
-		local along = (w.x - T.x) * w.ux + (w.y - T.y) * w.uy
-		local off = (T.x - w.x) * w.uy - (T.y - w.y) * w.ux
-		local facing = fx * w.ux + fy * w.uy
-		local gx, gy = w.x - w.ux * FINAL - T.x, w.y - w.uy * FINAL - T.y
-		local cost = math.sqrt(gx * gx + gy * gy) + 700 * (1 - facing)
-		if along > 0 and math.abs(off) < along * 0.7 then cost = along * 0.7 + math.abs(off) + 700 * (1 - facing) end
-		if w.len < need then cost = cost + 2500 end
-		if keep == w.id then cost = cost - 900 end
-		if not least or cost < least then best, least = { w = w, along = along, off = off, facing = facing }, cost end
-	end
-	if not best then return nil end
-	local w, along, off = best.w, best.along, best.off
-	local over = along <= 0 and along > -w.len and math.abs(off) < 45 and best.facing > 0.8
-	local final = over or (along > 1300 and math.abs(off) < along * 0.6
-		or along > 0 and best.facing > 0.4 and math.abs(off) < along * 0.4 + 35)
-	local ax, ay
+	local along = (w.x - T.x) * w.ux + (w.y - T.y) * w.uy
+	local off = (T.x - w.x) * w.uy - (T.y - w.y) * w.ux
+	local facing = fx * w.ux + fy * w.uy
+	-- you slow down on the way in, so the turns get tighter than they would be at this speed
+	local land = T.land or 40
+	local r = G.radius(math.min(T.speed or 60, ((T.speed or 60) + land) / 2 + 4))
+	local lead = G.straight(((T.speed or 60) + land) / 2, land, T.agl)
+	local over = along <= 0 and along > -w.len and math.abs(off) < 45 and facing > 0.8
+	local final = over or along > 0 and along < lead * 1.5 and facing > 0.88 and math.abs(off) < along * 0.2 + 25
+	local turn, after, go = 0, 0, 0
+	local a1, straight, a2
 	if final then
-		-- a point on the extended centreline, closer to the runway the better the line is
-		local at = along - math.max(220, math.abs(off) * 1.1)
-		ax, ay = w.x - w.ux * at, w.y - w.uy * at
+		-- a point on the centreline ahead, never closer than a gentle correction needs
+		local at = along - math.max(240, math.abs(off) * 2.5)
+		local dx, dy = w.x - w.ux * at - T.x, w.y - w.uy * at - T.y
+		turn = math.deg(math.atan2(fx * dy - fy * dx, fx * dx + fy * dy))
+		go = math.max(0, along)
 	else
-		ax, ay = w.x - w.ux * FINAL, w.y - w.uy * FINAL
+		local len
+		len, a1, straight, a2 = shortest(T.x, T.y, math.atan2(fy, fx), w.x - w.ux * lead, w.y - w.uy * lead, math.atan2(w.uy, w.ux), r)
+		turn, after, go = math.deg(a1), math.deg(a2), len + lead
+		-- call the last turn a moment early: nobody banks the instant it is written
+		if math.abs(turn) < 14 and straight < (T.speed or 60) * LEAD_IN then turn, after = after + turn, 0 end
 	end
-	local dx, dy = ax - T.x, ay - T.y
-	local turn = math.deg(math.atan2(fx * dy - fy * dx, fx * dx + fy * dy))
-	local skew = math.deg(math.atan2(fx * w.uy - fy * w.ux, best.facing))
 	local compass = math.deg(math.atan2(w.ux, w.uy)) % 360
 	local number = math.floor(compass / 10 + 0.5)
 	if number == 0 then number = 36 end
-	local go = final and math.max(0, along) or math.sqrt(dx * dx + dy * dy) + FINAL
-	return { id = w.id, turn = turn, skew = skew, off = off, along = along, final = final, over = over, number = number, len = w.len, go = go,
-		lined = final and math.abs(off) < 14 + math.max(0, along) * 0.04 and math.abs(skew) < 7,
-		alt = over and 0 or clamp(go * 0.08, 0, 320), w = w }
+	local skew = math.deg(math.atan2(fx * w.uy - fy * w.ux, facing))
+	return { id = w.id, turn = turn, after = after, skew = skew, off = off, along = along, final = final, over = over, number = number, len = w.len, go = go,
+		lined = (final or along > 0 and math.abs(turn) < 5) and math.abs(off) < 14 + math.max(0, along) * 0.04 and math.abs(skew) < 7,
+		alt = over and 0 or clamp(go * 0.08, 0, 320), w = w, a1 = a1, straight = straight, a2 = a2, r = r, lead = lead }
+end
+
+-- The way there as points to draw, curves included.
+function G.path(T, a)
+	local w = a.w
+	local pts = { { x = T.x, y = T.y } }
+	if a.a1 then
+		local x, y, h = T.x, T.y, math.atan2(T.fy or 1, T.fx or 0)
+		local function arc(t)
+			local n = math.ceil(math.abs(t) / 0.35)
+			for _ = 1, n do
+				local d = t / n
+				local chord = 2 * a.r * math.sin(math.abs(d) / 2)
+				x, y = x + math.cos(h + d / 2) * chord, y + math.sin(h + d / 2) * chord
+				h = h + d
+				table.insert(pts, { x = x, y = y })
+			end
+		end
+		arc(a.a1)
+		x, y = x + math.cos(h) * a.straight, y + math.sin(h) * a.straight
+		table.insert(pts, { x = x, y = y })
+		arc(a.a2)
+	end
+	-- the last piece is the straight one
+	table.insert(pts, { x = w.x, y = w.y })
+	return pts
+end
+-- The end of the runway that is quickest to reach properly from here. keep: the one chosen before, which it stays with
+-- unless the other is clearly better.
+function G.best(field, T, need, keep)
+	local best, least = nil, nil
+	for _, w in ipairs(ways(field)) do
+		local a = G.approach(T, w)
+		local far = a.go + (w.len < need and 4000 or 0)
+		if w.id == keep then far = far * 0.65 - 800 end
+		if not least or far < least then best, least = a, far end
+	end
+	return best
+end
+
+-- A good speed on the way in, m/s: slower the closer the runway is.
+function G.speed(def, go)
+	return clamp(def.speed * 0.55, 32, 60) * (1 + 0.8 * clamp((go - 250) / 3500, 0, 1))
+end
+-- What to do with the throttle right now. The third value: 1 good, 2 do something, 3 now.
+function G.throttle(a, speed)
+	if a.over and a.agl < 14 then return "Gas off, nose up a little", 1 end
+	if a.agl < 60 and a.vs < -5.5 then return "Sinking fast, nose up gently", 3 end
+	local k = a.speed / a.want
+	if k > 1.35 then return "Gas off, slow to " .. speed(a.want), 3 end
+	if k > 1.12 then return "Quarter gas, slow to " .. speed(a.want), 2 end
+	if k < 0.82 then return "More gas, up to " .. speed(a.want), 2 end
+	return "Half gas, speed is good", 1
 end
 
 -- Where to cruise ------------------------------------------------------------------
@@ -213,18 +301,29 @@ function G.view(J)
 		local dist = math.sqrt((T.x - leg.x) ^ 2 + (T.y - leg.y) ^ 2)
 		if dist < (J.def.big and 6500 or 4500) and (T.air or J.flown) then
 			if not T.air then return nil end
-			local a = G.approach(field, T, J.def.run * 0.9, J.guide_way)
-			J.guide_way = a.id
+			T.land = clamp(J.def.speed * 0.55, 32, 60)
+			local b = J.guide_plan
+			local a = G.best(field, T, J.def.run * 0.9, b and b.leg == leg and b.id or nil)
+			J.guide_plan = { leg = leg, id = a.id }
+			a.path = G.path(T, a)
 			a.land = true
 			a.agl = T.agl or 0
 			a.high = a.agl > a.alt * 1.5 + 45
 			a.low = not a.over and a.agl < a.alt * 0.5 - 8
+			-- on a low run the radar decides how high to be, until the field is close
+			if leg.low and dist > (leg.r or 600) * 1.2 then
+				local top = J.sit and J.sit.patrol and 45 or 70
+				a.alt, a.radar, a.high, a.low = math.min(a.alt, top - 15), top, a.agl > top, false
+			end
+			a.speed = T.speed or 0
+			a.want = G.speed(J.def, a.go)
+			a.vs = T.vs or 0
 			a.short = G.short(field, J.def)
 			a.fx, a.fy, a.x, a.y = T.fx or 0, T.fy or 1, T.x, T.y
 			return a
 		end
 	end
-	J.guide_way = nil
+	J.guide_plan = nil
 	-- low jobs, sights and marked points say themselves how high to be; close to a landing it is over
 	if leg.t == "escort" and J.c.escort ~= "plane" then return nil end
 	if leg.max_agl or leg.min_agl or leg.initial then return nil end

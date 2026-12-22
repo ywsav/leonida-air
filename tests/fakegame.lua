@@ -62,6 +62,9 @@ N["PED::_SET_PED_DRUNKNESS"] = function(p, on, a) assert(a >= 0 and a <= 1) E(p)
 N["PED::APPLY_PED_DAMAGE_PACK"] = function(p, k, a) assert(k > 0) E(p).blood = k end
 N["VEHICLE::SET_VEHICLE_DOORS_SHUT"] = function(v) E(v).doorsClosed = true end
 N["PLAYER::_GET_PARTNER_PED"] = function() return G.mate and G.ents[G.mate.id] and G.mate.id or NONE end
+N["EVENT::SUPPRESS_SHOCKING_EVENTS_NEXT_FRAME"] = function() G.panic_off = G.t end
+N["EVENT::SUPPRESS_AGITATION_EVENTS_NEXT_FRAME"] = function() end
+N["PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS_FOR_AMBIENT_PEDS_THIS_FRAME"] = function(on) assert(on == true) end
 N["PLAYER::PLAYER_PED_ID"] = function() return G.me.id end
 N["ENTITY::DOES_ENTITY_EXIST"] = function(h) return E(h) ~= nil end
 N["ENTITY::GET_ENTITY_COORDS"] = function(h) local e = E(h) if not e then error("dead handle") end local v = e.kind == "ped" and veh_of(h) if v then return v.x, v.y, v.z end return e.x, e.y, e.z end

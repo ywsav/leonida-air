@@ -156,7 +156,7 @@ function R.contract(mode, x, y, rnd, opts)
 		c.aircraft = { "volatus", "supervolito", "swift", "maverick" }
 		c.pax, c.crew = 1 + math.floor(rnd() * 2), "vip"
 		c.legs = { stop(to, "land", r, { act = "deboard" }) }
-		c.title = from.name .. " to " .. to.name
+		c.title = "VIP to " .. to.name
 	elseif mode == "charter" then
 		local from = R.pick(starts(240), rnd)
 		local to = R.pick(filter(D.fields, function(f) return f ~= from and not f.military and ok_field(f) and km(f, from or f) > 2 end), rnd)
@@ -311,6 +311,8 @@ end
 
 -- The most and least that flying can turn a contract into, before rank.
 R.BEST, R.WORST = 1.35, 0.25
+-- The most that event bonuses add, as a share of the contract.
+R.BONUS = 0.45
 -- Pay lost for flying the same kind of job back to back. streak: how many came just before.
 function R.repeat_cut(streak) return math.min(0.3, 0.1 * math.max(0, streak or 0)) end
 
@@ -345,10 +347,19 @@ function R.settle(c, s, mult, rank, streak)
 	if s.health and s.health < 0.95 then add("Repairs", -c.pay * 0.5 * (1 - s.health)) end
 	if s.hull then add("Escort condition", c.pay * (s.hull - 0.6) * 0.5) end
 	if s.heat and s.heat > 0.5 then add("Radar heat", -c.pay * (s.heat - 0.5) * 0.6) end
-	-- Event bonuses are written as points: 2000 points would be a whole contract.
-	for _, b in ipairs(s.bonus or {}) do add(b[1], c.pay * b[2] / 2000) end
 	local top, floor = math.floor(c.pay * R.BEST), math.floor(c.pay * R.WORST)
 	if pay > top then add("Pay limit", top - pay) elseif pay < floor then add("Guaranteed pay", floor - pay) end
+	-- Bonuses come on top of that limit, or a good flight would make them worth nothing.
+	-- Points for what happened on the way: 1000 are a whole contract. Landings are plain dollars (flat).
+	local room = math.max(c.pay * R.BONUS, 600)
+	for _, b in ipairs(s.bonus or {}) do
+		if b.flat then add(b[1], b[2])
+		else
+			local v = math.min(room, math.max(c.pay * b[2] / 1000, b[2]))
+			room = room - v
+			add(b[1], v)
+		end
+	end
 	add("Same job again", -pay * R.repeat_cut(streak))
 	add("Rank", pay * math.min(29, (rank or 1) - 1) * 0.01)
 	add("Travel to the aircraft", s.travel or 0)

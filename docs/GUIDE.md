@@ -134,7 +134,9 @@ Taking off during a ground delay costs you a little.
 
 ## Choosing a contract
 
-Pick a kind of work, or **Contracts Near You** for one of each, nearest first. Each line is one contract with its pay. Select it to see the route, distance, weather, load and travel pay, then **Accept Contract**. **Refresh Contracts** brings a new set.
+Pick a kind of work, or **Contracts Near You** for three different kinds. You see three contracts at a time, each with its pay, where it starts, the weather, who or what you carry and any landing bonus. Select one to see everything about it, then **Accept Contract**. **Refresh** at the bottom gets three others.
+
+While you're flying, **Contract Info** in the menu shows the same details for the job you're on.
 
 ## Landing and altitude guide
 
@@ -142,18 +144,22 @@ A small panel sits above the flight display.
 
 **On the way** it shows a good height for the job and the weather, for example "Cruise 3,400-4,600 ft, above the clouds". The white line is you and the green block is where to be. It's only a recommendation: nothing happens if you ignore it. The same height is in **Contract Details** before you accept.
 
-**Close to the runway**, in a plane, it turns into a small map with your nose pointing up. The thick line is the runway and the dashes are the way in. Turn until the runway is straight above the little plane.
+**Close to the runway**, in a plane, it turns into a small map with your nose pointing up. White is the runway. The **green straight line** in front of it is the room you need to slow down and settle, and the **amber curve** is the way to get there without banking hard. Both change with your speed: slower means shorter and tighter.
 
 | It says | Do this |
 | --- | --- |
-| Turn left 40 | Turn left by about 40 degrees |
+| Wide left turn, 90 | Follow the amber curve to the left, gently |
+| Straight, then right 80 | Keep going, the turn comes later |
 | Hold this heading | Keep going the way you're facing |
 | Lined up | You're straight in front of the runway |
 | Too high, Too low | Aim for the height it shows |
+| Radar! Get under 230 ft | On a low run, staying off the radar comes first |
+| Gas off, Quarter gas, Half gas, More gas | What to do with the throttle, with the speed to aim for |
+| Sinking fast, nose up gently | Pull up a little for a softer touchdown |
 
-It picks the end of the runway that is easiest from where you are, so you don't have to plan it on the map. If you miss, it leads you around for another try. The runways were measured off a map, so near the ground trust your eyes. Mile Zero is the least exact.
+It picks the end of the runway that's quickest to reach properly, so you don't have to plan it on the map. If you miss, it leads you around for another try. The runways were measured off a map, so near the ground trust your eyes. Mile Zero is the least exact.
 
-**Short runways pay.** Landing a plane where the runway is short for it adds about 8% of the contract, or 16% where it is very short. **Roofs pay too:** 8% for a rooftop landing, or 16% on a tight one. Slam it down and there's no bonus. The panel says "short" next to the runway number.
+**Short runways pay.** Landing a plane where the runway is short for it adds $800, or $1,600 where it is very short. **No room on the roof?** Land in a parking lot or any open spot within about 590 ft (180 m) and the job still pays in full, only without the bonus. **Roofs pay too:** $500 for a rooftop landing, or $1,000 on a tight one. Slam it down and there's no bonus. The panel says "short" next to the runway number.
 
 Switch the panel off with **Settings > Landing and Altitude Guide**.
 
@@ -225,7 +231,7 @@ A low cargo run pays 1.2 times as much before its load is counted, and storm or 
 
 Unplanned time (a ground stop, a hold, a diversion) is paid at the same rate, up to 60% on top.
 
-**Your flying** moves that up or down: landing, time, passenger comfort, damage, escort condition, radar heat and event bonuses. The result stays between 25% and 135% of base pay.
+**Your flying** moves that up or down: landing, time, passenger comfort, damage, escort condition, radar heat and event bonuses. That stays between 25% and 135% of base pay. Bonuses come on top: event bonuses up to 45% more, and landing bonuses in full.
 
 **Variety pays.** The same kind of job back to back pays 10% less, then 20%, then 30%. Flying anything else resets it.
 

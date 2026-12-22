@@ -165,11 +165,11 @@ Skilled flying is worth your time, and no job makes you rich overnight. Pay foll
 | Cargo & Smuggling | $1,945 | $31,000 |
 | Sky Tour | $5,440 | $26,000 |
 
-*Simulated, rank 1, typical job, Normal pay, no back-to-back repeats. These are not timed in-game runs. Careless flying earns about $6,000 to $10,000 an hour; a flawless rank 30 pilot makes about $52,000 on a typical escort.*
+*Simulated, rank 1, typical job, Normal pay, no back-to-back repeats. Landing and event bonuses come on top. These are not timed in-game runs. Careless flying earns about $6,000 to $10,000 an hour; a flawless rank 30 pilot makes about $52,000 on a typical escort.*
 
 **The drive is paid too.** This map is big, so every job adds travel pay for the way to your aircraft: about $1,290 for 5 km, up to $2,400. It isn't in the figures above. The contract list shows it before you accept.
 
-**Short runways pay extra.** Land a plane where the runway is short for it and the job pays about 8% more, or 16% where it is very short, as long as you don't slam it down.
+**Short runways pay extra.** Land a plane where the runway is short for it and you get $800 more, or $1,600 where it is very short, as long as you don't slam it down.
 
 **The load sets the price.** The same table by what is aboard:
 

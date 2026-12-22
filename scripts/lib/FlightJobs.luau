@@ -38,7 +38,8 @@ return function(host)
 		if set.weather and J.c then W.weather(D.weather[J.c.weather], secs) end
 	end
 	function J.situations() return set.situations end
-	function J.bonus(label, v) table.insert(J.score.bonus, { label, v }) end
+	-- flat: dollars instead of points
+	function J.bonus(label, v, flat) table.insert(J.score.bonus, { label, v, flat = flat }) end
 	function J.mark(x, y, z, label) J.marker = { x = x, y = y, z = z, label = label } end
 	function J.ask(label, fn, secs) J.action = { label = label, fn = fn, left = secs, held = 0 } end
 	local function no_ask() J.action = nil end
@@ -121,6 +122,10 @@ return function(host)
 			J.law_left = (J.law_left or 0) - dt * (J.at_field and 0.3 or 1)
 		end
 		W.stay_unseen()
+		-- a waiting, loading or low aircraft doesn't send bystanders running
+		local p = J.phase
+		if W.shielded() and (p == "stage" or p == "board" or p == "roof" or p == "load" or p == "service"
+			or p == "fly" and J.c and J.c.mode ~= "escort" and (J.T.agl or 99) < 30) then W.no_panic() end
 		J.law_wait = (J.law_wait or 0) - dt
 		if J.law_wait > 0 then return end
 		J.law_wait = 0.5
@@ -324,12 +329,12 @@ return function(host)
 		-- a big jet on a small strip is worth something, unless it was slammed down
 		if leg.t == "land" and not leg.initial and J.flown and (J.score.landing or 1) >= 1 then
 			local label, points = Guide.short(Guide.field(leg), J.def)
-			if label then J.bonus(label, points) end
+			if label then J.bonus(label, points, true) end
 			local roof, some, tight, more = Guide.roof(leg, J.def)
-			if roof then
+			if roof and not leg.street then
 				local x, y, z = W.pos(J.ac)
 				local room = x and W.flat(x, y, z + 2, J.def.size + 2, 0.9)
-				J.bonus(room and roof or tight, room and some or more)
+				J.bonus(room and roof or tight, room and some or more, true)
 			end
 		end
 		local aboard = #J.guests + #(J.cabin or {})
@@ -585,6 +590,7 @@ return function(host)
 			if (J.airtime or 0) > 4 then
 				local name, loss, mult = R.touchdown(J.sink or 0, J.def.kind == "heli")
 				J.score.landing, J.score.landing_name = mult, name
+				vise.log(string.format("flight_deck: touched down at %.0f m/s, sinking %.1f m/s, %s", T.speed or 0, J.sink or 0, name))
 				if R.TERMS[J.c.mode].comfort > 0 then J.score.comfort = J.score.comfort - loss end
 				J.flash = { name .. " landing", 4 }
 			end
@@ -616,6 +622,8 @@ return function(host)
 		return dead
 	end
 
+	-- How far from a tower a client will still walk.
+	local STREET = 180
 	local function fly_tick(dt)
 		local T, leg = J.T, J.leg
 		J.clock = J.clock + dt
@@ -683,17 +691,18 @@ return function(host)
 				return
 			end
 		else
-			J.line = "Land at " .. leg.name
+			J.line = (leg.low and "Stay low to " or "Land at ") .. leg.name
 			if T.air then J.flown = true end
-			local down = not T.air and T.speed < 1.6 and dist < leg.r
+			-- A roof is hard: any open ground close by does as well, only without the rooftop bonus.
+			local roof = Guide.roof(leg, J.def)
+			local below = roof and (dist >= leg.r or math.abs(T.z - leg.z) > 45)
+			if roof and dist < 260 then J.line = "Land on the roof, or nearby" end
+			local down = not T.air and T.speed < 1.6 and (dist < leg.r or roof and dist < STREET)
 			if down and not J.flown and not leg.initial then
 				down = false
 				J.line = "Take off for " .. leg.name
 			end
-			if down and leg.place and J.c.start_kind == "roof" and leg.r < 60 and math.abs(T.z - leg.z) > 45 then
-				down = false
-				J.line = "Land on the roof, not the street"
-			end
+			if roof and down then leg.street = below end
 			if down then J.still = J.still + dt else J.still = 0 end
 			if J.still > 1.2 then
 				if leg.initial or leg.act == "board" then
@@ -1121,6 +1130,15 @@ return function(host)
 	-- The last one doesn't look for obstacles at all: whatever is picked is tried out behind the black screen anyway.
 	local PASSES = { { nil, 0.6, nil }, { 6, 1.0, nil }, { 4, 1.5, 7 }, { 4, 1.5, 0 } }
 	local ROOF_BAND = 14 -- metres below the surveyed height: further down is a ledge, not the roof
+	-- Already up there, however they got there. The surveyed height can be a floor or ten off the pad itself, so it is
+	-- anything in the upper half of the building.
+	local function on_roof(x, y, z, roof)
+		if not x or not z or d2(x, y, roof.x, roof.y) > 75 then return false end
+		if math.abs(z - roof.z) < 15 then return true end
+		local _, _, street = W.road(roof.x, roof.y, 5)
+		if not street or street > roof.z - 15 then street = 5 end
+		return z > street + (roof.z - street) * 0.5
+	end
 	local function roof_up()
 		local me = W.player()
 		local c = J.c
@@ -1140,7 +1158,7 @@ return function(host)
 			for _, a in ipairs(store.avoid or {}) do if d2(a.x, a.y, roof.x, roof.y) < 90 then table.insert(r.avoid, a) end end
 			local saved = (store.stands or {})[roof.id .. ":heli"]
 			if saved and roof.z - saved.z > ROOF_BAND then saved = nil end
-			local up = math.abs(oz - roof.z) < 20 and d2(ox, oy, roof.x, roof.y) < 75
+			local up = on_roof(ox, oy, oz, roof)
 			for n, p in ipairs(PASSES) do
 				if up then table.insert(r.tries, { from = { x = ox, y = oy, z = oz }, p = p, reach = n == 4 and 4 or 24, grid = 4, band = 5, above = 5 }) end
 			end
@@ -1512,8 +1530,12 @@ return function(host)
 		local near = J.dist < (c.start_kind == "roof" and 75 or s.meet)
 		if not near then no_ask() return end
 		if c.start_kind == "roof" then
-			local _, _, z = W.pos(me)
-			local up = z and math.abs(z - s.z) < 15
+			-- looked at a few times a second, not every frame
+			if not J.up_at or J.t - J.up_at > 0.4 or J.t < J.up_at then
+				local _, _, z = W.pos(me)
+				J.up_at, J.up = J.t, on_roof(x, y, z, s)
+			end
+			local up = J.up
 			J.line = up and "Get in a helicopter, or call one" or "Take the elevator to the roof"
 			local label = up and "Call a helicopter" or "Elevator to the roof"
 			if W.vehicle_of(me) then J.line = "Get out and take the elevator" no_ask()

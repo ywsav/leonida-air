@@ -1,6 +1,8 @@
 --!nonstrict
 -- Copyright (c) 2026 ywsav. All rights reserved. Not open source, do not reuse or re-upload: see LICENSE.txt.
 -- Leonida Air: the flight strip, the marker in the world, the result card and the black screen. Drawn with VISE's UI kit.
+local Guide = require("FlightGuide")
+
 return function(UI, set)
 	local H = { queue = {} }
 	local Draw = UI.draw
@@ -49,6 +51,13 @@ return function(UI, set)
 		UI.text(s, x, y, { size = size, color = color, align = align, max_width = max, face = bold and "bold" or "plain" })
 	end
 
+	-- Long names get smaller letters instead of losing their end.
+	local function fit(s, size, max, face)
+		if not Draw.measure then return size end
+		local w = Draw.measure(s, size, face)
+		return w > max and math.max(size * 0.66, size * max / w) or size
+	end
+
 	-- Splits a sentence into lines that fit, so nothing is cut off.
 	local function wrap(s, chars)
 		local out, line = {}, ""
@@ -84,13 +93,15 @@ return function(UI, set)
 		Draw.rect(x, y, W0, h, BG)
 		Draw.rect(x, y, 4, h, AMBER)
 		local cx = x + 20
-		text(v.title or "", cx, y + 11, 21, AMBER, nil, W0 - (v.leg and 100 or 38), true)
+		local tw = W0 - (v.leg and 86 or 38)
+		text(v.title or "", cx, y + 11, fit(v.title or "", 21, tw, "bold"), AMBER, nil, tw, true)
 		if v.leg then text(v.leg, x + W0 - 18, y + 11, 21, DIM, "right") end
-		text(v.line or "", cx, y + 40, 24, WHITE, nil, W0 - 40)
+		local lw = W0 - (v.dist and not v.fly and 112 or 40)
+		text(v.line or "", cx, y + 40, fit(v.line or "", 24, lw, "plain"), WHITE, nil, lw)
 		local cy = y + 74
 		if v.brief then
 			for _, row in ipairs(v.brief) do
-				text(row, cx, cy, 19, DIM, nil, W0 - 40)
+				text(row, cx, cy, fit(row, 19, W0 - 40, "plain"), DIM, nil, W0 - 40)
 				cy = cy + 24
 			end
 		end
@@ -124,7 +135,7 @@ return function(UI, set)
 
 	-- The guide: a small panel above the strip. On the way it shows how high to cruise; near a runway it is a little
 	-- map with your nose up: bring the runway straight above the plane and you are lined up.
-	local GH, SCOPE = 84, 68
+	local GH, SCOPE = 110, 94
 	-- the part of a line inside a box, or nil
 	local function clip(x1, y1, x2, y2, bx, by, w, h)
 		local dx, dy, t0, t1 = x2 - x1, y2 - y1, 0, 1
@@ -147,46 +158,59 @@ return function(UI, set)
 		local x, y = UI.width() - W0 - 44, 176 - GH - 6
 		Draw.rect(x, y, W0, GH, BG)
 		Draw.rect(x, y, 4, GH, AMBER)
-		local bx, by, tx, tw = x + 14, y + 8, x + 96, W0 - 112
+		local bx, by, tx, tw = x + 14, y + 8, x + 122, W0 - 138
 		Draw.rect(bx, by, SCOPE, SCOPE, { 255, 255, 255, 0.07 })
 		if g.land then
-			local px, py = bx + SCOPE / 2, by + SCOPE - 16
 			local n = math.max(0.01, math.sqrt(g.fx ^ 2 + g.fy ^ 2))
 			local fx, fy, w = g.fx / n, g.fy / n, g.w
-			local ex, ey = w.x + w.ux * w.len, w.y + w.uy * w.len
-			local reach = math.sqrt((ex - g.x) ^ 2 + (ey - g.y) ^ 2)
-			local k = (SCOPE - 22) / math.max(700, math.min(5000, reach))
+			-- metres to the right of the nose and ahead of it, then sized so that the whole way in fits
 			local function at(wx, wy)
 				local dx, dy = wx - g.x, wy - g.y
-				return px + (dx * fy - dy * fx) * k, py - (dx * fx + dy * fy) * k
+				return dx * fy - dy * fx, dx * fx + dy * fy
 			end
-			local sx, sy = at(w.x, w.y)
-			-- the way in: dashes out from the near end
-			for i = 0, 5 do
-				local a, b = at(w.x - w.ux * (120 + i * 420), w.y - w.uy * (120 + i * 420))
-				local c, d = at(w.x - w.ux * (340 + i * 420), w.y - w.uy * (340 + i * 420))
-				line(a, b, c, d, 2, AMBER, bx, by)
+			local pts = { { 0, 0 } }
+			for k = 2, #(g.path or {}) do
+				local a, b = at(g.path[k].x, g.path[k].y)
+				table.insert(pts, { a, b })
 			end
-			local rx, ry = at(ex, ey)
-			line(sx, sy, rx, ry, 5, g.lined and GREEN or WHITE, bx, by)
-			-- you
-			Draw.rect(px - 1.5, py - 7, 3, 15, WHITE)
-			Draw.rect(px - 7, py - 1, 14, 3, WHITE)
-			Draw.rect(px - 3.5, py + 6, 7, 2, WHITE)
+			local e1, f1 = at(w.x, w.y)
+			local e2, f2 = at(w.x + w.ux * w.len, w.y + w.uy * w.len)
+			local x0, x1, y0, y1 = math.min(-250, e1, e2), math.max(250, e1, e2), math.min(-120, f1, f2), math.max(250, f1, f2)
+			for _, p in ipairs(pts) do x0, x1, y0, y1 = math.min(x0, p[1]), math.max(x1, p[1]), math.min(y0, p[2]), math.max(y1, p[2]) end
+			local k = (SCOPE - 18) / math.max(x1 - x0, y1 - y0)
+			local ox, oy = bx + SCOPE / 2 - (x0 + x1) / 2 * k, by + SCOPE / 2 + (y0 + y1) / 2 * k
+			line(ox + e1 * k, oy - f1 * k, ox + e2 * k, oy - f2 * k, 5, g.lined and GREEN or WHITE, bx, by)
+			-- the way to fly, curves included
+			if not g.over then
+				for i = 2, #pts do
+					local last = i == #pts -- green: the straight part, where you slow down
+					line(ox + pts[i - 1][1] * k, oy - pts[i - 1][2] * k, ox + pts[i][1] * k, oy - pts[i][2] * k, last and 3 or 2, last and GREEN or AMBER, bx, by)
+				end
+			end
+			-- you, nose up
+			Draw.rect(ox - 1.5, oy - 7, 3, 15, WHITE)
+			Draw.rect(ox - 7, oy - 1, 14, 3, WHITE)
+			Draw.rect(ox - 3.5, oy + 6, 7, 2, WHITE)
 			local t = math.abs(g.turn)
 			local say
 			if g.over then say = "Over the runway"
 			elseif g.lined then say = "Lined up"
-			elseif t > 150 then say = "Turn around"
+			elseif t > 150 then say = g.turn > 0 and "Turn around, left" or "Turn around, right"
+			elseif t > 60 then say = (g.turn > 0 and "Wide left turn, " or "Wide right turn, ") .. math.floor(t / 10 + 0.5) * 10
 			elseif t > 7 then say = (g.turn > 0 and "Turn left " or "Turn right ") .. math.max(10, math.floor(t / 10 + 0.5) * 10)
+			elseif math.abs(g.after) > 15 then say = "Straight, then " .. (g.after > 0 and "left " or "right ") .. math.floor(math.abs(g.after) / 10 + 0.5) * 10
 			else say = "Hold this heading" end
 			text(say, tx, y + 7, 22, (g.lined or g.over) and GREEN or WHITE, nil, tw, true)
 			text("Runway " .. string.format("%02d", g.number) .. (g.short and "  short" or "") .. "   " .. H.dist(math.max(0, g.go)), tx, y + 34, 18, DIM, nil, tw)
 			local s, c = "Height is good", GREEN
 			if g.over then s, c = "Ease down and brake", DIM
+			elseif g.radar then
+				if g.high then s, c = "Radar! Get under " .. H.alt(g.radar), RED else s = "Low enough for the radar" end
 			elseif g.high then s, c = "Too high, aim for " .. H.alt(g.alt), RED
 			elseif g.low then s, c = "Too low, aim for " .. H.alt(g.alt), RED end
 			text(s, tx, y + 57, 18, c, nil, tw)
+			local gas, how = Guide.throttle(g, H.speed)
+			text(gas, tx, y + 80, 18, how == 1 and GREEN or how == 2 and AMBER or RED, nil, tw)
 		else
 			-- a height scale with the band to be in
 			local top = math.max(g.hi * 1.5, 150)
@@ -246,8 +270,16 @@ return function(UI, set)
 		if r.pay then
 			-- the kit draws a letter per sprite, so only the lines that matter
 			local other = 0
+			-- the biggest ones by name, in their own order, the small change together
+			local size = {}
+			for i, l in ipairs(r.lines) do size[i] = i == 1 and 1e9 or math.abs(l[2]) end
+			local order = {}
+			for i in ipairs(size) do order[i] = i end
+			table.sort(order, function(a, b) return size[a] > size[b] end)
+			local keep = {}
+			for n, i in ipairs(order) do keep[i] = #r.lines <= 8 or n <= 7 end
 			for i, l in ipairs(r.lines) do
-				if #r.lines <= 6 or i <= 5 then table.insert(rows, { l[1], H.money(l[2]) }) else other = other + l[2] end
+				if keep[i] then table.insert(rows, { l[1], H.money(l[2]) }) else other = other + l[2] end
 			end
 			if other ~= 0 then table.insert(rows, { "Other", H.money(other) }) end
 			table.insert(rows, { "Paid", H.money(r.paid or 0), true })

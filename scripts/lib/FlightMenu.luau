@@ -16,8 +16,6 @@ return function(UI, J, H, host)
 		while #do_next > 0 do table.remove(do_next, 1)() end
 	end
 
-	local board = UI.menu("Contracts", {})
-	local brief = UI.menu("Contract Details", {})
 	local career = UI.menu("Career", {})
 	local settings = UI.menu("Settings", {})
 	local tools = UI.menu("Airfield Tools", {})
@@ -32,71 +30,98 @@ return function(UI, J, H, host)
 			if ok then host.wardrobe.begin(c) else host.note(why) end
 		end)
 	end
-	-- One contract on a page of its own: everything about it, and nothing about the others.
-	local function show(c, x, y)
-		local dist = R.dist(x, y, c.start.x, c.start.y)
-		local drive = c.ticket and 0 or R.travel(dist) * set.pay
-		local rows = {
-			UI.action("Accept Contract", function() accept(c) end),
-			UI.header(c.title),
-			c.ticket and UI.info("Ticket", H.money(c.ticket)) or UI.info("Base pay", H.money(c.pay * set.pay)),
-		}
-		if drive > 0 then table.insert(rows, UI.info("Travel pay", H.money(drive))) end
-		table.insert(rows, UI.info("From", c.start.name))
+	-- A row of the side panel holds about this many letters, both sides together. Nothing longer is ever put in one.
+	local ROOM = 36
+	local function brief_name(s)
+		for _, tail in ipairs({ " Airfield$", " Airport$", " International$", " Air Station$" }) do s = string.gsub(s, tail, "") end
+		return s
+	end
+	local function cash(c) return H.money(c.ticket or c.pay * set.pay) end
+	local function bonus(c)
 		local last = c.legs[#c.legs]
-		if last and last.name and last.name ~= c.start.name and last.t ~= "escort" then table.insert(rows, UI.info("To", last.name)) end
-		table.insert(rows, UI.info("Away", H.dist(dist)))
-		table.insert(rows, UI.info("Weather", D.weather[c.weather].label))
+		if not last or last.t ~= "land" or c.legs[1].dest then return nil end
+		local ac = D.aircraft[c.aircraft[1]]
+		local label, worth = Guide.short(Guide.field(last), ac)
+		if not label then label, worth = Guide.roof(last, ac) end
+		return label, label and H.money(worth * set.pay)
+	end
+	local function row(a, b)
+		if b and #a + #b > ROOM then b = nil end
+		return UI.info(a, b)
+	end
+	-- Everything about one contract, in the same side panel. busy: it is the one you are flying.
+	local function show(c, x, y, busy)
+		local dist = R.dist(x, y, c.start.x, c.start.y)
+		local rows = {}
+		if busy then table.insert(rows, UI.action("Back to the Flight", function() UI.close_all() end))
+		else table.insert(rows, UI.action("Accept Contract", function() accept(c) end)) end
+		table.insert(rows, row(c.ticket and "Ticket" or "Pay", cash(c)))
+		local drive = c.ticket and 0 or busy and (J.travel or 0) or R.travel(dist) * set.pay
+		if drive > 0 then table.insert(rows, row("Travel pay", H.money(drive))) end
+		local label, worth = bonus(c)
+		if label then table.insert(rows, row(label, "+" .. worth)) end
+		table.insert(rows, row("From", c.start.name))
+		if not busy then table.insert(rows, row("Away", H.dist(dist))) end
+		table.insert(rows, row("Weather", D.weather[c.weather].label))
 		local lo, hi, why = Guide.cruise(c)
-		table.insert(rows, UI.info("Cruise at", H.band(lo, hi)))
-		table.insert(rows, UI.info("Fly", why))
-		if last and last.t == "land" and not c.legs[1].dest then
-			local tight = Guide.short(Guide.field(last), D.aircraft[c.aircraft[1]]) or Guide.roof(last, D.aircraft[c.aircraft[1]])
-			if tight then table.insert(rows, UI.info("Landing bonus", tight)) end
-		end
+		table.insert(rows, row("Cruise at", H.band(lo, hi)))
+		table.insert(rows, row((string.gsub(why, "^Short hop, (%l)", string.upper))))
 		if c.load then
 			local freight = c.mode == "cargo" or c.mode == "escort"
-			table.insert(rows, UI.info(c.client and "Client" or c.patient and "Triage" or "Load", c.load.label))
+			table.insert(rows, row(c.client and "Client" or c.patient and "Triage" or "Load", c.load.label))
 			local how = freight and Goods.RISK[c.load.risk] or c.client and (c.load.wants == "fast" and "In a hurry" or "Likes it smooth")
-			if how then table.insert(rows, UI.info(freight and "Risk" or "Mood", how)) end
+			if how then table.insert(rows, row(freight and "Risk" or "Mood", how)) end
 		end
-		if c.mode == "airline" or c.mode == "passenger" then table.insert(rows, UI.info("At the runway", "Line up on foot")) end
-		if store.last_mode == c.mode and c.mode ~= "passenger" then
-			table.insert(rows, UI.info("Same job again", "Pays " .. math.floor(R.repeat_cut((store.streak or 0) + 1) * 100 + 0.5) .. "% less"))
+		if c.mode == "airline" or c.mode == "passenger" then table.insert(rows, row("At the runway", "Line up on foot")) end
+		if not busy and store.last_mode == c.mode and c.mode ~= "passenger" then
+			table.insert(rows, row("Same job again", math.floor(R.repeat_cut((store.streak or 0) + 1) * 100 + 0.5) .. "% less"))
 		end
-		brief:set_rows(rows)
-		brief:open()
+		table.insert(rows, 2, UI.info(#c.title > ROOM and brief_name(c.title) or c.title))
+		UI.menu("Contract", rows):open()
 	end
-	-- The list: one line for one contract. mode nil mixes every kind, nearest first.
+	-- Three contracts at a time in the side panel, so the game stays in view: name and pay, then two lines about it.
 	local again
-	local function fill_offers(mode)
+	local function offers(mode)
 		local x, y = host.where()
 		local opts, list = { bad = store.bad, level = set.events }, {}
-		if mode then list = R.offers(mode.id, x, y, host.rnd, 6, opts)
+		if mode then
+			list = R.offers(mode.id, x, y, host.rnd, 3, opts)
 		else
-			for _, m in ipairs(D.modes) do
-				if m.id ~= "passenger" then
-					for _, c in ipairs(R.offers(m.id, x, y, host.rnd, 1, opts)) do
-						c.kind = m.name
-						table.insert(list, c)
-					end
-				end
+			-- three kinds of work at random, nearest first
+			local kinds = {}
+			for _, m in ipairs(D.modes) do if m.id ~= "passenger" then table.insert(kinds, math.floor(host.rnd() * (#kinds + 1)) + 1, m) end end
+			for _, m in ipairs(kinds) do
+				local c = #list < 3 and R.offers(m.id, x, y, host.rnd, 1, opts)[1]
+				if c then table.insert(list, c) end
 			end
 			table.sort(list, function(a, b) return R.dist(x, y, a.start.x, a.start.y) < R.dist(x, y, b.start.x, b.start.y) end)
 		end
-		local rows = { UI.action("Refresh Contracts", function() again(mode) end), UI.header(mode and mode.name or "One of each, nearest first") }
-		for _, c in ipairs(list) do
-			local price = c.ticket and H.money(c.ticket) or H.money(c.pay * set.pay)
-			-- a row fits about 30 letters, so the pay comes first
-			table.insert(rows, UI.action(price .. "  " .. (c.kind or c.title), function() show(c, x, y) end))
+		local rows = {}
+		for i, c in ipairs(list) do
+			local title, price = brief_name(c.title), cash(c)
+			if #title + #price > ROOM then title = string.match(title, "^%a+ %a+ (.+)$") or title end
+			table.insert(rows, UI.action(title, function() show(c, x, y) end, { badge = price }))
+			local sky = D.weather[c.weather].label
+			local from = "   " .. brief_name(c.start.name)
+			local away = ", " .. H.dist(R.dist(x, y, c.start.x, c.start.y))
+			table.insert(rows, row(#from + #away + #sky <= ROOM and from .. away or from, sky))
+			local _, worth = bonus(c)
+			local extra = worth and worth .. " bonus" or nil
+			local who = "   " .. (c.load and c.load.label or c.ticket and "Sit back and relax" or c.pax > 0 and c.pax .. " passengers" or "Sensors aboard")
+			local mood = c.client and (c.load.wants == "fast" and ", in a hurry" or ", smooth ride") or ""
+			table.insert(rows, row(#who + #mood + #(extra or "") <= ROOM and who .. mood or who, extra))
+			if i < #list then table.insert(rows, UI.info("")) end
 		end
 		if #list == 0 then table.insert(rows, UI.info("Nothing right now", "Refresh or move on")) end
-		board:set_rows(rows)
+		table.insert(rows, UI.action("Refresh", function() again(mode) end))
+		UI.close_all()
+		UI.menu(mode and mode.name or "Near You", rows):open()
 	end
-	again = fill_offers
-	local function offers(mode)
-		fill_offers(mode)
-		board:open()
+	again = function(mode) later(function() offers(mode) end) end
+	-- The one you are flying.
+	local function current()
+		local x, y = host.where()
+		show(J.c, x, y, true)
 	end
 
 	local function fill_career()
@@ -192,7 +217,7 @@ return function(UI, J, H, host)
 		local rows = {}
 		if J.busy() then
 			table.insert(rows, UI.header("Current contract"))
-			table.insert(rows, UI.info(J.c and J.c.title or "Finishing up", ""))
+			if J.c then table.insert(rows, UI.action("Contract Info", current)) else table.insert(rows, UI.info("Finishing up", "")) end
 			table.insert(rows, UI.action("Cancel Contract", function() UI.close_all() later(J.cancel) end))
 		else
 			table.insert(rows, UI.action("Contracts Near You", function() offers(nil) end))

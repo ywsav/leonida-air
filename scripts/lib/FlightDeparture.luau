@@ -43,6 +43,17 @@ function A.stop(J)
 	J.bar = nil
 end
 
+-- A VIP never travels alone: a bodyguard takes a back seat, unless your partner is along to do that job.
+local function bodyguard(J, d, seats)
+	if J.c.mode ~= "vip" or d.pickup or d.mate or #seats == 0 then return end
+	for _, g in ipairs(d.people) do if g.role == "guard" and g.rider then return end end
+	d.todo, d.longest = d.todo or {}, math.max(d.longest or 0, 12)
+	local g = { rider = true, role = "guard", dist = 6, pace = 1.4, delay = 0.8, side = 1, lane = -2.4, n = 8, t = 0, still = 0, tries = 0, seat = table.remove(seats) }
+	table.insert(d.people, g)
+	table.insert(d.todo, g)
+	vise.log("flight_deck: bodyguard takes seat " .. g.seat)
+end
+
 local function manifest(J, d, me)
 	local c, v = J.c, d.v
 	local x, y, z = W.pos(v)
@@ -59,7 +70,7 @@ local function manifest(J, d, me)
 		if not d.skip then W.approach(me, v, math.max(4, J.def.size * 0.4)) end
 	end
 	J.crew.reserve(d, v, seats)
-	if not d.pickup and Party.board(J, d, seats) then return true end
+	if not d.pickup and Party.board(J, d, seats) then bodyguard(J, d, seats) return true end
 	if d.skip then return true end
 	-- a late passenger needs a place of their own
 	local limit = (J.ride or d.story and d.story.s.id == "late") and 3 or 4
@@ -72,6 +83,7 @@ local function manifest(J, d, me)
 		vise.log("flight_deck: scene " .. scene.id)
 		Scenes.cast(J, d, scene, seats, limit)
 	end
+	bodyguard(J, d, seats)
 	-- Escorts: one of the unit flies along, after your partner has a seat.
 	if c.mode == "escort" and J.wingman(d.mate ~= nil) and #seats > 0 then
 		d.todo, d.longest = d.todo or {}, math.max(d.longest or 0, 12)

@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.8.8 - 2026-12-22
+
+### Added
+- VIPs bring a bodyguard who rides in the back. When your partner is along, they do that job instead.
+- The landing guide draws the whole way in: a green straight line in front of the runway, long enough to slow down and settle, and an amber curve gentle enough to keep passengers comfortable. It follows your speed and position, and picks the end of the runway that's quickest to reach.
+- Throttle tips while you land: when to take the gas off, about how much to give, the speed to aim for, and a warning when you sink too fast.
+- **Contract Info** in the menu shows everything about the job you're flying.
+- Too hard to land on the roof? Put down in a parking lot or any open spot within about 590 ft (180 m) of it. The job pays in full, and the rooftop bonus is only for the roof.
+
+### Changed
+- Clearer contract list: three at a time in the side panel, so you still see the game. Each has its name and pay, then where it starts, the weather, what you carry and any landing bonus. Select one for all the details, then accept it. **Refresh** is at the bottom of every list.
+- Landing bonuses are real money now: $800 for a short runway, $1,600 for a very short one, $500 for a roof and $1,000 for a tight one, before the Pay setting.
+- Event bonuses are worth twice as much and come on top of the pay limit instead of disappearing into it, up to 45% of the contract.
+- The payday card shows up to eight lines and puts the biggest ones first in line, so bonuses no longer hide under "Other".
+- Long names on the flight card get smaller letters instead of being cut off.
+
+### Fixed
+- On low runs the landing guide told you to climb, straight into the radar. Now it keeps you under the radar until you're close to the airfield.
+- If you were already on the roof, for example by teleport, the mod could still tell you to take the elevator.
+- People near a waiting, loading or landing aircraft should no longer panic and run away.
+
 ## 0.8.7 - 2026-12-22
 
 ### Added

@@ -449,6 +449,7 @@ function X.install(J, EV, host, o)
 		end,
 		tick = function(ev, dt)
 			ev.left = ev.left - dt
+			J.sit.patrol = ev.left > 0
 			local high = J.T.air and J.T.agl > 60
 			if high then J.heat = J.heat + dt * 0.05 end
 			J.line = high and "Patrol overhead. Get lower!" or "Patrol overhead. Stay low (" .. math.max(0, math.ceil(ev.left)) .. ")"

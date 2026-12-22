@@ -864,6 +864,12 @@ end
 function W.stay_unseen()
 	if unseen and W.valid(unseen) then call("LAW::_SUPPRESS_LAW_DETECTION_FOR_PED", "h,b->", unseen, true) end
 end
+-- Bystanders carry on as they were instead of running from an engine or a rotor. Lasts a frame.
+function W.no_panic()
+	call("EVENT::SUPPRESS_SHOCKING_EVENTS_NEXT_FRAME", "->")
+	call("EVENT::SUPPRESS_AGITATION_EVENTS_NEXT_FRAME", "->")
+	call("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS_FOR_AMBIENT_PEDS_THIS_FRAME", "b->", true)
+end
 -- After a crash or reload in mid-contract: put back a cap that was never returned.
 function W.restore_cap(old)
 	if call("PLAYER::GET_MAX_WANTED_LEVEL", "->i32") == 0 then call("PLAYER::SET_MAX_WANTED_LEVEL", "i32->", old) end

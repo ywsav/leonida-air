@@ -24,7 +24,7 @@
 </p>
 
 > [!WARNING]
-> **Pre-release.** Cargo, private charter, VIP helicopter, airline, storm recon air cargo escort and boat escort contracts have been flown from start to payday in the game. Medevac was flown too, and what went wrong there has been fixed but not flown to the end again. The gun boats, crew gunner, front-door boarding and travel pay are new in 0.8.7 and have only been simulated. Sky tours, passenger trips and road convoys have only been tested in a simulator so far. Keep a save you can go back to.
+> **Pre-release.** Cargo, private charter, VIP helicopter, airline, storm recon, sky tour, air cargo escort and boat escort contracts have been flown from start to payday in the game. Medevac was flown too, and what went wrong there has been fixed but not flown to the end again. The landing guide, runway parking, bonuses, gun boats, crew gunner, front-door boarding and travel pay are new in 0.8.7 and have only been simulated. Passenger trips and road convoys have only been tested in a simulator so far. Keep a save you can go back to.
 
 <img src="docs/img/departures.png" alt="Departures board listing nine contracts: Commercial Airline, VIP Helicopter, Private Jet Charter, Military Escort, Cargo and Smuggling, Medevac, Storm Recon, Sky Tour and Fly as a Passenger" width="100%">
 
@@ -57,6 +57,14 @@
 <tr>
 <td align="center"><sub>VIP work starts on the rooftops</sub></td>
 <td align="center"><sub>Escort duty over Vice City</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/img/shots/13-wild-hog-charter.jpg" alt="Jason in a captain's uniform beside the runway at Wild Hog Airfield, with a charter to Southpoint Airfield on the card"></td>
+<td width="50%"><img src="docs/img/shots/14-tight-rooftop.jpg" alt="A helicopter set down at night on a cramped hotel roof, with Butter landing on the card"></td>
+</tr>
+<tr>
+<td align="center"><sub>A charter out of Wild Hog</sub></td>
+<td align="center"><sub>Tight roofs now pay a bonus</sub></td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/img/shots/11-medevac-storm.jpg" alt="A helicopter flying toward Hornback Farm under a storm, with the casualty's location marked"></td>

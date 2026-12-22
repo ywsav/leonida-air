@@ -8,9 +8,10 @@
 - [ ] With your partner: seat, uniform, rooftop, passenger trip, getting out
 - [x] VIP, Charter and Storm Recon
 - [ ] Medevac all the way to the hospital (0.8.4 or later)
-- [ ] Sky Tour
+- [x] Sky Tour (0.8.6)
 - [x] Escort: plane
-- [ ] Escort: boat (0.8.4 or later) and convoy
+- [x] Escort: boat (0.8.6)
+- [ ] Escort: convoy
 - [ ] Jumbo take-off and landing at both airports
 - [ ] Fly as a Passenger, to arrival
 - [ ] Cancel and reload in the middle of a contract

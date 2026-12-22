@@ -505,26 +505,26 @@ local function reach(x, y, z, h)
 end
 -- Whether an aircraft on a strip should face the other way, because there is more runway behind it. mid: the middle of
 -- the runway if it is known; only asked when the map isn't loaded far enough to tell.
+-- Returns a function to call once a step, one direction at a time: a lot of ground to look at for a single frame.
 function W.backwards(b, need, mid)
 	-- a spot a degree or two off the runway's line runs off its side: look a little left and right as well
-	local function far(h)
-		local best, open = 0, false
-		for _, off in ipairs({ 0, 0.05, -0.05 }) do
-			local d, o = reach(b.x, b.y, b.z, h + off)
-			if d > best then best, open = d, o end
-		end
-		return best, open
+	local i, d, open = 0, { 0, 0 }, { false, false }
+	return function()
+		local way = i < 3 and 1 or 2
+		local got, more = reach(b.x, b.y, b.z, b.h + (way == 2 and math.pi or 0) + ({ 0, 0.05, -0.05 })[i % 3 + 1])
+		if got > d[way] then d[way], open[way] = got, more end
+		i = i + 1
+		if i < 6 then return false end
+		local on, back = d[1], d[2]
+		local turn
+		if open[1] and open[2] then
+			local n = mid and math.sqrt((mid.x - b.x) ^ 2 + (mid.y - b.y) ^ 2) or 0
+			turn = n > 60 and (-(mid.x - b.x) * math.sin(b.h) + (mid.y - b.y) * math.cos(b.h)) / n < -0.7
+		elseif open[2] then turn = true
+		elseif open[1] then turn = false
+		else turn = back > on + 60 end
+		return true, turn and back >= need, on, back
 	end
-	local on, on_open = far(b.h)
-	local back, back_open = far(b.h + math.pi)
-	local turn
-	if on_open and back_open then
-		local n = mid and math.sqrt((mid.x - b.x) ^ 2 + (mid.y - b.y) ^ 2) or 0
-		turn = n > 60 and (-(mid.x - b.x) * math.sin(b.h) + (mid.y - b.y) * math.cos(b.h)) / n < -0.7
-	elseif back_open then turn = true
-	elseif on_open then turn = false
-	else turn = back > on + 60 end
-	return turn and back >= need, on, back
 end
 
 -- Signs, lamps and boxes stand lower than the other checks look. This sweeps the full width of the wings just above the
@@ -707,8 +707,10 @@ function W.find_stand(o)
 			elseif s.phase == "sweep" then
 				if not s.best.faced then
 					local b = s.best
-					b.faced = true
-					local turn, on, back = W.backwards(b, o.run, o.mid)
+					s.look = s.look or W.backwards(b, o.run, o.mid)
+					local seen, turn, on, back = s.look()
+					if not seen then break end
+					s.look, b.faced = nil, true
 					local h = (b.h + math.pi) % (2 * math.pi)
 					local got = turn and W.run(b.x, b.y, b.z, h, o.run * 2.5, half) or 0
 					if got >= o.run then

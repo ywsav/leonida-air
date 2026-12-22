@@ -6,7 +6,7 @@
 
 **Tags:** missions, planes, helicopters, career, VISE, Luau
 
-**Main picture:** the Leonida Air banner. Then `2-captain-and-jumbo.jpg`, `7-storm-delay.jpg`, `8-climbing-out.jpg`, `1-rooftop-pickup.jpg`, `3-crew.jpg`, `11-medevac-storm.jpg`, `6-escort-jet.jpg` and `5-menu.jpg`.
+**Main picture:** `docs/img/cover.jpg` (1920x1080). Then `2-captain-and-jumbo.jpg`, `7-storm-delay.jpg`, `8-climbing-out.jpg`, `1-rooftop-pickup.jpg`, `3-crew.jpg`, `13-wild-hog-charter.jpg`, `14-tight-rooftop.jpg`, `11-medevac-storm.jpg`, `6-escort-jet.jpg` and `5-menu.jpg`.
 
 **Description:**
 
@@ -91,7 +91,7 @@ To update, copy the new files over the old ones. Your career and settings are ke
 
 **Before you fly**
 
-This is a pre-release. Cargo, private charter, VIP helicopter, airline, storm recon air cargo escort and boat escort have been flown to payday in the game. The rest has mostly been tested in a simulator, so back up your save first. If something goes wrong, close the game, copy vise.log before you start it again, and send it with your report.
+This is a pre-release. Cargo, private charter, VIP helicopter, airline, storm recon, sky tour, air cargo escort and boat escort have been flown to payday in the game. Most of what is new in 0.8.7 has only been tested in a simulator, so back up your save first. If something goes wrong, close the game, copy vise.log before you start it again, and send it with your report.
 
 **Official source**
 

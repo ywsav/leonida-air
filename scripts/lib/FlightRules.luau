@@ -76,13 +76,13 @@ end
 -- Pay and events by mode. rate is dollars per expected minute, so long jobs pay more
 -- and short hops can't be farmed.
 local TERMS = {
-	airline = { rate = 240, comfort = 1.0, events = { "chop", "medical", "engine", "birds", "gear", "hold", "unruly" }, n = 2 },
+	airline = { rate = 240, comfort = 1.0, events = { "chop", "medical", "birds", "gear", "hold", "unruly" }, n = 2 },
 	vip = { rate = 220, comfort = 1.0, events = { "chop", "plans", "birds" }, n = 1 },
-	charter = { rate = 220, comfort = 0.8, events = { "chop", "plans", "engine", "medical", "gear", "hold" }, n = 2 },
+	charter = { rate = 220, comfort = 0.8, events = { "chop", "plans", "medical", "gear", "hold" }, n = 2 },
 	escort = { rate = 260, comfort = 0, events = {}, n = 0 },
-	cargo = { rate = 190, comfort = 0.2, events = { "chop", "engine", "birds" }, n = 1 },
+	cargo = { rate = 190, comfort = 0.2, events = { "chop", "birds" }, n = 1 },
 	medevac = { rate = 240, comfort = 0.6, events = { "chop" }, n = 1 },
-	storm = { rate = 230, comfort = 0, events = { "engine" }, n = 1 },
+	storm = { rate = 230, comfort = 0, events = {}, n = 0 },
 	tour = { rate = 180, comfort = 1.0, events = { "birds", "chop" }, n = 1 },
 	passenger = { rate = 0, comfort = 0, events = {}, n = 0 },
 }

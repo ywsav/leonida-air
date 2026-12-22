@@ -156,6 +156,7 @@ return function(host, J)
 			W.calm(p)
 			j.donor, j.step, j.t = p, "settle", 0
 		end)
+		j.q.hidden = true
 		return true
 	end
 	local function build(j)

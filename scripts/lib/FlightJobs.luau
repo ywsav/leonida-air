@@ -254,7 +254,6 @@ return function(host)
 		local c, s = J.c, J.score
 		s.time = J.clock
 		s.health = J.ac and math.min(W.body_health(J.ac), 1) or 1
-		if J.engine_out then J.bonus("Landed on a failing engine", 350) end
 		Boarding.settle(J)
 		local dl = J.deadline
 		if dl and J.clock <= (dl.at or c.budget * dl.f) then J.bonus(dl.label, dl.points) end
@@ -416,21 +415,10 @@ return function(host)
 			return true
 		end,
 	}
-	EV.engine = {
-		start = function()
-			J.engine_out = 0
-			W.set_engine_health(J.ac, math.min(W.engine_health(J.ac), 0.45))
-			local f = R.nearest(D.fields, J.T.x, J.T.y, 1, function(field) return not J.def.big or D.commercial[field.id] end)[1]
-			J.say("Co-pilot", "Engine's failing. " .. f.name .. " is closest, or we nurse it all the way.")
-			return {}
-		end,
-		tick = function() return true end,
-	}
 	EV.birds = {
 		start = function()
-			W.set_engine_health(J.ac, math.min(W.engine_health(J.ac), 0.7))
 			J.score.comfort = J.score.comfort - 4
-			J.say("Co-pilot", "Bird strike! Still flying. Watch the engine.")
+			J.say("Co-pilot", "Bird strike! She's still flying. That'll be a mess to clean.")
 			return {}
 		end,
 		tick = function() return true end,
@@ -521,7 +509,8 @@ return function(host)
 		end
 		if not q or J.progress < q.at or J.T.agl < (J.leg.low and DOWN_LOW[q.id] and 10 or 60) then return end
 		table.remove(J.queue_events, at)
-		if q.situation then J.last_air = q.id vise.log("flight_deck: situation " .. q.id) end
+		if q.situation then J.last_air = q.id end
+		vise.log("flight_deck: " .. (q.situation and "situation " or "event ") .. q.id)
 		local ok, data = pcall(EV[q.id].start)
 		if ok and data then J.event = { id = q.id, data = data }
 		elseif not ok then vise.log("flight_deck: event " .. q.id .. ": " .. tostring(data)) end
@@ -559,20 +548,36 @@ return function(host)
 		end
 	end
 
+	-- An engine that stops in the air gets restarted, whatever stopped it. True while the aircraft has no power.
+	local function restart(dt)
+		J.engine_look = (J.engine_look or 0) - dt
+		if J.engine_look > 0 then return J.no_power end
+		J.engine_look = 1
+		local dead = W.in_air(J.ac) and (not W.engine_running(J.ac) or not W.driveable(J.ac))
+		if dead then
+			J.flameouts = (J.flameouts or 0) + 1
+			if not J.no_power then
+				vise.log(string.format("flight_deck: engine stopped in the air, engine %.2f body %.2f", W.engine_health(J.ac), W.body_health(J.ac)))
+				J.say("Co-pilot", "Engine's out! Nose down, keep your speed. Restarting!")
+			end
+			if J.flameouts <= 25 then
+				if W.engine_health(J.ac) < 0.95 then W.set_engine_health(J.ac, 1) end
+				W.engine(J.ac, true)
+			end
+		elseif J.no_power then
+			vise.log("flight_deck: engine running again")
+			if W.in_air(J.ac) then J.say("Co-pilot", "She's back! Nice and easy now.") end
+		end
+		J.no_power = dead
+		return dead
+	end
+
 	local function fly_tick(dt)
 		local T, leg = J.T, J.leg
 		J.clock = J.clock + dt
 		touchdown_watch(dt)
 		if R.TERMS[J.c.mode].comfort > 0 and T.air then
 			J.score.comfort = math.max(0, J.score.comfort - R.discomfort(T.roll or 0, T.pitch or 0, T.jolt or 0, dt, J.rough) * set.strict)
-		end
-		if J.engine_out then
-			J.engine_out = J.engine_out + dt
-			if J.engine_out > 5 then
-				J.engine_out = 0.001
-				local h = W.engine_health(J.ac)
-				if h > 0.22 then W.set_engine_health(J.ac, h - 0.012) end
-			end
 		end
 		if leg.t == "escort" then
 			J.line = J.escort and J.escort.state == "wait" and J.c.escort == "plane" and "Climb above " .. host.alt(61) .. ". The plane joins you there." or "Protect " .. leg.name
@@ -741,7 +746,7 @@ return function(host)
 			J.settle = { down = W.set_down(h, spot.z), armed = c.mode == "escort" and W.arm(h, D.armed, math.floor(rnd() * 7)) }
 			if saved_key then
 				store.stands = store.stands or {}
-				store.stands[saved_key] = { x = spot.x, y = spot.y, z = spot.z, h = spot.h or 0 }
+				store.stands[saved_key] = { x = spot.x, y = spot.y, z = spot.z, h = spot.h or 0, aimed = true }
 				host.save()
 			end
 			got_aircraft(h, aircraft_def(W.model(h)) or first)
@@ -751,16 +756,19 @@ return function(host)
 
 	local function stand_key(def) return J.c.start.id .. ":" .. def.kind end
 
-	local function look_for_stand()
+	-- pass 2 is less fussy about the ground. again: how often the field was still loading.
+	local function look_for_stand(pass, again)
 		local me = W.player()
 		local x, y, z = W.pos(me)
 		if not x then return end
 		local def = D.aircraft[J.c.aircraft[1]]
 		local s = (store.stands or {})[stand_key(def)]
 		local open = false
-		if s and d2(x, y, s.x, s.y) < 280 and W.flat(s.x, s.y, s.z + 60, def.size, 1.2) then
+		-- spots from before 0.8.1 were not lined up with anything: those are looked for again
+		if s and s.aimed and d2(x, y, s.x, s.y) < 280 and W.flat(s.x, s.y, s.z + 60, def.size, 1.2) then
 			local around, complete = W.near(s.x, s.y, s.z, def.size + 4, 2)
 			open = complete and #around == 0 and d2(x, y, s.x, s.y) > def.size + 3
+				and (def.run == 0 or W.run(s.x, s.y, s.z, s.h, def.run, math.min(def.size, 12)) >= def.run * 0.45)
 		end
 		if open then
 			J.search = nil
@@ -768,8 +776,8 @@ return function(host)
 			return
 		end
 		J.search = W.find_stand({ x = x, y = y, z = W.ground(x, y, z + 2) or z, size = def.size, run = def.run, reach = 270, hint = J.c.start.hint,
-			mine = W.vehicle_of(me), band = 14 })
-		J.search_def = def
+			look = W.heading(W.vehicle_of(me) or me), mine = W.vehicle_of(me), band = 14, tol = pass == 2 and 1.5 or nil })
+		J.search_def, J.search_pass, J.search_again, J.search_at = def, pass or 1, again or 0, { x = x, y = y }
 	end
 
 	local ride_start
@@ -867,11 +875,26 @@ return function(host)
 		local s = J.search
 		if s then
 			J.line = "Finding a clear spot on the field"
-			if s.step(1) then
-				J.search = nil
+			if J.search_wait then
+				-- the airfield is still coming in, for instance after a fast arrival
+				J.search_wait = J.search_wait - dt
+				J.line = "Waiting for the airfield to load"
+				W.load_ground(J.search_at.x, J.search_at.y, J.c.start.z)
+				if J.search_wait > 0 then return end
+				J.search_wait = nil
+				look_for_stand(J.search_pass, J.search_again)
+				return
+			end
+			J.bar = { s.progress, "Checking the field" }
+			if s.step(3) then
+				J.search, J.bar = nil, nil
 				local b, def = s.best, J.search_def
 				if b and b.run >= def.run * 0.45 then
+					vise.log(string.format("flight_deck: spot found, %d m clear, pass %d", b.run, J.search_pass))
 					bring(b, stand_key(def))
+				elseif s.unloaded > #s.cands * 0.4 and J.search_again < 3 then
+					J.search, J.search_wait, J.search_again = s, 2, J.search_again + 1
+				elseif J.search_pass == 1 then look_for_stand(2, J.search_again)
 				else
 					J.stage_hint = true
 					host.objective("No clear strip close by. Move nearer the **runway**, then search again.")
@@ -880,6 +903,14 @@ return function(host)
 			return
 		end
 		J.line = "Go to the runway and look along it"
+		-- moved on: try again without being asked
+		local mx, my = W.pos(W.player())
+		if mx and J.search_at and d2(mx, my, J.search_at.x, J.search_at.y) > 45 and W.speed(W.vehicle_of(W.player()) or W.player()) < 3 then
+			no_ask()
+			J.stage_hint = nil
+			look_for_stand()
+			return
+		end
 		if not J.action then J.ask("Search again from here", function() J.stage_hint = nil look_for_stand() end) end
 	end
 
@@ -1187,7 +1218,9 @@ return function(host)
 		J.pay, J.leg_i, J.slow, J.story_in, J.read_lost, J.absent = set.pay, nil, 0, 0, 0, 0
 		J.line, J.dist, J.skip_lock = nil, nil, false
 		J.law_wait, J.force, J.moves, J.promise, J.back = 0, nil, 0, nil, nil
-		J.warned, J.busted, J.engine_out, J.event, J.rough, J.flash, J.bar, J.heat, J.score = nil, nil, nil, nil, nil, nil, nil, 0, { comfort = 100, bonus = {} }
+		J.search, J.search_wait, J.search_at = nil, nil, nil
+		J.no_power, J.flameouts, J.engine_look, J.broken = nil, 0, 0, 0
+		J.warned, J.busted, J.event, J.rough, J.flash, J.bar, J.heat, J.score = nil, nil, nil, nil, nil, nil, 0, { comfort = 100, bonus = {} }
 		J.spawning, J.airtime, J.gone = false, 0, 0
 		Situations.plan(J, set.situations, rnd)
 		if own_ride(me) then return true end
@@ -1392,7 +1425,13 @@ return function(host)
 		elseif p == "load" then Departure.tick(J, dt, me) return
 		elseif p ~= "fly" and p ~= "service" then return end
 		if not W.valid(J.ac) then J.fail("Your aircraft is gone.") return end
-		if not W.driveable(J.ac) or W.dead(J.ac) then J.fail("You wrecked the aircraft.") return end
+		if W.dead(J.ac) then J.fail("You wrecked the aircraft.") return end
+		local powerless = p == "fly" and restart(dt)
+		if not W.driveable(J.ac) and not W.in_air(J.ac) then
+			-- down, and it will not start again
+			J.broken = (J.broken or 0) + dt
+			if J.broken > 2 then J.fail("You wrecked the aircraft.") return end
+		else J.broken = 0 end
 		if not W.read(J.ac, J.T, dt) then
 			J.read_lost = J.read_lost + dt
 			if J.read_lost > 5 then J.fail("Lost aircraft position.", true) end
@@ -1419,7 +1458,10 @@ return function(host)
 		J.back = nil
 		if J.gone > 0 then J.gone = 0 no_ask() end
 		if p == "service" then J.service_elapsed = J.service_elapsed + dt service_tick()
-		else fly_tick(dt) end
+		else
+			fly_tick(dt)
+			if powerless and J.phase == "fly" then J.line = "Engine out. Nose down, restarting" end
+		end
 	end
 
 	-- What the HUD shows.

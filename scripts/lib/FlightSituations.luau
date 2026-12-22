@@ -38,22 +38,6 @@ local GROUND = {
 		off = function(_, d) d.hold = 14 return "%c, thank you for waiting. Not long now." end,
 	},
 	{
-		id = "light", jobs = { airline = true, charter = true, cargo = true, vip = true, storm = true }, who = "Co-pilot", secs = 9, person = "mechanic",
-		text = "Caution light on one of the engines. Could be the engine, could be the bulb.",
-		ask = "Engine caution light", yes = "Have it checked",
-		on = function(J, d)
-			d.hold, d.person = 12, true
-			J.sit.fixed = true
-			table.insert(J.sit.bonus, { "Had it checked", 60 })
-			return "Smart. The mechanic is coming over."
-		end,
-		off = function(J, d, rnd)
-			d.hold = 0
-			if rnd() < 0.5 then J.sit.engine = true end
-			return "Your call. Let's hope it's the bulb."
-		end,
-	},
-	{
 		id = "weather", jobs = { airline = true, charter = true, cargo = true, vip = true, tour = true }, who = "Tower", secs = 9,
 		fits = function(J) return J.c.weather == "storm" or J.c.weather == "rain" end,
 		text = "%c, there's a cell sitting right on the departure end. It should move off soon.",
@@ -218,8 +202,6 @@ function X.apply(J)
 	local q = J.queue_events
 	if not q then return end
 	local function drop(id) for i = #q, 1, -1 do if q[i].id == id then table.remove(q, i) end end end
-	if s.fixed or s.engine then drop("engine") end
-	if s.engine then table.insert(q, 1, { id = "engine", at = 0.3 }) end
 	if s.fuelled or s.short then drop("fuel") end
 	if s.short then table.insert(q, 1, { id = "fuel", at = 0.3, situation = true }) end
 end

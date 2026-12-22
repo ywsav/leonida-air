@@ -7,3 +7,4 @@ Nothing here is promised. Each one gets checked in the game before it is built.
 - **A busier ramp.** Baggage carts, a fuel truck and a crew member waving you off.
 - **More weather.** Sunny, drizzle and mist, once checked in the game.
 - **Rare contracts.** Longer jobs in extreme conditions that show up now and then and pay more.
+- **Engine trouble.** Back once it can be done without the game shutting the engine off.

@@ -496,7 +496,7 @@ test("saved parking spot is reused", function()
   assert(host.store.flights == 2, "flights " .. tostring(host.store.flights))
 end)
 test("events: every one runs and resolves", function()
-  for _, id in ipairs({ "chop", "medical", "engine", "birds", "gear", "hold", "unruly" }) do
+  for _, id in ipairs({ "chop", "medical", "birds", "gear", "hold", "unruly" }) do
     for _, refuse in ipairs({ false, true }) do
       boot({}, 3)
       style = { refuse = refuse }
@@ -1703,12 +1703,12 @@ test("situations: ground decisions come back in the air, and off means off", fun
   local function ground(id) for _, s in ipairs(X.GROUND) do if s.id == id then return s end end end
   for _, yes in ipairs({ true, false }) do
     boot({}, 3) style = { noskip = true }
-    local c = contract("charter", 7) c.events = { "engine" }
-    assert(J.accept(c)) J.sit.ground = ground("light") J.sit.air = {}
-    local ask = J.ask J.ask = function(l, fn, t) if l == "Have it checked" and not yes then return end ask(l, fn, t) end
+    local c = contract("charter", 7) c.events = {}
+    assert(J.accept(c)) J.sit.ground = ground("fuel") J.sit.air = { "fuel" }
+    local ask = J.ask J.ask = function(l, fn, t) if l == "Take extra fuel" and not yes then return end ask(l, fn, t) end
     play(200, function() return J.phase == "fly" end)
-    local has = false for _, q in ipairs(J.queue_events) do if q.id == "engine" then has = true end end
-    if yes then assert(not has, "checked and still failing") end
+    local n = 0 for _, q in ipairs(J.queue_events) do if q.id == "fuel" then n = n + 1 end end
+    assert(n == (yes and 0 or 1), "fuel stop " .. n)
     J.cancel()
   end
   for seed = 1, 25 do
@@ -1776,6 +1776,93 @@ test("escort: rerouted and broken down, and the convoy still gets there", functi
     end
     assert(seen > 0, u .. " never had anything happen")
   end
+end)
+test("people: everybody who comes is visible, except the hidden wardrobe character", function()
+  for _, m in ipairs({ "vip", "charter", "tour", "airline", "medevac", "cargo" }) do for seed = 1, 5 do
+    boot({}, seed) style = { noskip = true }
+    assert(J.accept(contract(m, seed * 3)))
+    local n, since = 0, {}
+    play(1500, function()
+      local all = {}
+      for _, g in ipairs(J.party and J.party.people or {}) do all[#all + 1] = g.ped end
+      for _, g in ipairs(J.departure and J.departure.people or {}) do all[#all + 1] = g.ped end
+      for _, g in ipairs(J.guests or {}) do all[#all + 1] = g.ped end
+      for _, p in ipairs(all) do if G.ents[p] then n = n + 1 assert(not G.ents[p].hidden, m .. ": somebody is invisible") end end
+    end)
+    assert(n > 0, m) clean(m .. " visible")
+  end end
+  boot({}, 3) style = { noskip = true }
+  local c = contract("charter", 5) assert(J.accept(c)) host.wardrobe.begin(c)
+  local donor = false
+  for _ = 1, 200 do G.step(0.05) for _, e in pairs(G.ents) do if e.ghost then donor = true assert(e.hidden, "wardrobe character showing") end end end
+  assert(donor) J.cancel() for _ = 1, 100 do G.step(0.05) end
+end)
+test("engine: no event ever stops it, and one that stops is restarted in the air", function()
+  for _, m in ipairs({ "charter", "airline", "cargo", "storm" }) do for seed = 1, 4 do
+    boot({}, seed) style = {}
+    local c = contract(m, seed * 3, m == "cargo" and { low = false } or nil) c.events = { "birds", "chop" }
+    assert(J.accept(c))
+    play(1500, function() local v = J.ac and G.ents[J.ac] if v then assert(v.eh >= 0.95 and not v.stalled, "engine hurt by the mod") end end)
+    assert(host.store.flights == 1)
+  end end
+  boot({}, 3) style = {}
+  assert(J.accept(contract("charter", 5)))
+  play(300, function() return J.phase == "fly" and J.T.air and J.T.agl > 80 end)
+  local v = G.ents[J.ac] v.eh = 0.2
+  for _ = 1, 60 do G.step(0.05, pilot) end
+  assert(J.phase == "fly" and not v.stalled, J.phase)
+  play(1500) assert(host.store.flights == 1) clean("restart")
+  -- it will not start again: no failing in mid-air, only once it is down
+  boot({ wontstart = true }, 3) style = {}
+  assert(J.accept(contract("charter", 5)))
+  play(300, function() return J.phase == "fly" and J.T.air and J.T.agl > 80 end)
+  v = G.ents[J.ac] v.stalled = true
+  for _ = 1, 100 do G.step(0.05, function() v.vx, v.vy, v.vz = 40, 0, -1 end) end
+  assert(J.phase == "fly" and J.line:find("Engine out"), "called wrecked while gliding")
+  for _ = 1, 100 do G.step(0.05, function() v.vx, v.vy, v.vz = 0, 0, -40 end) end
+  assert(J.phase == "idle") clean("glide")
+end)
+test("spot: quick, near where you look, lined up with the runway, patient while loading", function()
+  local field = data().find(data().fields, "kelly")
+  local function strip(ang, wide) -- a runway of open ground at an angle, rough either side
+    return function(x, y)
+      local dx, dy = x - field.x, y - field.y
+      local along, across = -math.sin(ang) * dx + math.cos(ang) * dy, math.cos(ang) * dx + math.sin(ang) * dy
+      if math.abs(across) < wide and math.abs(along) < 700 then return 5 end
+      return 5 + (math.floor(x / 5) * 7919 + math.floor(y / 5) * 104729) % 13 / 3
+    end
+  end
+  for _, deg in ipairs({ 0, 22, 41, 67, 100, 158 }) do
+    local ang = math.rad(deg)
+    boot({ ground = strip(ang, 45) }, 3)
+    G.me.x, G.me.y = field.x, field.y
+    local W = package.loaded["FlightWorld"]
+    local s = W.find_stand({ x = field.x, y = field.y, z = 5, size = 14, run = 240, reach = 270, look = ang, band = 14 })
+    local steps = 0
+    repeat steps = steps + 1 until s.step(3) or steps > 400
+    assert(s.best and s.best.run >= 240, deg .. " found nothing")
+    local off = math.abs(math.sin(s.best.h - ang))
+    assert(off < math.sin(math.rad(5)), deg .. " off by " .. math.deg(math.asin(off)))
+    assert(steps * 0.2 < 14, deg .. " took " .. steps * 0.2 .. " s")
+    print(string.format("     runway %d: %.0f m clear, %.1f degrees off, %.1f s", deg, s.best.run, math.deg(math.asin(off)), steps * 0.2))
+  end
+  -- the field is not there yet: wait, then find it
+  boot({}, 3) style = {}
+  G.opts.stream = 0
+  local c = contract("cargo", 5, { low = false }) assert(J.accept(c))
+  G.me.x, G.me.y = c.start.x + 8, c.start.y + 8
+  local waited = false
+  for i = 1, 400 do G.step(0.05) if i == 200 then G.opts.stream = 700 end if J.line == "Waiting for the airfield to load" then waited = true end end
+  assert(waited and J.phase == "board", J.phase .. " " .. tostring(J.line))
+  J.cancel()
+  -- nothing here, then you walk on: it looks again by itself
+  local rough = true
+  boot({ ground = function(x, y) return rough and 5 + (math.floor(x / 4) % 2) * 3 or 5 end }, 3)
+  assert(J.accept(c)) G.me.x, G.me.y = c.start.x + 8, c.start.y + 8
+  play(G.t + 60, function() return J.stage_hint end) assert(J.stage_hint, J.phase)
+  rough = false G.me.x = G.me.x + 60
+  for _ = 1, 200 do G.step(0.05) end
+  assert(J.phase == "board", J.phase .. " " .. tostring(J.line)) J.cancel()
 end)
 print(pass .. " passed, " .. failn .. " failed")
 os.exit(failn == 0 and 0 or 1)

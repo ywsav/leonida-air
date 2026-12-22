@@ -124,6 +124,7 @@ local function checks(J, d)
 				-- Passengers stay ours until they get out. Handed back to the game, one can slide over and take the controls.
 				if J.ride then W.release(g.ped)
 				else
+					W.show(g.ped)
 					W.calm(g.ped)
 					W.keep(g.ped)
 					table.insert(J.guests, { ped = g.ped, seat = g.seat, hurt = g.hurt or g.dizzy })

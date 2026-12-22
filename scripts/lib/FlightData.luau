@@ -4,7 +4,7 @@
 -- `sure = false` marks a place those lists call unconfirmed.
 local D = {}
 
-D.VERSION = "0.8.0"
+D.VERSION = "0.8.1"
 
 -- size: footprint radius in metres kept clear around the aircraft. run: metres of clear strip it wants ahead.
 -- speed: cruise m/s used for time budgets and AI pilots.
@@ -57,7 +57,6 @@ D.people = {
 	family = { "0xBBF66301592A7E7B", "0xE913EF7DC1E531BA", "0xBA0D6ADB776DB4E3", "0x99EA21C3B0BE2844" }, -- vise-validate: model-hash
 	assistant = { "0xBEB10DB4355073C8", "0x2BB2B91B64B55801" }, -- vise-validate: model-hash
 	valet = { "0x72203D01DECD2655", "0x2BB2B91B64B55801" }, -- vise-validate: model-hash
-	mechanic = { "0x203B84A16BA6BC77", "0x1C7D4A140580EC40" }, -- vise-validate: model-hash
 	hostile = { "0xDFED216B39D75100" }, -- vise-validate: model-hash
 }
 

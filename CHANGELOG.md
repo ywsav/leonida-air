@@ -1,10 +1,22 @@
 # Changelog
 
+## 0.8.1 - 2026-12-22
+
+### Fixed
+- Clients, passengers and crew are visible. The game creates people hidden, and the mod never showed them, so they boarded and flew unseen.
+- The aircraft is no longer called wrecked while it's still gliding.
+
+### Removed
+- Engine failures, for now. Lowering engine health makes the game cut the engine dead in mid-air. If an engine stops for any other reason, the mod tries to restart it.
+
+### Changed
+- Finding a parking spot is faster, starts where you're looking and lines the aircraft up with the longest clear run it finds. It waits for a field that's still loading, tries rougher ground before giving up, and searches again when you move.
+
 ## 0.8.0 - 2026-12-22
 
 ### Added
-- Delays and diversions, on the ground and in the air: ground stops, caution lights, closed runways, go-arounds, storm cells, fuel stops, full hospitals, patrol planes and more. Each has its own way out, and unplanned time is paid. **Settings > Delays and Diversions** turns them off or up.
-- What you decide on the ground matters later. Have the engine checked and it won't fail. Skip the extra fuel and you may have to stop.
+- Delays and diversions, on the ground and in the air: ground stops, closed runways, go-arounds, storm cells, fuel stops, full hospitals, patrol planes and more. Each has its own way out, and unplanned time is paid. **Settings > Delays and Diversions** turns them off or up.
+- What you decide on the ground matters later. Skip the extra fuel and you may have to stop.
 - Every freight run, low run, escort and medevac has a load or a priority. Value and risk set the pay, how fast radar finds you, how many police come and how many attackers you meet.
 - Named clients for VIP and charter jobs, with their own look, words and wishes. They wait by the aircraft or are already aboard, then get out and are met at the other end.
 - Families of four on private jets.

@@ -86,7 +86,6 @@ Something real can hold you up on the ground, in the air, or both. You get one q
 | On the ground | If you act | If you don't |
 | --- | --- | --- |
 | Ground stop | Ask for an earlier slot, and maybe get one | Wait, paid |
-| Engine caution light | A mechanic checks it, and the engine won't fail | You leave now, and it might |
 | Weather on the runway | Wait, and fly in better weather | Leave now for a bonus and a rough ride |
 | Headwinds | Take extra fuel | You may need a fuel stop |
 | Bags without a passenger | Extra hands, for a small cost | Wait, paid |

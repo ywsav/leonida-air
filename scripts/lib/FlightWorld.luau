@@ -120,6 +120,7 @@ function W.seats(v) return call("VEHICLE::GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS",
 function W.calm(ped) call("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", ped, true) end
 function W.driveable(v) return call("VEHICLE::IS_VEHICLE_DRIVEABLE", "h,b,b->b", v, false, false) == true end
 function W.engine_health(v) return call("VEHICLE::GET_VEHICLE_ENGINE_HEALTH", "h->f32", v) or 1 end
+function W.engine_running(v) return call("VEHICLE::GET_IS_VEHICLE_ENGINE_RUNNING", "h->b", v) ~= false end
 function W.set_engine_health(v, f) call("VEHICLE::SET_VEHICLE_ENGINE_HEALTH", "h,f32->", v, f) end
 function W.body_health(v) return call("VEHICLE::GET_VEHICLE_BODY_HEALTH", "h->f32", v) or 1 end
 function W.in_air(v) return call("ENTITY::IS_ENTITY_IN_AIR", "h->b", v) == true end
@@ -235,9 +236,18 @@ local function unload(q)
 		call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", q.model)
 	end
 end
+local reveal = {}
 local function finish(q, h, why)
 	active = nil
-	if h and W.valid(h) then W.own(h) elseif h then h, why = nil, "lost during creation" end
+	if h and W.valid(h) then
+		W.own(h)
+		if q.kind == "ped" and not q.hidden and not q.dropped then
+			q.was = call("ENTITY::IS_ENTITY_VISIBLE", "h->b", h)
+			W.show(h)
+			reveal[#reveal + 1] = { h = h, n = 0, wait = 0.3 }
+			vise.log("flight_deck: person arrived " .. (q.was and "visible" or "hidden, shown"))
+		end
+	elseif h then h, why = nil, "lost during creation" end
 	unload(q)
 	if q.dropped then
 		if h then W.delete(h, q.kind) end
@@ -246,6 +256,26 @@ local function finish(q, h, why)
 	if not h then vise.log("flight_deck: no " .. q.kind .. " (" .. tostring(why) .. ") " .. q.model) end
 	local ok, err = pcall(q.done, h, why)
 	if not ok then W.delete(h, q.kind) error("spawn callback: " .. tostring(err)) end
+end
+-- People can arrive hidden in this build, and their clothes come a little after them. Show them, then make sure.
+function W.show(h)
+	call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", h, true)
+	call("ENTITY::SET_ENTITY_ALPHA", "h,i32,b->", h, 255, false)
+end
+local function reveal_tick(dt)
+	for i = #reveal, 1, -1 do
+		local r = reveal[i]
+		r.wait = r.wait - dt
+		if r.wait <= 0 then
+			if not owned[r.h] or not W.valid(r.h) then table.remove(reveal, i)
+			else
+				W.show(r.h)
+				r.n = r.n + 1
+				r.wait = r.n * 0.7
+				if r.n >= 4 then table.remove(reveal, i) end
+			end
+		end
+	end
 end
 -- models: tried in order until one loads. done(handle or nil, why)
 function W.spawn(kind, models, x, y, z, h, done, guard)
@@ -265,6 +295,7 @@ local function next_model(q, why)
 	finish(q, nil, why)
 end
 function W.pump(dt)
+	if #reveal > 0 then reveal_tick(dt) end
 	if not active and #queue == 0 then return end
 	if not active then
 		active = table.remove(queue, 1)
@@ -410,58 +441,90 @@ function W.run(x, y, z, h, max, half)
 	return math.max(0, got)
 end
 
--- A search for a parking spot, a few probes a tick. Returns a coroutine-free object: step() until .done.
--- o: x, y, z, size, run, reach, hint {x,y}, skip {x,y,r}, tol
+-- A search for a parking spot, a few probes a tick. step(budget) until it returns true, then read .best.
+-- o: x, y, z, size, run, reach, hint {x,y}, look (heading the player faces), tol, mine (vehicle to ignore)
+-- With a run, every open patch is tried in all directions, then the best direction is fine-tuned, so the aircraft ends up
+-- pointing down the longest clear line it can find: on an airfield, that is the runway or a taxiway.
 function W.find_stand(o)
-	local s = { done = false, best = nil, i = 0, cands = {}, good = {}, phase = "patch" }
+	local s = { done = false, best = nil, i = 0, cands = {}, phase = "patch", unloaded = 0, progress = 0 }
 	local rings = o.rings or { 26, 45, 70, 100, 135, 175, 220, 260 }
 	for _, r in ipairs(rings) do
 		if r >= o.size + 6 and r <= (o.reach or 260) then
 			for k = 0, 11 do
 				local a = k * math.pi / 6 + r * 0.01
-				table.insert(s.cands, { x = o.x + math.cos(a) * r, y = o.y + math.sin(a) * r, r = r })
+				local c = { x = o.x + math.cos(a) * r, y = o.y + math.sin(a) * r, r = r }
+				-- close by and where the player is looking comes first; near a known runway beats both
+				c.cost = r
+				if o.look then c.cost = r * (1 - 0.4 * (-math.sin(o.look) * math.cos(a) + math.cos(o.look) * math.sin(a))) end
+				if o.hint then c.cost = c.cost * 0.4 + math.sqrt((c.x - o.hint.x) ^ 2 + (c.y - o.hint.y) ^ 2) end
+				table.insert(s.cands, c)
 			end
 		end
 	end
+	if o.hint or o.look then table.sort(s.cands, function(a, b) return a.cost < b.cost end) end
 	if o.center then table.insert(s.cands, 1, { x = o.x, y = o.y, r = 0 }) end
-	if o.hint then
-		-- closest to the runway first
-		table.sort(s.cands, function(a, b)
-			return (a.x - o.hint.x) ^ 2 + (a.y - o.hint.y) ^ 2 < (b.x - o.hint.x) ^ 2 + (b.y - o.hint.y) ^ 2
-		end)
+	local want = o.run * 1.5 -- further than needed tells a runway from a car park
+	local half = math.min(o.size, 12)
+	local FINE = { math.pi / 12, -math.pi / 12, math.pi / 24, -math.pi / 24, math.pi / 48, -math.pi / 48 }
+	local tested, spots = 0, 0
+	local function try(c, h, far)
+		local got = W.run(c.x, c.y, c.z, h, far or want, half)
+		if far and got >= s.best.run - 40 then table.insert(s.fan, h) end
+		if not s.best or got > s.best.run then s.best = { x = c.x, y = c.y, z = c.z, h = h % (2 * math.pi), run = got } end
 	end
 	function s.step(budget)
 		while budget > 0 and not s.done do
-			s.i = s.i + 1
 			if s.phase == "patch" then
+				s.i = s.i + 1
 				local c = s.cands[s.i]
-				if not c or #s.good >= (o.want or 8) then
-					s.phase, s.i = "run", 0
-					if #s.good == 0 then s.done = true end
+				s.progress = math.min(1, s.i / #s.cands)
+				if not c then
+					if s.best and s.best.run > 0 then s.phase, tested = "fine", 0 else s.done = true end
 				else
-					local z = W.flat(c.x, c.y, o.z + (o.top or 60), o.size, o.tol or 0.9)
+					local top = o.z + (o.top or 60)
 					budget = budget - 1
-					if z and math.abs(z - o.z) < (o.band or 30) then
-						local nearby, complete = W.near(c.x, c.y, z, o.size + 4, 2)
-						local busy = not complete
-						for _, v in ipairs(nearby) do
-							if v ~= o.mine then busy = true end
-						end
-						if not busy then
-							c.z = z
-							table.insert(s.good, c)
-							if o.run == 0 then s.best, s.done = { x = c.x, y = c.y, z = z, h = 0, run = 0 }, true end
+					if not W.ground(c.x, c.y, top) then s.unloaded = s.unloaded + 1
+					else
+						local z = W.flat(c.x, c.y, top, o.size, o.tol or 0.9)
+						if z and math.abs(z - o.z) < (o.band or 30) then
+							local nearby, complete = W.near(c.x, c.y, z, o.size + 4, 2)
+							local busy = not complete
+							for _, v in ipairs(nearby) do
+								if v ~= o.mine then busy = true end
+							end
+							if not busy then
+								c.z = z
+								if o.run == 0 then s.best, s.done = { x = c.x, y = c.y, z = z, h = 0, run = 0 }, true
+								else s.now, s.phase, tested, spots = c, "aim", 0, spots + 1 end
+							end
 						end
 					end
 				end
+			elseif s.phase == "aim" then
+				try(s.now, tested * math.pi / 6)
+				tested, budget = tested + 1, budget - 1.5
+				if tested >= 12 then
+					-- long enough: settle here. Otherwise look on, but not forever.
+					if s.best.run >= o.run or spots >= 10 and s.best.run >= o.run * 0.45 then s.phase, tested = "fine", 0
+					else s.phase = "patch" end
+				end
 			else
-				local c = s.good[math.floor((s.i - 1) / 12) + 1]
-				if not c then s.done = true break end
-				local h = ((s.i - 1) % 12) * math.pi / 6
-				local got = W.run(c.x, c.y, c.z, h, o.run, math.min(o.size, 12))
-				budget = budget - 2
-				if not s.best or got > s.best.run then s.best = { x = c.x, y = c.y, z = c.z, h = h, run = got } end
-				if got >= o.run then s.done = true end
+				-- measured further out, so a few degrees off shows
+				local far = o.run * 2.5
+				if tested == 0 then s.best.run = W.run(s.best.x, s.best.y, s.best.z, s.best.h, far, half) s.fan = { s.best.h } end
+				tested = tested + 1
+				if not FINE[tested] then
+					-- several directions as good as each other: the middle of them is the centerline
+					local b, sum = s.best, 0
+					for _, h in ipairs(s.fan) do sum = sum + (h - b.h + math.pi) % (2 * math.pi) - math.pi end
+					local mid = b.h + sum / #s.fan
+					if W.run(b.x, b.y, b.z, mid, far, half) >= b.run - 40 then b.h = mid % (2 * math.pi) end
+					s.done = true
+					break
+				end
+				if tested % 2 == 1 then s.coarse = s.best.h end
+				try(s.best, s.coarse + FINE[tested], far)
+				budget = budget - 3
 			end
 		end
 		return s.done

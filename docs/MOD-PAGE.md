@@ -14,7 +14,7 @@ Leonida Air gives you a flying career. Pick up VIPs from rooftops, fly a jumbo f
 
 - Nine kinds of contract
 - Crew, boarding, checks and tower clearance before you leave
-- Weather, turbulence, engine trouble and difficult passengers
+- Weather, turbulence and difficult passengers
 - Delays, closed runways, go-arounds and diversions, with an off switch
 - Loads that pay by value and risk, and clients who wait for you, get in and get out
 - Eight uniforms, with your own clothes back afterward

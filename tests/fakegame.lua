@@ -77,7 +77,7 @@ N["ENTITY::FREEZE_ENTITY_POSITION"] = function(h, on) E(h).frozen = on end
 N["ENTITY::SET_ENTITY_INVINCIBLE"] = function(h, on) E(h).inv = on end
 N["ENTITY::SET_ENTITY_COORDS_NO_OFFSET"] = function(h, x, y, z) local e = E(h) e.x, e.y, e.z = x, y, z end
 N["ENTITY::SET_ENTITY_HEADING"] = function(h, a) E(h).h = a end
-N["VEHICLE::SET_VEHICLE_ENGINE_ON"] = function(h, on) E(h).engine = on end
+N["VEHICLE::SET_VEHICLE_ENGINE_ON"] = function(h, on) E(h).engine = on if on and E(h).eh >= 0.5 and not G.opts.wontstart then E(h).stalled = nil end end
 -- As in the game, the new seat only shows on a later frame.
 N["PED::SET_PED_INTO_VEHICLE"] = function(p, v, i) E(p).enterTask=nil assert(E(v), "no vehicle") assert(not E(v).seats[i], "seat taken " .. i)
   table.insert(G.events, { G.t + 0.001, function() if not E(p) or not E(v) or E(v).seats[i] or G.opts.noseat and G.opts.noseat(p, v, i) then return end local o, s = veh_of(p) if o then o.seats[s] = nil end E(v).seats[i] = p end }) end
@@ -85,7 +85,10 @@ N["PED::_WARP_PED_OUT_OF_VEHICLE"] = function(p) local o, s = veh_of(p) if o the
 N["VEHICLE::IS_VEHICLE_SEAT_FREE"] = function(v, i) if i < -1 or i > E(v).nseats - 2 then G.badSeat=true end return i <= E(v).nseats - 2 and E(v).seats[i] == nil end
 N["VEHICLE::GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS"] = function(v) return E(v).nseats - 1 end
 N["PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS"] = function() end
-N["VEHICLE::IS_VEHICLE_DRIVEABLE"] = function(v) return not E(v).dead end
+N["VEHICLE::IS_VEHICLE_DRIVEABLE"] = function(v) return not E(v).dead and not E(v).stalled end
+N["VEHICLE::GET_IS_VEHICLE_ENGINE_RUNNING"] = function(v) return not E(v).stalled end
+N["ENTITY::IS_ENTITY_VISIBLE"] = function(h) return not E(h).hidden end
+N["ENTITY::SET_ENTITY_ALPHA"] = function(h, a) assert(a == 255) E(h) end
 N["VEHICLE::GET_VEHICLE_ENGINE_HEALTH"] = function(v) return E(v).eh end
 N["VEHICLE::SET_VEHICLE_ENGINE_HEALTH"] = function(v, f) assert(f >= 0 and f <= 1) E(v).eh = f end
 N["VEHICLE::GET_VEHICLE_BODY_HEALTH"] = function(v) return E(v).bh end
@@ -281,8 +284,8 @@ package.loaded["world_nav"] = { BlipTracker = { new = function() local t = BT.ne
 -- One step of the world, then of the mod.
 function G.step(dt, control)
   G.t = G.t + dt
-  for i = #G.pending, 1, -1 do local p = G.pending[i] if G.t >= p[1] then table.remove(G.pending, i) G.add(p[2], p[3], p[4], p[5], p[6], p[7], { nseats = G.opts.seats and G.opts.seats[p[3]] or 6 }) end end
-  for _, e in pairs(G.ents) do G.dress_new(e) end
+  for i = #G.pending, 1, -1 do local p = G.pending[i] if G.t >= p[1] then table.remove(G.pending, i) G.add(p[2], p[3], p[4], p[5], p[6], p[7], { nseats = G.opts.seats and G.opts.seats[p[3]] or 6, hidden = p[2] == "ped" }) end end -- people arrive hidden, as in the game
+  for _, e in pairs(G.ents) do G.dress_new(e) if e.kind == "vehicle" and e.eh < 0.5 then e.stalled = true end end
   for i = #G.events, 1, -1 do local e = G.events[i] if G.t >= e[1] then table.remove(G.events, i) e[2]() end end
   local list = {}
   for _, e in pairs(G.ents) do list[#list + 1] = e end

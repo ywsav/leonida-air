@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/img/banner.jpg" alt="Leonida Air: a fan-made pilot career for story mode" width="100%"></p>
+<p align="center"><img src="docs/img/banner-dogfight.jpg" alt="Leonida Air: dogfights and a pilot career for story mode. A fighter at sunset fires a missile while an enemy jet crosses the sun behind it" width="100%"></p>
 
 <p align="center">
   <b>Dogfights over Leonida, and a whole flying career around them.</b><br>

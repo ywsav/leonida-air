@@ -24,6 +24,8 @@
   <a href="#something-went-wrong"><b>Help</b></a>
 </p>
 
+<p align="center">💬 Join my Discord: https://discord.gg/Pkmt8JjHfd</p>
+
 > [!WARNING]
 > **Pre-release.** Dogfights, Seek and Destroy, medevac, cargo, private charter, VIP helicopter, airline, storm recon, sky tour, air cargo escort and boat escort have all been flown in the game. Passenger trips and road convoys have only been tested in a simulator so far, and so have the newest changes in the [changelog](CHANGELOG.md). Keep a save you can go back to.
 

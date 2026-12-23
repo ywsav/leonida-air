@@ -792,7 +792,8 @@ return function(host)
 				local top = D.find(D.roofs, leg.place)
 				if top or D.find(D.hospitals, leg.place) then
 					leg.swept, leg.sweep_at = (leg.swept or 0) + 1, J.clock + 2.5
-					local n = W.clear_parked(leg.x, leg.y, leg.z, top and 45 or 14, top ~= nil, top and 18 or 6)
+					local pad = top and ((store.stands or {})[leg.place .. ":heli"] or top.pad) or leg
+					local n = W.clear_parked(pad.x, pad.y, pad.z, top and 30 or 14, top ~= nil, top and 18 or 6)
 					if n > 0 then vise.log("flight_deck: " .. n .. " parked out of the way at " .. leg.place) end
 				end
 			end
@@ -1404,6 +1405,7 @@ return function(host)
 					local _, _, z = W.pos(J.ac)
 					vise.log(string.format("flight_deck: bad spot on %s, %.1f m above it, trying another", roof.id, z and z - n.b.z or -99))
 					table.insert(r.avoid, n.b)
+					if n.pad then r.at = r.at + 1 end -- it took no search, so there is none to do again
 					r.bad = r.bad + 1
 					J.settle = nil
 					host.unblip("ac")
@@ -1445,6 +1447,27 @@ return function(host)
 					r.rest = r.rest - dt
 					if r.rest > 0 then return end
 					r.rest = nil
+				end
+				-- The real pad, wherever it is on the roof, before anything that is only level.
+				if not r.padded then
+					local _, _, street = W.road(roof.x, roof.y, 5)
+					if not street or street > roof.z - 15 then street = 5 end
+					r.slab = r.slab or W.find_pad({ x = roof.x, y = roof.y, top = roof.z + 60, floor = street + (roof.z - street) * 0.5, reach = 50, avoid = r.avoid })
+					if not r.slab.step(150) then return end
+					local b, missing, all = r.slab.best, r.slab.missing, r.slab.n
+					r.slab = nil
+					if not b and missing > all * 0.3 and (r.waits or 0) < 4 then
+						r.waits, r.rest = (r.waits or 0) + 1, 0.6 -- the roof is still loading
+						return
+					end
+					r.padded = true
+					if b then
+						vise.log(string.format("flight_deck: the pad on %s is at %.1f, %.1f, %.1f, %.0f m wide, %.1f s", roof.id, b.x, b.y, b.z, b.wide * 2, r.t))
+						W.clear_parked(b.x, b.y, b.z, b.wide + 12, true)
+						r.trying = { b = b, t = 0, pad = true }
+						bring(b, nil)
+					else vise.log(string.format("flight_deck: no raised pad on %s, %d of %d not loaded", roof.id, missing, all)) end
+					return
 				end
 				if not r.find then
 					r.at = r.at + 1

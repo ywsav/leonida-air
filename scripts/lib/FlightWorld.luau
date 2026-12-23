@@ -591,6 +591,76 @@ function W.sweep(x, y, h, z, size, length)
 	return s
 end
 
+-- The helipad on a roof: a raised, level slab about as wide as a helicopter needs. Measures the whole roof first, then
+-- looks at every level area on it. step(budget) until it returns true, then read .best (nothing when there is no such slab).
+-- o: x, y, top (probe from here down), floor (nothing below this counts), reach, avoid
+function W.find_pad(o)
+	local G = 2.5
+	local n = math.floor(o.reach / G)
+	local s = { best = nil, missing = 0, n = 0 }
+	local hs, i, j = {}, -n, -n
+	local function key(a, b) return (a + n) * 1000 + b + n end
+	local function judge()
+		local seen, score = {}, 0
+		for a = -n, n do for b = -n, n do
+			local k0 = key(a, b)
+			if hs[k0] and not seen[k0] then
+				-- everything level that hangs together
+				local cells, at = { { a, b } }, 1
+				seen[k0] = true
+				local sx, sy, step, rim = 0, 0, 0, 0
+				while cells[at] do
+					local ca, cb = cells[at][1], cells[at][2]
+					local z = hs[key(ca, cb)]
+					sx, sy, at = sx + ca, sy + cb, at + 1
+					for _, q in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+						local na, nb = ca + q[1], cb + q[2]
+						if math.abs(na) <= n and math.abs(nb) <= n then
+							local k = key(na, nb)
+							local nz = hs[k]
+							if nz and math.abs(nz - z) < 0.2 then
+								if not seen[k] then seen[k] = true table.insert(cells, { na, nb }) end
+							elseif nz then
+								-- its edge: a small step down all around makes it a pad. The edge of the building says nothing.
+								rim = rim + 1
+								if z - nz >= 0.2 and z - nz < 2.4 then step = step + 1 end
+							end
+						end
+					end
+				end
+				local count = #cells
+				if count >= 18 and rim > 0 and step / rim >= 0.6 and step >= 8 then
+					local mx, my, far = sx / count, sy / count, 0
+					for _, c in ipairs(cells) do far = math.max(far, math.sqrt((c[1] - mx) ^ 2 + (c[2] - my) ^ 2)) end
+					far = (far + 0.5) * G
+					local full = count * G * G / (math.pi * far * far) -- a long wall or a walkway is far from round
+					local x, y = o.x + mx * G, o.y + my * G
+					local z = W.ground(x, y, o.top)
+					local fine = far >= 6 and far <= 24 and full >= 0.4 and z and math.abs(z - hs[k0]) < 0.5
+					for _, v in ipairs(o.avoid or {}) do if (v.x - x) ^ 2 + (v.y - y) ^ 2 < 25 then fine = false end end
+					local worth = full * step / rim * math.min(far, 14)
+					if fine and worth > score then score, s.best = worth, { x = x, y = y, z = z, h = 0, run = 0, wide = far } end
+				end
+			end
+		end end
+	end
+	function s.step(budget)
+		while budget > 0 do
+			if i > n then judge() return true end
+			if (i * i + j * j) * G * G <= o.reach * o.reach then
+				local z = W.ground(o.x + i * G, o.y + j * G, o.top)
+				s.n, budget = s.n + 1, budget - 1
+				if not z then s.missing = s.missing + 1
+				elseif z > o.floor then hs[key(i, j)] = z end
+			end
+			j = j + 1
+			if j > n then i, j = i + 1, -n end
+		end
+		return false
+	end
+	return s
+end
+
 -- A search for a parking spot, a few probes a tick. step(budget) until it returns true, then read .best.
 -- o: x, y, z, size, run, reach, hint {x,y}, look (heading the player faces), tol, mine (vehicle to ignore)
 -- With a run, every open patch is tried in all directions, then the best direction is fine-tuned, so the aircraft ends up

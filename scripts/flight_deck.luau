@@ -1,6 +1,6 @@
 --!nonstrict
 -- Copyright (c) 2026 ywsav. All rights reserved. Not open source, do not reuse or re-upload: see LICENSE.txt.
--- Leonida Air 0.11.0: a pilot career for GTA VI story mode (VISE 0.9.x, build 1.0.2.1).
+-- Leonida Air 0.11.1: a pilot career for GTA VI story mode (VISE 0.9.x, build 1.0.2.1).
 -- Page Up opens the menu (RB + D-pad Left on a pad). Hold Y (or D-pad Right) for the action on screen.
 local MENU_KEY, MENU_PAD = "PAGEUP", { "RB", "DPAD_LEFT" }
 local ACTION_KEY, ACTION_PAD = "Y", "DPAD_RIGHT"
@@ -22,11 +22,11 @@ end
 settings.pay = settings.pay < 1 and 0.75 or settings.pay > 1 and 1.25 or 1
 local store = vise.storage.get("career")
 if type(store) ~= "table" then store = {} end
-if store.stands and store.pads ~= 1 then
-	-- rooftop spots from before 0.11.0 may be squeezed in beside something that was parked on the pad
+if store.stands and store.pads ~= 2 then
+	-- rooftop spots from before 0.11.1 may be squeezed in beside something that was parked on the pad
 	for _, r in ipairs(D.roofs) do store.stands[r.id .. ":heli"] = nil end
 end
-store.pads = 1
+store.pads = 2
 store.bad = nil -- rooftops found blocked: only for this session, what stood there may be gone
 
 local H = require("FlightHud")(UI, settings)

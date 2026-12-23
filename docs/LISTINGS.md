@@ -12,16 +12,16 @@ One text for each place Leonida Air is posted. The long description for the uplo
 
 **Social preview** (Settings > General): `docs/img/social-preview.jpg`
 
-## GitHub release: v0.11.0
+## GitHub release: v0.11.1
 
-**Title:** Leonida Air 0.11.0: clear pads, bank pay, better guns
+**Title:** Leonida Air 0.11.1: clear pads, bank pay, better guns
 
-**File to attach:** `Leonida-Air-0.11.0.zip`. Leave it on **Latest**, or the page keeps offering 0.8.7 as the newest download.
+**File to attach:** `Leonida-Air-0.11.1.zip`. Leave it on **Latest**, or the page keeps offering 0.8.7 as the newest download.
 
 > **A fix-up release for the dogfight update**, and everyone on 0.10.2 should get it.
 >
 > - **Menu fixed.** Contract pages were drawn on top of the list. There's one page at a time now, and Back returns to the list.
-> - **Clear helipads.** Parked vehicles are moved off the pad before your helicopter arrives, and off the roof you fly to.
+> - **Clear helipads.** Parked vehicles are moved off the pad before your helicopter arrives, and off the roof you fly to, and yours is set down on the pad itself.
 > - **Paid into your bank,** with a notice on your phone.
 > - **Better guns and missiles.** No more yellow lines over your own cannon, finer tracers from the other jets, and missiles that drop off the wing before the motor lights.
 > - **Weather that stays put** for the whole contract.
@@ -34,11 +34,11 @@ One text for each place Leonida Air is posted. The long description for the uplo
 
 - **Title:** Leonida Air: Dogfights and Pilot Career
 - **Short description, tags, pictures and full description:** [MOD-PAGE.md](MOD-PAGE.md)
-- **Version:** 0.11.0
+- **Version:** 0.11.1
 
 **What's new, for the update box:**
 
-> 0.11.0: contract pages fixed, helipads always kept clear, pay straight into your bank, more real gunfire and missiles, steady weather. Since 0.8.7: dogfights (Sky Dominion), ground attacks (Seek and Destroy), radio voices, a new medevac with up to three casualties, much better pay with every job ranked, steady weather, and fuller boarding at the big airliners.
+> 0.11.1: contract pages fixed, helipads always kept clear, pay straight into your bank, more real gunfire and missiles, steady weather. Since 0.8.7: dogfights (Sky Dominion), ground attacks (Seek and Destroy), radio voices, a new medevac with up to three casualties, much better pay with every job ranked, steady weather, and fuller boarding at the big airliners.
 
 ## PortWatch
 
@@ -57,4 +57,4 @@ One text for each place Leonida Air is posted. The long description for the uplo
 
 > Somebody is on your tail over Vice City. Break left.
 >
-> Leonida Air 0.11.0 brings real dogfights to GTA VI story mode: six missions, wingmen, missiles you can dodge, and Jason or Lucia in a jet beside you. Around it is a whole pilot career, from jumbos to medevac. Free, for VISE: https://github.com/ywsav/leonida-air
+> Leonida Air 0.11.1 brings real dogfights to GTA VI story mode: six missions, wingmen, missiles you can dodge, and Jason or Lucia in a jet beside you. Around it is a whole pilot career, from jumbos to medevac. Free, for VISE: https://github.com/ywsav/leonida-air

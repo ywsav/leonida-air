@@ -5,7 +5,7 @@
 -- `sure = false` marks a place those lists call unconfirmed.
 local D = {}
 
-D.VERSION = "0.11.0"
+D.VERSION = "0.11.1"
 
 -- size: footprint radius in metres kept clear around the aircraft. run: metres of clear strip it wants ahead.
 -- speed: cruise m/s used for time budgets and AI pilots.
@@ -102,7 +102,7 @@ D.roofs = {
 	{ id = "oceanbay", name = "Ocean Bay Apartments", x = 2073.2, y = 967.6, z = 55.7 },
 	{ id = "vesper", name = "The Vesper", x = -1028.0, y = -1014.2, z = 36.5 },
 	{ id = "bawsaq", name = "BAWSAQ Tower", x = -744.0, y = -1013.8, z = 186.0 },
-	{ id = "shorefront", name = "ShoreFront HQ", x = -425.0, y = -496.8, z = 192.9 },
+	{ id = "shorefront", name = "ShoreFront HQ", x = -425.0, y = -496.8, z = 152, pad = { x = -398, y = -504, z = 152.2 } },
 	{ id = "maven", name = "Maven Tower", x = -512.5, y = 530.4, z = 175.7 },
 	{ id = "lombank", name = "Lombank Tower", x = -1135.6, y = -1449.5, z = 118.4 },
 	-- pad: where the painted one is, where that is known

@@ -3009,6 +3009,30 @@ test("roof: a small raised pad works, and where you stand on it comes first", fu
     J.cancel() G.roofs = keep
   end end end
 end)
+test("roof: the raised pad is found across the roof, not the level bit beside you, whatever its shape or height", function()
+  for _, k in ipairs({ { 27, -7, 9, 1.2, 0.3 }, { -20, 25, 11, 0.6, 0.8 }, { 16, 1, 10, 1.8, 0 }, { 30, 12, 8, 1.1, 0.5 } }) do for _, off in ipairs({ 0, 41 }) do
+    boot({}, 3) style = {}
+    local c = contract("vip", 5)
+    local s, half, turn = c.start, k[3], k[5]
+    local px, py, deck = s.x + k[1], s.y + k[2], s.z - off * 0.5
+    local keep = G.roofs G.roofs = {}
+    G.opts.ground = function(x, y)
+      local dx, dy = x - px, y - py
+      local a, b = dx * math.cos(turn) + dy * math.sin(turn), dy * math.cos(turn) - dx * math.sin(turn)
+      if math.abs(a) <= half and math.abs(b) <= half then return deck + k[4] end
+      if math.abs(x - s.x) > 48 or math.abs(y - s.y) > 44 then return 5 end
+      if (x - s.x + 30) ^ 2 + (y - s.y + 20) ^ 2 < 40 then return deck + 3.2 end -- a stair house
+      return deck
+    end
+    assert(J.accept(c)) G.me.x, G.me.y, G.me.z = s.x, s.y, deck + 1
+    play(100, function() return J.phase == "board" and not J.roof end)
+    local v = J.ac and G.ents[J.ac]
+    assert(v and J.phase == "board", tostring(J.line))
+    local far = math.sqrt((v.x - px) ^ 2 + (v.y - py) ^ 2)
+    assert(far < 2.5 and math.abs(v.z - deck) < 6, "off the pad by " .. far)
+    G.roofs = keep J.cancel()
+  end end
+end)
 -- A sign: something about a metre tall and wide that stands at a point.
 local function sign(sx, sy, w, top)
   return function(p)

@@ -8,7 +8,7 @@
 <p align="center"><sub>A free, unofficial fan mod for single-player story mode in GTA VI. Not affiliated with or endorsed by Rockstar Games or Take-Two Interactive.</sub></p>
 
 <p align="center">
-  <img alt="Version 0.11.0" src="https://img.shields.io/badge/version-0.11.0-FF2D92?style=for-the-badge&labelColor=1E0A33">
+  <img alt="Version 0.11.1" src="https://img.shields.io/badge/version-0.11.1-FF2D92?style=for-the-badge&labelColor=1E0A33">
   <img alt="Status: pre-release" src="https://img.shields.io/badge/status-pre--release-FF8552?style=for-the-badge&labelColor=1E0A33">
   <img alt="Needs VISE 0.9.5 or later" src="https://img.shields.io/badge/VISE-0.9.5%2B-4169E1?style=for-the-badge&labelColor=1E0A33">
   <img alt="All rights reserved" src="https://img.shields.io/badge/licence-all_rights_reserved-8E2BC4?style=for-the-badge&labelColor=1E0A33">

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.1 - 2026-12-23
+
+### Fixed
+- **Your helicopter lands on the helipad.** On some roofs it was set down on a level spot beside the pad. The elevator now measures the whole roof and finds the raised pad itself, on every rooftop. Spots saved by older versions are looked for again.
+- ShoreFront HQ was listed about 40 m too high.
+
 ## 0.11.0 - 2026-12-23
 
 ### Added

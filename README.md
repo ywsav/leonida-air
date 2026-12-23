@@ -29,6 +29,9 @@
 
 ## Sky Dominion
 
+<img src="docs/img/shots/15-dogfight-clouds.jpg" alt="A fighter jet banking above sunlit clouds with a bandit overhead, and the radar panel saying Bandit at 7 o'clock, 5 bandits left" width="100%">
+<p align="center"><sub>Bandit at 7 o'clock, five left. A real Wingmen mission near Ambrosia Airfield.</sub></p>
+
 **Real dogfights, in story mode.** You take off in a fighter, meet the enemy in the air, win the fight and land again to get paid. The other pilots chase you, lead their shots, break when you get behind them, and make mistakes.
 
 | Mission | What happens |
@@ -46,6 +49,17 @@
 - **A voice on the radio** calls the kills, the missiles and which way to break.
 - **Land, refuel, go back up.** Low on fuel in a long fight, everybody breaks off. Rearm and finish it, or take your share and go home.
 - **Easy, Normal or Ace.** Ace pilots pay 20% more.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/img/shots/17-locked.jpg" alt="View from the fighter's cockpit, diving on an enemy jet marked LOCKED"></td>
+<td width="50%"><img src="docs/img/shots/18-walk-to-the-jet.jpg" alt="Jason in uniform on the runway at Ambrosia Airfield, with his fighter waiting ahead"></td>
+</tr>
+<tr>
+<td align="center"><sub>Locked, defending the airfield at H J Edwards</sub></td>
+<td align="center"><sub>Your jet is waiting. Somebody hijacked an airliner</sub></td>
+</tr>
+</table>
 
 **Seek and Destroy** is the same firepower against the ground: weapon convoys, drug shipments and strongholds, from a jet or an armed helicopter. Park a missile in the right place and the vehicles set each other off.
 
@@ -102,6 +116,14 @@ How to fight, and how to stay alive: [the guide](docs/GUIDE.md#sky-dominion).
 <td align="center"><sub>The same call, from the cockpit</sub></td>
 </tr>
 <tr>
+<td width="50%"><img src="docs/img/shots/20-medevac-crew.jpg" alt="Two medics in the back of the helicopter on the way to a casualty at Boone Speedway"></td>
+<td width="50%"><img src="docs/img/shots/19-storm-approach.jpg" alt="A jumbo on approach to Mile Zero Air Station with lightning over the sea"></td>
+</tr>
+<tr>
+<td align="center"><sub>Medics on board, on the way to Boone Speedway</sub></td>
+<td align="center"><sub>Lightning on the way in to Mile Zero</sub></td>
+</tr>
+<tr>
 <td width="50%"><img src="docs/img/shots/3-crew.jpg" alt="Jason in an airline captain's uniform and Lucia beside an airliner"></td>
 <td width="50%"><img src="docs/img/shots/5-menu.jpg" alt="The Leonida Air menu listing nine kinds of contract, wardrobe, airfield tools and career"></td>
 </tr>
@@ -114,7 +136,7 @@ How to fight, and how to stay alive: [the guide](docs/GUIDE.md#sky-dominion).
 <img src="docs/img/shots/10-wild-hog.jpg" alt="A small propeller plane outside the hangar at Wild Hog Airfield" width="100%">
 <p align="center"><sub>Small strips too: Wild Hog Airfield</sub></p>
 
-<sub>Real in-game screenshots, cropped. Other mods and visual settings are active in them.</sub>
+<sub>Real in-game screenshots, cropped and converted from HDR. Other mods and visual settings are active in them.</sub>
 
 ## On board
 

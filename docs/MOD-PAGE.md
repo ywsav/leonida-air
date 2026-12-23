@@ -1,12 +1,12 @@
 # Text for the upload page
 
-**Title:** Leonida Air
+**Title:** Leonida Air: Dogfights and Pilot Career
 
 **Short description:** Dogfights in story mode. Take a fighter up against real enemy pilots, hunt convoys from the air, or fly jumbos, VIPs, freight and medevac. A free fan-made pilot career with eleven kinds of work.
 
 **Tags:** dogfight, jets, missions, planes, helicopters, career, VISE, Luau
 
-**Main picture:** a dogfight, as soon as there is a good one: a missile trail or a burning bandit ahead of your jet. Until then `docs/img/cover.jpg` (1920x1080). Then two more from Sky Dominion and one chain reaction from Seek and Destroy, then `2-captain-and-jumbo.jpg`, `7-storm-delay.jpg`, `8-climbing-out.jpg`, `1-rooftop-pickup.jpg`, `3-crew.jpg`, `13-wild-hog-charter.jpg`, `14-tight-rooftop.jpg`, `11-medevac-storm.jpg`, `6-escort-jet.jpg` and `5-menu.jpg`.
+**Main picture:** `docs/img/cover-dogfight.jpg` (1920x1080). Then, from `docs/img/shots`: `15-dogfight-clouds.jpg`, `16-above-the-clouds-wingmen.jpg`, `17-locked.jpg`, `20-medevac-crew.jpg`, `19-storm-approach.jpg`, `2-captain-and-jumbo.jpg`, `7-storm-delay.jpg`, `1-rooftop-pickup.jpg`, `3-crew.jpg`, `14-tight-rooftop.jpg`, `18-walk-to-the-jet.jpg` and `6-escort-jet.jpg`.
 
 **Description:**
 

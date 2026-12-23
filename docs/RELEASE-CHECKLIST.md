@@ -44,7 +44,7 @@ The [Mod Guidelines](https://www.rockstargames.com/community-resources/mod-guide
 Put them in `docs/img` and add them to the README under the board.
 
 1. Main picture: a dogfight, with a bandit, a missile trail or an explosion in view. The page leads with Sky Dominion, so this one matters most
-1. Two more from Sky Dominion: your wing beside you, and a jet on fire
+1. More from Sky Dominion: a missile trail, and a jet on fire. Banking above the clouds and a lock are done (`docs/img/shots/15` to `17`)
 1. A chain reaction in Seek and Destroy
 1. A jumbo lifting off at sunset with the flight display showing
 2. A rooftop pick-up with the skyline behind it

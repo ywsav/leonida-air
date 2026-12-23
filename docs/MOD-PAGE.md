@@ -2,28 +2,44 @@
 
 **Title:** Leonida Air
 
-**Short description:** A free fan-made pilot career for single-player story mode: eleven kinds of flying work, uniforms, and a co-pilot when Jason and Lucia are together.
+**Short description:** Dogfights in story mode. Take a fighter up against real enemy pilots, hunt convoys from the air, or fly jumbos, VIPs, freight and medevac. A free fan-made pilot career with eleven kinds of work.
 
-**Tags:** missions, planes, helicopters, career, VISE, Luau
+**Tags:** dogfight, jets, missions, planes, helicopters, career, VISE, Luau
 
-**Main picture:** `docs/img/cover.jpg` (1920x1080). Then `2-captain-and-jumbo.jpg`, `7-storm-delay.jpg`, `8-climbing-out.jpg`, `1-rooftop-pickup.jpg`, `3-crew.jpg`, `13-wild-hog-charter.jpg`, `14-tight-rooftop.jpg`, `11-medevac-storm.jpg`, `6-escort-jet.jpg` and `5-menu.jpg`.
+**Main picture:** a dogfight, as soon as there is a good one: a missile trail or a burning bandit ahead of your jet. Until then `docs/img/cover.jpg` (1920x1080). Then two more from Sky Dominion and one chain reaction from Seek and Destroy, then `2-captain-and-jumbo.jpg`, `7-storm-delay.jpg`, `8-climbing-out.jpg`, `1-rooftop-pickup.jpg`, `3-crew.jpg`, `13-wild-hog-charter.jpg`, `14-tight-rooftop.jpg`, `11-medevac-storm.jpg`, `6-escort-jet.jpg` and `5-menu.jpg`.
 
 **Description:**
 
-Vice City looks better from the cockpit. Now it pays, too.
+Somebody is on your tail over Vice City. Break left.
 
-Leonida Air turns story mode into a full flying career. Take a call from a casino owner on a hotel rooftop, bring a four-engine jumbo down at Mile Zero, slip a cargo plane under the radar at night, or fly straight into a hurricane for the data. Eleven kinds of work, your own uniform, and Jason or Lucia in the seat beside you.
+**Sky Dominion: dogfights in story mode**
 
-**Eleven ways to earn your wings**
+Take off in a fighter, meet the enemy in the air, win, and land again to get paid. The other pilots chase you, lead their shots, break when you get behind them, and make mistakes.
+
+- Six missions: Lone Wolf, Wingmen, Five on Five, Hijack, Base Defense and Clear Skies.
+- Lock on and fire missiles that fly, trail smoke and can be dodged. Your cannon fires explosive shells.
+- Hurt jets smoke, then burn. Yours too.
+- Wingmen join you on takeoff, and Jason or Lucia brings a jet of their own.
+- A voice on the radio calls the kills, the missiles and which way to break.
+- Low on fuel? Everybody breaks off. Land, rearm and go back up, or take your share and go home.
+- Easy, Normal or Ace pilots. Ace pays more.
+
+**Seek and Destroy: the same firepower, aimed at the ground**
+
+Hunt weapon convoys, drug shipments and strongholds from a jet or an armed helicopter. Put one missile in the right place and the vehicles set each other off.
+
+**And a whole flying career around it**
+
+Take a call from a casino owner on a hotel rooftop, bring a four-engine jumbo down at Mile Zero, slip a cargo plane under the radar at night, or fly straight into a hurricane for the data. Eleven kinds of work in all, your own uniform, and Jason or Lucia in the seat beside you.
+
+**The other nine**
 
 - Commercial Airline: fly two- and four-engine airliners between Vice City International and Mile Zero, and keep the cabin comfortable.
 - VIP Helicopter: rooftop pickups from 12 towers across the city.
 - Private Jet Charter: business jets, demanding clients and families of four.
 - Military Escort: protect a cargo plane, a supply boat or a road convoy from armed helicopters, and gun boats out at sea. Whoever flies with you shoots back.
-- Sky Dominion: dogfights in a fighter jet, alone, with wingmen or five against five. Chase off bandits, guard an airfield, or win back a hijacked airliner.
-- Seek and Destroy: hunt weapon convoys, drug shipments and strongholds from the air, and set off chain reactions with one good hit.
 - Cargo & Smuggling: honest freight, or a low run under the radar for better money.
-- Medevac: reach the casualty, load them up, and get them to the hospital fast and smooth.
+- Medevac: reach the casualties, one to three of them, and get them to the hospital fast and smooth while the medic rides at the open door.
 - Storm Recon: carry sensors through thunderstorms and hurricanes.
 - Sky Tour: show tourists 10 sights around Leonida.
 - Fly as a Passenger: buy a ticket, sit back and let somebody else do the work.
@@ -35,6 +51,23 @@ Clients wait beside the aircraft or are already in the back seat. Casualties lim
 **No two flights go the same way**
 
 More than 30 things can happen on the way: ground stops, closed runways, go-arounds, storms, bird strikes, sick passengers, full hospitals, patrol planes and clients who change their minds. Hold off, divert or push through. Your choices matter, and unplanned time is paid. Want a quiet flight? Turn it all down or off.
+
+**What pays best**
+
+For an excellent flight at rank 1 on Normal pay, by planned time in the air:
+
+1. Sky Dominion: about $12,100, or $83,000 an hour. Five on Five pays $15,100
+2. Seek and Destroy: about $12,600, or $82,000 an hour. Two or three targets can pay over $20,000
+3. Medevac: about $9,900, or $78,000 an hour. Three casualties pay $12,700
+4. Military Escort: about $6,700, or $70,000 an hour
+5. Storm Recon: about $13,500, or $62,000 an hour
+6. VIP Helicopter: about $3,900, or $60,000 an hour
+7. Private Jet Charter: about $4,300, or $60,000 an hour
+8. Cargo & Smuggling: about $5,500, or $59,000 an hour. Risky low runs pay far more
+9. Commercial Airline: about $4,600, or $58,000 an hour
+10. Sky Tour: about $10,500, or $48,000 an hour
+
+Worked out from the mod's own prices, not timed in the game. Bad weather, short notice, more casualties, ace pilots and five-star flying all add to it, and the contract shows you the extras before you accept.
 
 **The load sets the price**
 
@@ -93,7 +126,7 @@ To update, copy the new files over the old ones. Your career and settings are ke
 
 **Before you fly**
 
-This is a pre-release. Cargo, private charter, VIP helicopter, airline, storm recon, sky tour, air cargo escort and boat escort have been flown to payday in the game. Sky Dominion, Seek and Destroy and most of what is new since 0.8.7 has only been tested in a simulator, so back up your save first. If something goes wrong, close the game, copy vise.log before you start it again, and send it with your report.
+This is a pre-release. Every kind of contract except passenger trips and road convoys has been flown in the game. Those two, and the newest changes, have only been tested in a simulator, so back up your save first. If something goes wrong, close the game, copy vise.log before you start it again, and send it with your report.
 
 **Official source**
 

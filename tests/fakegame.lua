@@ -16,7 +16,7 @@ function G.reset(o)
   G.ents, G.logs, G.calls, G.keys, G.blips, G.fail, G.opts, G.says, G.notes = {}, {}, {}, {}, {}, {}, o or {}, {}, {}
   G.names={}
   G.fx, G.fire, G.fx_ready = {}, nil, nil
-  G.heard, G.talking = {}, nil
+  G.heard, G.talking, G.weapon = {}, nil, nil
   G.events, G.walks, G.callsTotal, G.peakPeople, G.badSeat, G.stale = {}, {}, 0, 0, false, false
   G.cash, G.wanted, G.t = 5000, 0, 0
   G.maxw = G.opts.maxw or 6
@@ -46,6 +46,7 @@ buffer = {
   readf32 = function(b, o) return b.f[o] or 0 end,
   readu8 = function(b, o) return b.f[o] or 0 end,
   readi32 = function(b, o) return b.f[o] or 0 end,
+  readu32 = function(b, o) return b.f[o] or 0 end,
 }
 local ENT = G.ents
 local function E(h) return G.ents[h] end
@@ -57,11 +58,12 @@ local N = {}
 N["MAP::_BLIP_SET_TEXT_BY_HASH"]=function(id,key) G.names[id]=key end
 N["ITEMSETS::IS_ITEMSET_VALID"] = function(s) return G.sets[s] ~= nil end
 N["PED::IS_PED_SITTING_IN_VEHICLE"] = function(p,v) return (veh_of(p) or {}).id == v end
-N["TASK::TASK_GO_TO_ENTITY"] = function(p,v) E(v) E(p).walkTarget = v E(p).enterTask = nil end
+N["TASK::TASK_GO_TO_ENTITY"] = function(p,v,_,_,pace) E(v) E(p).pace = pace E(p).walkTarget = v E(p).enterTask = nil end
 N["TASK::TASK_WANDER_STANDARD"] = function(p) E(p).walkTarget = nil E(p).wander = true end
 N["PED::_FAKE_SET_PED_LOCO_INJURED"] = function(p, on, a) assert(a >= 0 and a <= 1) E(p).limp = on and a G.limps = (G.limps or 0) + 1 end
 N["PED::_SET_PED_DRUNKNESS"] = function(p, on, a) assert(a >= 0 and a <= 1) E(p).drunk = on and a end
-N["PED::APPLY_PED_DAMAGE_PACK"] = function(p, k, a) assert(k > 0) E(p).blood = k end
+N["PED::APPLY_PED_DAMAGE_PACK"] = function(p, k, a) assert(k > 0) E(p).blood = k if k ~= 0xBD2F3424 then E(p).packs = (E(p).packs or 0) + 1 end end
+N["PED::_IS_BLOODY"] = function(p) return (E(p).packs or 0) > 0 end
 N["VEHICLE::SET_VEHICLE_DOORS_SHUT"] = function(v) E(v).doorsClosed = true end
 N["PLAYER::_GET_PARTNER_PED"] = function() return G.mate and G.ents[G.mate.id] and G.mate.id or NONE end
 N["EVENT::SUPPRESS_SHOCKING_EVENTS_NEXT_FRAME"] = function() G.panic_off = G.t end
@@ -69,7 +71,7 @@ N["EVENT::SUPPRESS_AGITATION_EVENTS_NEXT_FRAME"] = function() end
 N["PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS_FOR_AMBIENT_PEDS_THIS_FRAME"] = function(on) assert(on == true) end
 N["PLAYER::PLAYER_PED_ID"] = function() return G.me.id end
 N["ENTITY::DOES_ENTITY_EXIST"] = function(h) return E(h) ~= nil end
-N["ENTITY::GET_ENTITY_COORDS"] = function(h) local e = E(h) if not e then error("dead handle") end local v = e.kind == "ped" and veh_of(h) if v then return v.x, v.y, v.z end return e.x, e.y, e.z end
+N["ENTITY::GET_ENTITY_COORDS"] = function(h) local e = E(h) if not e then error("dead handle") end local v = e.kind == "ped" and veh_of(h) if v then local out = 0 if G.opts.edges then local _, s = veh_of(h) out = (G.opts.edges[s] or 0) end return v.x + math.cos(v.h) * out, v.y + math.sin(v.h) * out, v.z end return e.x, e.y, e.z end
 N["ENTITY::GET_ENTITY_MODEL"] = function(h) return E(h).model end
 N["ENTITY::GET_ENTITY_SPEED"] = function(h) local e = E(h) return math.sqrt(e.vx ^ 2 + e.vy ^ 2 + e.vz ^ 2) end
 N["ENTITY::GET_ENTITY_HEADING"] = function(h) return E(h).h end
@@ -160,6 +162,7 @@ N["GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD"] = function(x, y, z, a, b) a.f[0
 N["MISC::GET_FRAME_TIME"] = function() return (G.dt or 0.05) * (G.opts.slow or 1) end
 N["VEHICLE::_GET_VEHICLE_PETROL_CAPACITY_AND_LEVEL"] = function(v, c, l) local e = E(v) if G.opts.no_fuel then return end c.f[0], l.f[0] = 80, 80 * (e.fuel or 1) end
 N["VEHICLE::_SET_PETROL_LEVEL_FRACTION"] = function(v, k) E(v).fuel = k end
+N["WEAPON::GET_CURRENT_PED_VEHICLE_WEAPON"] = function(p, o) E(p) if not G.weapon then return false end o.f[0] = G.weapon return true end
 N["PAD::IS_CONTROL_PRESSED"] = function(g, h) assert(g == 0 and h > 0) return G.fire == true and h == 0xF4330038 end
 N["PAD::DISABLE_CONTROL_ACTION"] = function(g, h, on) assert(g == 0 and on == false) G.wheel_off = G.t end
 N["VEHICLE::SET_VEHICLE_ALLOW_HOMING_MISSLE_LOCKON"] = function(v, on) assert(on) E(v) end
@@ -364,8 +367,9 @@ function G.step(dt, control)
     local t = e.walkTarget and G.ents[e.walkTarget]
     if t and not veh_of(e.id) and not G.opts.lazy then
       local dx, dy = t.x - e.x, t.y - e.y
+      local step = G.opts.brisk and 1.4 * (e.pace or 1) or 1.4
       local d = math.sqrt(dx * dx + dy * dy)
-      if d > 2.5 then e.x, e.y = e.x + dx / d * 1.4 * dt, e.y + dy / d * 1.4 * dt end
+      if d > 2.5 then e.x, e.y = e.x + dx / d * step * dt, e.y + dy / d * step * dt end
     end
   end
   local n=0

@@ -345,7 +345,7 @@ function X.install(J, EV, host, o)
 				ev.left = ev.left - dt
 				if ev.left > 0 then return false end
 				ev.inside, ev.t = true, 0
-				if host.settings.weather then W.weather(D.weather.storm, 4) end
+				if host.settings.weather then W.weather(D.weather.storm, 9) end
 				if J.def.kind == "plane" then W.chop(J.ac, 1) end
 				J.rough = true
 				J.say("Co-pilot", "Here it comes. Hold on.")
@@ -357,7 +357,7 @@ function X.install(J, EV, host, o)
 			J.line = "Inside the storm. Keep it level"
 			if ev.t < 26 then return false end
 			local w = D.weather[J.c.weather]
-			if host.settings.weather then W.weather(w, 12) end
+			if host.settings.weather then W.weather(w, 25) end
 			if J.def.kind == "plane" then W.chop(J.ac, w.chop) end
 			J.rough = nil
 			J.bonus("Flew through the storm", 180)
@@ -501,7 +501,7 @@ function X.install(J, EV, host, o)
 			local leg = J.leg
 			local to = R.nearest(D.hospitals, J.T.x, J.T.y, 1, function(h) return h.id ~= leg.place and R.dist(h.x, h.y, J.T.x, J.T.y) > 1000 end)[1]
 			if not to or leg.t ~= "land" then return nil end
-			J.say("Dispatch", leg.name .. " is full. " .. to.name .. " will take him.")
+			J.say("Dispatch", leg.name .. " is full. " .. to.name .. ((J.c.casualties or 1) > 1 and " will take them." or " will take him."))
 			send(leg, to, 130)
 			J.bonus("Rerouted in flight", 150)
 			return {}

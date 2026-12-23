@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.10.1 - unreleased, being tested in the game
+## 0.10.2 - unreleased, being tested in the game
 
 ### Added
 - **Seek and Destroy.** A new kind of contract against targets on the ground, in a jet or an armed helicopter. Destroy them, then land to get paid.
@@ -21,16 +21,28 @@
 - **Fuel in dogfights.** Low on fuel, or after a very long fight, everybody breaks off and lands. Get fuel, missiles and repairs and go back up for whoever is left, or finish there and take your share of the pay.
 - **Airfield Tools > Refuel My Aircraft** fills the tank of whatever aircraft you're in, even in the air.
 - **Settings > Fuel**: turn it off and your contract aircraft never runs low, and nobody has to land for fuel.
+- **Medevac with two or three casualties.** Two or three people to load, more pay, and Dispatch tells you how many.
+- **Airfield Tools > Change Air Ambulance Look** goes through the ten looks the game has for the helicopter. The one you stop at stays.
+- **Extras on every contract**: bad weather, long flights, more casualties, short notice. Each is listed with its share before you accept.
+- **Outstanding work pays.** Five stars add 25%, four stars 10%, and ace pilots add 20% to a dogfight.
 - Already flying a fighter? Sky Dominion and Seek and Destroy start right away instead of sending you to the airfield first.
 - **Settings > Guided Missiles**: My Button, or Automatic to have them fire by themselves once locked.
 
 ### Changed
-- Fire a locked missile with your jet's own fire button, or L1 + R1 (LB + RB). Up close the fire button is for the cannon only, and L1 + R1 still fires a missile. D-pad Right opened the character wheel in the middle of a fight. The wheel now also stays shut whenever the mod asks for D-pad Right in the air.
+- **Every job pays much more**, about half again as much per minute. The hardest dogfights, ground strikes and medevacs pay up to 1.6 times that, and risky loads are worth more. Extremely good work there now passes $10,000 a flight.
+- Travel pay, short runways and rooftops pay half again as much. Flying the same kind of job in a row costs 5%, 10%, then 15%, instead of 10%, 20% and 30%.
+- **Medevac uses emergency helicopters**, not civilian ones. A bigger one only comes when there are too many casualties for the air ambulance, and Dispatch says why.
+- **The medic rides at the open door and the casualties sit inside.**
+- **Casualties look it.** Wounds are layered, the worst cases the most, and the rain doesn't wash them clean.
+- Fire a locked missile with your jet's own fire button, or L1 + R1 (LB + RB). What you have selected counts: with the cannon, the fire button only fires the cannon, and with missiles only missiles. L1 + R1 fires a missile either way. D-pad Right opened the character wheel in the middle of a fight. The wheel now also stays shut whenever the mod asks for D-pad Right in the air.
+- Boarding a big airliner: more passengers, walking quicker, and the door waits for the ones on their way. Anybody left outside walks off instead of vanishing.
+- Your wingmen, and your partner in their own jet, join while you are still on the runway instead of long after takeoff.
 - Bandits and wingmen can keep up with you now. The game had been holding them to about 210 mph.
 
 ### Fixed
 - Finding a place to park your plane could take well over a minute on a small airfield with a lot standing around. In the simulator it is now about six times as fast.
 - Bandits and wingmen shook, most of all after the character wheel had slowed time down.
+- The weather of a contract kept popping to something else and back, on every kind of flight.
 - Wingmen rocked from side to side while they flew next to you.
 
 ## 0.9.0 - unreleased, being tested in the game

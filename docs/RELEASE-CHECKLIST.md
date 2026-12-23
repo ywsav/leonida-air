@@ -7,7 +7,7 @@
 - [ ] Each of the eight uniforms
 - [ ] With your partner: seat, uniform, rooftop, passenger trip, getting out
 - [x] VIP, Charter and Storm Recon
-- [ ] Medevac all the way to the hospital (0.8.4 or later)
+- [x] Medevac all the way to the hospital (0.10.1)
 - [x] Sky Tour (0.8.6)
 - [x] Escort: plane
 - [x] Escort: boat (0.8.6)
@@ -43,7 +43,10 @@ The [Mod Guidelines](https://www.rockstargames.com/community-resources/mod-guide
 
 Put them in `docs/img` and add them to the README under the board.
 
-1. Main picture: a jumbo lifting off at sunset with the flight display showing
+1. Main picture: a dogfight, with a bandit, a missile trail or an explosion in view. The page leads with Sky Dominion, so this one matters most
+1. Two more from Sky Dominion: your wing beside you, and a jet on fire
+1. A chain reaction in Seek and Destroy
+1. A jumbo lifting off at sunset with the flight display showing
 2. A rooftop pick-up with the skyline behind it
 3. Jason and Lucia in uniform beside a private jet
 4. Passengers boarding

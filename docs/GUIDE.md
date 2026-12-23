@@ -159,7 +159,7 @@ A small panel sits above the flight display.
 
 It picks the end of the runway that's quickest to reach properly, so you don't have to plan it on the map. If you miss, it leads you around for another try. The runways were measured off a map, so near the ground trust your eyes. Mile Zero is the least exact.
 
-**Short runways pay.** Landing a plane where the runway is short for it adds $800, or $1,600 where it is very short. **No room on the roof?** Land in a parking lot or any open spot within about 590 ft (180 m) and the job still pays in full, only without the bonus. **Roofs pay too:** $500 for a rooftop landing, or $1,000 on a tight one. Slam it down and there's no bonus. The panel says "short" next to the runway number.
+**Short runways pay.** Landing a plane where the runway is short for it adds $1,200, or $2,400 where it is very short. **No room on the roof?** Land in a parking lot or any open spot within about 590 ft (180 m) and the job still pays in full, only without the bonus. **Roofs pay too:** $500 for a rooftop landing, or $1,000 on a tight one. Slam it down and there's no bonus. The panel says "short" next to the runway number.
 
 Switch the panel off with **Settings > Landing and Altitude Guide**.
 
@@ -184,7 +184,7 @@ Dogfights in the Lazer. Take off, fly to the fight, win it, and land at the near
 
 **Finding them.** The panel above the flight card turns into a radar with your nose up: bandits are red, your wing is green, an airliner is amber. It also gives the closest one as a clock direction, with 12 straight ahead.
 
-**Hitting them.** Keep a bandit in front of you for about a second and a half. When it says LOCKED, press your jet's fire button, or **L1 + R1** (LB + RB, or **Y** on a keyboard). Closer than about 1,500 ft (450 m) the fire button is for your cannon only, and L1 + R1 still fires a missile. The missile follows the bandit. You carry six and get a new one every 12 seconds. A pilot who is turning hard can dodge one, so shoot from behind. Your cannon fires explosive shells here, and gets some help when a bandit is close to your sight. Rather not press anything? **Settings > Guided Missiles > Automatic**.
+**Hitting them.** Keep a bandit in front of you for about a second and a half. When it says LOCKED, press your jet's fire button, or **L1 + R1** (LB + RB, or **Y** on a keyboard). What you have selected on the jet counts: with the cannon, the fire button fires only the cannon, and L1 + R1 fires a missile either way. The missile follows the bandit. You carry six and get a new one every 12 seconds. A pilot who is turning hard can dodge one, so shoot from behind. Your cannon fires explosive shells here, and gets some help when a bandit is close to your sight. Rather not press anything? **Settings > Guided Missiles > Automatic**.
 
 **Staying alive.** The bar shows your jet. When it says somebody is on your tail, turn hard toward the side it names: they can hardly hit you while you do. At zero the contract is over, but you can still try to land.
 
@@ -213,6 +213,13 @@ Targets on the ground, from a jet or an armed helicopter. The details page says 
 **Chain reactions.** Vehicles within about 40 ft (13 m) of an explosion always go up as well, and up to about 90 ft (27 m) they sometimes do. Three or more from one hit pays a bonus.
 
 **The launcher** is amber on the radar and fires when you're within about 0.8 mi (1,300 m). You see it coming: turn hard, or drop below about 150 ft (45 m). Three hits end the contract. Destroy it first and the sky is yours.
+
+## Medevac
+
+- **How many.** One, two or three casualties. The contract page says so, and each one after the first adds 25%.
+- **The helicopter.** An air ambulance, which is the game's Police Maverick: no helicopter with hospital markings turned up in the game's files. Three casualties don't fit, so the Guard lends a bigger rescue helicopter. Dispatch tells you whenever it's something else, and why.
+- **Its look.** The game has ten looks for that helicopter. Sit in one and choose **Airfield Tools > Change Air Ambulance Look** to go through them. The one you stop at is used from then on.
+- **Who sits where.** The medic rides at the open door and the casualties go inside. The first time you use a helicopter this takes a second or two longer, while the mod works out which seats are which.
 
 ## Rooftop pickups
 
@@ -263,28 +270,33 @@ If the automatic parking search for a smaller aircraft fails, stand near a clear
 
 | Job | Per minute |
 | --- | --- |
-| Sky Dominion | $390, times 1 to 1.3 by mission |
-| Seek and Destroy | $375, up to 1.2 times for a stronghold |
-| Military Escort | $365 |
-| Commercial Airline, Medevac | $335 |
-| Storm Recon | $320 |
-| VIP Helicopter, Private Jet Charter | $310 |
-| Cargo | $265 |
-| Sky Tour | $250 |
+| Sky Dominion | $600, times 1.2 to 1.6 by mission |
+| Seek and Destroy | $580, times 1.15 to 1.6, the most for a stronghold |
+| Military Escort | $565 |
+| Medevac | $540, and 25% more for each casualty after the first |
+| Commercial Airline | $520 |
+| Storm Recon | $500 |
+| VIP Helicopter, Private Jet Charter | $480 |
+| Cargo | $430 |
+| Sky Tour | $400 |
 
-A low cargo run pays 1.2 times as much before its load is counted, and storm or hurricane weather adds 15%. What you carry then moves it from 0.85 to 1.4 times. The contract list shows the load and its risk.
+A low cargo run pays 1.2 times as much before its load is counted. What you carry then moves it from 0.9 to 1.6 times. The contract list shows the load and its risk.
 
-**Travel pay** covers the way to your aircraft, by the straight distance from where you accepted the job. It pays $200 for each minute that drive should take, for up to 12 minutes. A start closer than 400 m pays none. How well you fly doesn't change it.
+**Extras** come on top, up to 60%: rain 5%, fog 10%, thunderstorms 20%, hurricanes 35%, long flights 6% or 12%, and now and then a job on short notice (15%) or one nobody else wants (30%). The contract page lists them.
+
+**Good work** pays more: 25% for five stars, 10% for four. Ace pilots add 20% to a dogfight.
+
+**Travel pay** covers the way to your aircraft, by the straight distance from where you accepted the job. It pays $300 for each minute that drive should take, for up to 12 minutes. A start closer than 400 m pays none. How well you fly doesn't change it.
 
 Unplanned time (a ground stop, a hold, a diversion) is paid at the same rate, up to 60% on top.
 
 **Your flying** moves that up or down: landing, time, passenger comfort, damage, escort condition, radar heat and event bonuses. That stays between 25% and 135% of base pay. Bonuses come on top: event bonuses up to 45% more, and landing bonuses in full.
 
-**Variety pays.** The same kind of job back to back pays 10% less, then 20%, then 30%. Flying anything else resets it.
+**Variety pays.** The same kind of job back to back pays 5% less, then 10%, then 15%. Flying anything else resets it.
 
 **Rank** adds 1% each, up to 29% at rank 30. Experience never drops.
 
-In the simulator, a flawless pilot makes roughly $26,000 to $41,000 an hour at rank 1, and a careless one $6,000 to $10,000. [How that compares with other jobs](../README.md#the-economy).
+An excellent pilot makes roughly $48,000 to $83,000 an hour in the air at rank 1, and a careless one $5,000 to $15,000. [Every job ranked by pay](../README.md#what-pays-best).
 
 ## Wanted level
 
@@ -305,7 +317,7 @@ During a contract you can't get stars at an airfield, in the air or around your 
 | Set Waypoints | Every Stop, To My Aircraft or Off |
 | Airliner Boarding Crowds | Extra people around a big airliner while it boards |
 | Passengers | Easygoing, Normal or Picky |
-| Pay | Low, Normal or High ([what each pays](../README.md#the-economy)) |
+| Pay | Low, Normal or High ([what each pays](../README.md#what-pays-best)) |
 | No Wanted Level On Contracts | On means no stars at airfields, in the air or around your aircraft during a contract, and guards at airfields ignore you |
 | Airliner | Four Engines, Two Engines or Mix |
 | Fly With Your Partner | On or off |

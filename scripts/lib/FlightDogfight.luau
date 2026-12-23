@@ -39,7 +39,6 @@ local function say(J, d, who, text, gap)
 end
 
 -- Ground height, remembered on a coarse grid. Where the map isn't loaded it is taken to be as high as the airfield there.
-local order
 local function floor(d)
 	return function(x, y)
 		local k = math.floor(x / 60) * 100000 + math.floor(y / 60)
@@ -114,8 +113,10 @@ local function send_wings(J, d)
 	local P = d.me
 	for i, name in ipairs(names) do
 		local sd = i % 2 == 1 and 1 or -1
-		local back, out = 420 + i * 60, sd * (70 + i * 30)
-		send(J, d, { side = "friend", key = "wing" .. i, name = name, models = lazer(), x = P.x - P.dx * back + P.dy * out, y = P.y - P.dy * back - P.dx * out, z = P.z + 25 + i * 8,
+		local back, out = 200 + i * 35, sd * (60 + i * 30)
+		d.probes = 3
+		local over = floor(d)(P.x - P.dx * back, P.y - P.dy * back) + 130 -- clear of the trees behind the runway
+		send(J, d, { side = "friend", key = "wing" .. i, name = name, models = lazer(), x = P.x - P.dx * back + P.dy * out, y = P.y - P.dy * back - P.dx * out, z = math.max(P.z + 25, over) + i * 8,
 			h = math.atan2(-P.dx, P.dy), skill = name == J.wing_mate and 0.75 or 0.6, out = sd * (38 + math.floor((i - 1) / 2) * 34), back = 42 + math.floor((i - 1) / 2) * 34, up = 5 })
 	end
 	d.wings = #names
@@ -149,17 +150,12 @@ function S.frame(J, dt)
 	if dt <= 0 then return end
 	for _, f in ipairs(d.jets) do
 		if (f.state == "in" or f.state == "off") and W.valid(f.v) then
-			local x, y, z = W.pos(f.v)
-			if x then
-				local a = f.a
-				if not f.carry then a.x, a.y, a.z = x, y, z end
+			local a = f.a
+			do
 				local pitch, roll, h, vx, vy, vz = Ace.fly(a, dt)
 				f.path = f.path + a.speed * dt
-				if f.carry then
-					-- the game holds this one still: carried along instead
-					a.x, a.y, a.z = a.x + vx * dt, a.y + vy * dt, a.z + vz * dt
-					W.place(f.v, a.x, a.y, a.z)
-				end
+				a.x, a.y, a.z = a.x + vx * dt, a.y + vy * dt, a.z + vz * dt
+				W.place(f.v, a.x, a.y, a.z)
 				W.fly(f.v, pitch, roll, h, vx, vy, vz)
 			end
 		end
@@ -263,10 +259,10 @@ local function lock(J, d, dt)
 	if best then d.lock = math.min(1, d.lock + dt / LOCK) else d.lock = 0 end
 	d.reload = d.missiles < MISSILES and d.reload + dt or 0
 	if d.reload > RELOAD then d.missiles, d.reload = d.missiles + 1, 0 end
-	J.arm(best ~= nil and d.lock >= 1 and d.missiles > 0 and d.cool <= 0, function() S.fire(J, d) end, best ~= nil and best.n < 450)
+	J.arm(best ~= nil and d.lock >= 1 and d.missiles > 0 and d.cool <= 0, function() S.fire(J, d) end, J.weapon == "gun" or J.weapon == nil and best ~= nil and best.n < 450)
 	-- Your own cannon: explosive shells you can see, and a little help. Close to the middle of your sight counts as on it.
 	d.gun = (d.gun or 0) - dt
-	if d.gun <= 0 and J.firing() then
+	if d.gun <= 0 and J.weapon ~= "missile" and J.firing() then
 		d.gun = 0.3
 		local x, y, z = W.pos(J.ac)
 		if x then
@@ -448,19 +444,6 @@ local function mind(J, d, f, dt)
 	Ace.think(a, target, after, around, w, step, J.rnd)
 end
 
--- Far from you the game doesn't fly a jet by the speed it is given here: it moves it along at whatever speed its own pilot
--- was told, seen in the game at 95 and at 250 m/s. So the pilot is always told the same speed and direction.
-order = function(f, dt)
-	local a = f.a
-	f.wait = (f.wait or 0) - dt
-	if f.wait > 0 or not W.valid(f.p) then return end
-	local t = f.told
-	if t and f.wait > -4 and math.abs(t.speed - a.speed) < math.max(1.5, a.speed * 0.02) and t.x * a.dx + t.y * a.dy + t.z * a.dz > 0.97 then return end
-	f.told, f.wait = { speed = a.speed, x = a.dx, y = a.dy, z = a.dz }, 0.3
-	local go = f.heli and W.fly_heli or W.fly_plane
-	go(f.p, f.v, a.x + a.dx * 4000, a.y + a.dy * 4000, math.max(a.z + a.dz * 4000, 60), a.speed)
-end
-
 local function jet_tick(J, d, f, dt)
 	f.t = f.t + dt
 	if f.state == "seating" then
@@ -473,9 +456,13 @@ local function jet_tick(J, d, f, dt)
 		W.engine(f.v, true)
 		W.gear_up(f.v)
 		f.make()
-		f.heli = W.is_heli(f.v)
-		if f.heli then W.rotors(f.v) end
-		order(f, 0)
+		-- One order, for the engine and the controls. Asked again and again, the game's pilot starts from a standstill every
+		-- time, and far from you it would go by his speed and not by this one: so S.frame puts every jet where it belongs.
+		local a = f.a
+		if W.is_heli(f.v) then
+			W.rotors(f.v)
+			W.fly_heli(f.p, f.v, a.x + a.dx * 9000, a.y + a.dy * 9000, a.z, a.cruise)
+		else W.fly_plane(f.p, f.v, a.x + a.dx * 9000, a.y + a.dy * 9000, a.z, a.cruise) end
 		W.shove(f.v, f.a.speed)
 		W.lockable(f.v)
 		f.state, f.t = "in", 0
@@ -485,7 +472,7 @@ local function jet_tick(J, d, f, dt)
 	end
 	if f.state == "off" then
 		-- done: up and away, and gone once out of sight
-		if f.t > 14 or not W.valid(f.v) then remove(f) else order(f, dt) end
+		if f.t > 14 or not W.valid(f.v) then remove(f) end
 		return
 	end
 	if f.state ~= "in" then return end
@@ -507,15 +494,14 @@ local function jet_tick(J, d, f, dt)
 		if f.t > 4 then
 			s[5] = f.path - s[5]
 			local h = W.heading(f.v) or 0
-			local went = math.sqrt((f.a.x - s[1]) ^ 2 + (f.a.y - s[2]) ^ 2 + (f.a.z - s[3]) ^ 2)
-			if went < s[5] * 0.15 and s[5] > 60 then f.carry = true end
-			vise.log(("flight_deck: %s moved %.0f m of %.0f, told %.0f m/s, does %.0f m/s, nose off %.0f, you %.0f m/s%s"):format(f.key, went, s[5], f.a.speed, W.speed(f.v) or -1,
-				math.abs(math.deg((h - math.atan2(-f.a.dx, f.a.dy) + math.pi) % (2 * math.pi) - math.pi)), d.me.speed, f.carry and ", carried from now on" or ""))
+			local x, y, z = W.pos(f.v)
+			local h = W.heading(f.v) or 0
+			vise.log(("flight_deck: %s flew %.0f m at %.0f m/s, %.1f m from where it belongs, nose off %.0f, you %.0f m/s"):format(f.key, s[5], f.a.speed,
+				x and math.sqrt((f.a.x - x) ^ 2 + (f.a.y - y) ^ 2 + (f.a.z - z) ^ 2) or -1, math.abs(math.deg((h - math.atan2(-f.a.dx, f.a.dy) + math.pi) % (2 * math.pi) - math.pi)), d.me.speed))
 			s[5] = nil
 		end
 	end
 	mind(J, d, f, dt)
-	order(f, dt)
 	if f.side ~= "guest" then guns(J, d, f, dt) end
 end
 
@@ -550,7 +536,8 @@ function S.tick(J, dt, fight)
 	d.foes = d.foes or d.tail and escort_foes(J, d.tail) or my_foes
 	d.hit = math.max(0, (d.hit or 0) - dt)
 	d.air = T.air and (T.agl or 0) > 70 and d.air + dt or 0
-	if not d.wings and d.air > 4 then send_wings(J, d) end
+	-- your wing joins while you are still on the runway, and is overhead by the time you are up
+	if not d.wings and (T.speed or 0) > 38 and J.leg.t ~= "land" then send_wings(J, d) end
 	for _, f in ipairs(d.jets) do
 		jet_tick(J, d, f, dt)
 		if J.dog ~= d then return nil end
@@ -678,7 +665,7 @@ function S.radar(J)
 			mate = f.state == "in" and f.name .. (f.at and " is in the fight" or " is with you") or (f.state == "coming" or f.state == "seating") and f.name .. " is on the way" or f.state == "down" and f.name .. " bailed out" or nil
 		end
 	end
-	local g = { sky = true, dots = dots, me = d.me, lock = d.lock, missiles = d.missiles, target = d.target ~= nil, shot = d.shot == true, tailed = not d.inbound and d.tailed or nil, tail = d.tail, mate = mate, alert = d.inbound and "Missile! Turn hard" or d.fuel and d.fuel < BINGO + 0.08 and not d.tailed and "Fuel is getting low" or nil }
+	local g = { sky = true, dots = dots, me = d.me, lock = d.lock, missiles = d.missiles, weapon = J.weapon, target = d.target ~= nil, shot = d.shot == true, tailed = not d.inbound and d.tailed or nil, tail = d.tail, mate = mate, alert = d.inbound and "Missile! Turn hard" or d.fuel and d.fuel < BINGO + 0.08 and not d.tailed and "Fuel is getting low" or nil }
 	local f = d.nearest
 	if f and f.state == "in" then
 		local n = Ace.see(d.me, f.a)

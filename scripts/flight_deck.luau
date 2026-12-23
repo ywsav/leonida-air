@@ -1,6 +1,6 @@
 --!nonstrict
 -- Copyright (c) 2026 ywsav. All rights reserved. Not open source, do not reuse or re-upload: see LICENSE.txt.
--- Leonida Air 0.10.1: a pilot career for GTA VI story mode (VISE 0.9.x, build 1.0.2.1).
+-- Leonida Air 0.10.2: a pilot career for GTA VI story mode (VISE 0.9.x, build 1.0.2.1).
 -- Page Up opens the menu (RB + D-pad Left on a pad). Hold Y (or D-pad Right) for the action on screen.
 local MENU_KEY, MENU_PAD = "PAGEUP", { "RB", "DPAD_LEFT" }
 local ACTION_KEY, ACTION_PAD = "Y", "DPAD_RIGHT"

@@ -1,21 +1,22 @@
 <p align="center"><img src="docs/img/banner.jpg" alt="Leonida Air: a fan-made pilot career for story mode" width="100%"></p>
 
 <p align="center">
-  <b>Eleven kinds of flying work, a career to build, and a uniform to do it in.</b><br>
-  Fly passengers, VIPs, freight and storm sensors around Leonida, on your own or with Jason and Lucia side by side.
+  <b>Dogfights over Leonida, and a whole flying career around them.</b><br>
+  Take a fighter up in Sky Dominion, hunt convoys in Seek and Destroy, or fly jumbos, VIPs, freight and medevac. On your own, or with Jason and Lucia side by side.
 </p>
 
 <p align="center"><sub>A free, unofficial fan mod for single-player story mode in GTA VI. Not affiliated with or endorsed by Rockstar Games or Take-Two Interactive.</sub></p>
 
 <p align="center">
-  <img alt="Version 0.10.1" src="https://img.shields.io/badge/version-0.10.1-FF2D92?style=for-the-badge&labelColor=1E0A33">
+  <img alt="Version 0.10.2" src="https://img.shields.io/badge/version-0.10.2-FF2D92?style=for-the-badge&labelColor=1E0A33">
   <img alt="Status: pre-release" src="https://img.shields.io/badge/status-pre--release-FF8552?style=for-the-badge&labelColor=1E0A33">
   <img alt="Needs VISE 0.9.5 or later" src="https://img.shields.io/badge/VISE-0.9.5%2B-4169E1?style=for-the-badge&labelColor=1E0A33">
   <img alt="All rights reserved" src="https://img.shields.io/badge/licence-all_rights_reserved-8E2BC4?style=for-the-badge&labelColor=1E0A33">
 </p>
 
 <p align="center">
-  <a href="#the-economy"><b>Economy</b></a> &nbsp;·&nbsp;
+  <a href="#sky-dominion"><b>Dogfights</b></a> &nbsp;·&nbsp;
+  <a href="#what-pays-best"><b>What pays best</b></a> &nbsp;·&nbsp;
   <a href="#install"><b>Install</b></a> &nbsp;·&nbsp;
   <a href="#your-first-flight"><b>First flight</b></a> &nbsp;·&nbsp;
   <a href="docs/GUIDE.md"><b>Full guide</b></a> &nbsp;·&nbsp;
@@ -24,7 +25,33 @@
 </p>
 
 > [!WARNING]
-> **Pre-release.** Cargo, private charter, VIP helicopter, airline, storm recon, sky tour, air cargo escort and boat escort contracts have been flown from start to payday in the game. Medevac was flown too, and what went wrong there has been fixed but not flown to the end again. The landing guide, runway parking, bonuses, gun boats, crew gunner, front-door boarding and travel pay are new in 0.8.7 and 0.8.8 and have only been simulated. **Sky Dominion (dogfights, 0.9.0) and Seek and Destroy (ground targets, 0.10.0) have only been simulated too.** Passenger trips and road convoys have only been tested in a simulator so far. Keep a save you can go back to.
+> **Pre-release.** Dogfights, Seek and Destroy, medevac, cargo, private charter, VIP helicopter, airline, storm recon, sky tour, air cargo escort and boat escort have all been flown in the game. Passenger trips and road convoys have only been tested in a simulator so far, and so have the newest changes in the [changelog](CHANGELOG.md). Keep a save you can go back to.
+
+## Sky Dominion
+
+**Real dogfights, in story mode.** You take off in a fighter, meet the enemy in the air, win the fight and land again to get paid. The other pilots chase you, lead their shots, break when you get behind them, and make mistakes.
+
+| Mission | What happens |
+| --- | --- |
+| **Lone Wolf** | Five bandits in three waves, and nobody but you |
+| **Wingmen** | You and two others against six |
+| **Five on Five** | Exactly that. The biggest fight, and the best paid |
+| **Hijack** | Shoot down the fighters around a hijacked airliner, then bring it in. Don't hit the airliner |
+| **Base Defense** | Jets and helicopters are strafing an airfield. Get them off it |
+| **Clear Skies** | Bandits are harassing an airliner. Draw them off |
+
+- **Lock and fire.** Missiles fly, trail smoke and can be dodged. Your cannon fires explosive shells.
+- **You see the damage.** Hits throw sparks, hurt jets smoke and then burn. Yours too.
+- **You're not alone.** Wingmen join you on takeoff, and Jason or Lucia brings a jet of their own.
+- **A voice on the radio** calls the kills, the missiles and which way to break.
+- **Land, refuel, go back up.** Low on fuel in a long fight, everybody breaks off. Rearm and finish it, or take your share and go home.
+- **Easy, Normal or Ace.** Ace pilots pay 20% more.
+
+**Seek and Destroy** is the same firepower against the ground: weapon convoys, drug shipments and strongholds, from a jet or an armed helicopter. Park a missile in the right place and the vehicles set each other off.
+
+How to fight, and how to stay alive: [the guide](docs/GUIDE.md#sky-dominion).
+
+## And nine more ways to fly
 
 <img src="docs/img/departures.png" alt="Departures board listing nine contracts: Commercial Airline, VIP Helicopter, Private Jet Charter, Military Escort, Cargo and Smuggling, Medevac, Storm Recon, Sky Tour and Fly as a Passenger" width="100%">
 
@@ -64,7 +91,7 @@
 </tr>
 <tr>
 <td align="center"><sub>A charter out of Wild Hog</sub></td>
-<td align="center"><sub>Tight roofs now pay a bonus</sub></td>
+<td align="center"><sub>Tight roofs pay a bonus</sub></td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/img/shots/11-medevac-storm.jpg" alt="A helicopter flying toward Hornback Farm under a storm, with the casualty's location marked"></td>
@@ -150,49 +177,78 @@ The simulator counts zero game calls while you're not flying. Real FPS hasn't be
 </tr>
 </table>
 
-## The economy
+## What pays best
 
-Skilled flying is worth your time, and no job makes you rich overnight. Pay follows how long a job takes and how well you fly it.
+<a name="the-economy"></a>
 
-| Leonida Air job | Flawless payout | Flawless, per hour |
+Good flying pays well, and the hard jobs pay best. Extremely good work on a dogfight, a ground attack or a big medevac brings in more than $10,000 at a time.
+
+| Rank | Job | Excellent flight | Per hour in the air | Planned time |
+| --- | --- | --- | --- | --- |
+| 1 | **Sky Dominion** | **$12,100** | **$83,000** | 9 min |
+| 2 | **Seek and Destroy** | **$12,600** | **$82,000** | 9 min |
+| 3 | Medevac | $9,900 | $78,000 | 8 min |
+| 4 | Military Escort | $6,700 | $70,000 | 6 min |
+| 5 | Storm Recon | $13,500 | $62,000 | 13 min |
+| 6 | VIP Helicopter | $3,900 | $60,000 | 4 min |
+| 7 | Private Jet Charter | $4,300 | $60,000 | 4 min |
+| 8 | Cargo & Smuggling | $5,500 | $59,000 | 6 min |
+| 9 | Commercial Airline | $4,600 | $58,000 | 5 min |
+| 10 | Sky Tour | $10,500 | $48,000 | 13 min |
+
+**The contracts to look for:**
+
+| Rank | Contract | Excellent flight | Per hour in the air |
+| --- | --- | --- | --- |
+| 1 | Medevac with three casualties | $12,700 | $98,000 |
+| 2 | Sky Dominion: Five on Five | $15,100 | $97,000 |
+| 3 | Seek and Destroy: Stronghold | $13,500 | $94,000 |
+| 4 | Sky Dominion: Hijack | $13,100 | $91,000 |
+| 5 | Low run with the riskiest load | $8,800 | $89,000 |
+| 6 | Escorting military hardware | $8,600 | $88,000 |
+
+**Biggest single payday:** Seek and Destroy with two or three targets, $16,400 on average and up to about $23,000.
+
+*Worked out from the mod's own prices and planned flight times, not timed in the game: rank 1, Normal pay, a five-star flight, no repeats. Your fights may take longer, and the drive is not counted. Average flying earns a little over half as much, and careless flying about $5,000 to $15,000 an hour.*
+
+### What moves the price
+
+No two contracts pay the same. The contract page lists every extra before you accept.
+
+| What | Extra |
+| --- | --- |
+| Five-star flight | +25% |
+| Four-star flight | +10% |
+| Rain, fog, thunderstorm, hurricane | +5%, +10%, +20%, +35% |
+| Each casualty after the first | +25% |
+| Ace pilots in a dogfight | +20% |
+| Long flight, long haul | +6%, +12% |
+| Short notice, or nobody else wants it | +15% or +30%, now and then |
+| Career rank | +1% each, up to 29% |
+| Same kind of job again | 5% less, then 10%, then 15% |
+
+**The load counts too:**
+
+| Job | Safest load, per hour | Riskiest load, per hour |
 | --- | --- | --- |
-| Military Escort | $3,200 | $41,000 |
-| Commercial Airline | $2,145 | $36,000 |
-| Storm Recon | $5,550 | $35,000 |
-| Medevac | $2,870 | $34,000 |
-| VIP Helicopter | $1,710 | $34,000 |
-| Private Jet Charter | $1,845 | $32,000 |
-| Cargo & Smuggling | $1,945 | $31,000 |
-| Sky Tour | $5,440 | $26,000 |
+| Freight | citrus, $42,000 | gallery paintings, $72,000 |
+| Low runs | untaxed cigarettes, $50,000 | the top of the list, $89,000 |
+| Escort | hurricane relief, $56,000 | military hardware, $88,000 |
+| Medevac | stable patient, $60,000 | critical patient, $100,000 |
 
-*Sky Dominion and Seek and Destroy pay the most for each minute, but haven't been timed yet.*
+**The drive is paid.** Travel pay covers the way to your aircraft: about $1,940 for 5 km, up to $3,600.
 
-*Simulated, rank 1, typical job, Normal pay, no back-to-back repeats. Landing and event bonuses come on top. These are not timed in-game runs. Careless flying earns about $6,000 to $10,000 an hour; a flawless rank 30 pilot makes about $52,000 on a typical escort.*
-
-**The drive is paid too.** This map is big, so every job adds travel pay for the way to your aircraft: about $1,290 for 5 km, up to $2,400. It isn't in the figures above. The contract list shows it before you accept.
-
-**Short runways pay extra.** Land a plane where the runway is short for it and you get $800 more, or $1,600 where it is very short, as long as you don't slam it down.
-
-**The load sets the price.** The same table by what is aboard:
-
-| Job | Safest load | Riskiest load |
-| --- | --- | --- |
-| Freight | citrus, $22,000 an hour | gallery paintings, $33,000 |
-| Low runs | untaxed cigarettes, $26,000 | the top of the list, $43,000 |
-| Escort | hurricane relief, $34,000 | military hardware, $46,000 |
-| Medevac | stable patient, $28,000 | critical patient, $40,000 |
-
-Riskier means faster radar and more police on a low run, more attackers on an escort, and less time on a medevac.
+**Tight landings pay.** A short runway adds $1,200, a very short one $2,400. A rooftop adds $750, a tight one $1,500.
 
 ### Pick your pay
 
-**Settings > Pay** has three presets. The table above is Normal.
+**Settings > Pay** has three presets. The tables above are Normal.
 
-| Preset | Flawless, rank 1, per hour | Flawless, rank 30, best job |
+| Preset | Rank 1, per hour | Rank 30, Five on Five |
 | --- | --- | --- |
-| Low (25% less) | about $20,000 to $31,000 | about $39,000 |
-| **Normal** | about $26,000 to $41,000 | about $52,000 |
-| High (25% more) | about $33,000 to $51,000 | about $65,000 |
+| Low (25% less) | about $36,000 to $63,000 | $14,600 a fight |
+| **Normal** | about $48,000 to $83,000 | $19,500 a fight |
+| High (25% more) | about $60,000 to $104,000 | $24,300 a fight |
 
 Ticket prices don't change with the preset.
 
@@ -208,10 +264,10 @@ Ticket prices don't change with the preset.
 | Hunting | about $8,000 an hour | [MMOGAH][m] |
 | Phone tip events (random) | about $10,000 an hour | [MMOGAH][m] |
 | Car fence orders | about $12,000 to $20,000 an hour | [MMOGAH][m] |
-| **Leonida Air, flawless, rank 1** | **about $26,000 to $41,000 an hour** | simulator |
 | Pilot Pete's drops | $10,000 to $20,000 a run (run time not given) | [Red Bull][r] |
+| **Leonida Air, excellent flying, rank 1** | **about $48,000 to $83,000 an hour in the air** | the mod's own prices |
 
-Other figures are third-party estimates, checked 21 December 2026, and were not measured by this project. In short: flawless flying pays more than most side activities, while the game's biggest scores pay far more.
+Other figures are third-party estimates, checked 21 December 2026, and were not measured by this project. In short: Leonida Air pays more than most side activities. If that is too much for your save, choose Low.
 
 [m]: https://www.mmogah.com/news/gta6/gta-6-8-best-side-jobs-to-make-money
 [r]: https://www.redbull.com/us-en/gta-6-make-money-fast-single-player-guide

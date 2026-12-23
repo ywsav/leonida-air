@@ -94,6 +94,7 @@ function W.arm(v, armed, kit)
 	call("VEHICLE::_APPLY_VEHICLE_PRESET_BY_HASH", "h,u32->", v, armed.kits[(kit or 0) % #armed.kits + 1])
 	return true
 end
+function W.preset(v, hash) call("VEHICLE::_APPLY_VEHICLE_PRESET_BY_HASH", "h,u32->", v, hash) end
 function W.has_weapons(v) return call("VEHICLE::DOES_VEHICLE_HAVE_WEAPONS", "h->b", v) == true end
 -- Puts somebody at the controls. The game shows a seat change a frame or more later, so never check it on the spot:
 -- step this until it says true (in control) or false (it did not work).
@@ -279,6 +280,7 @@ function W.show(h)
 	call("ENTITY::SET_ENTITY_ALPHA", "h,i32,b->", h, 255, false)
 end
 function W.fade(h, alpha) call("ENTITY::SET_ENTITY_ALPHA", "h,i32,b->", h, alpha, false) end
+function W.conceal(h) call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", h, false) end
 local function reveal_tick(dt)
 	for i = #reveal, 1, -1 do
 		local r = reveal[i]
@@ -789,6 +791,15 @@ function W.enter(ped, v, i, pace) call("TASK::TASK_ENTER_VEHICLE", "h,h,i32,i32,
 -- The game's own injured walk, drunk walk and wounds.
 function W.limp(ped, amount) call("PED::_FAKE_SET_PED_LOCO_INJURED", "h,b,f32->", ped, true, amount) end
 function W.stagger(ped, amount) call("PED::_SET_PED_DRUNKNESS", "h,b,f32->", ped, true, amount) end
+-- Where somebody sits in an aircraft: metres out from its middle, plus a little for facing sideways.
+function W.outside(ped, v)
+	local x, y = W.pos(ped)
+	local vx, vy = W.pos(v)
+	if not x or not vx then return nil end
+	local h = W.heading(v)
+	return math.abs((x - vx) * math.cos(h) + (y - vy) * math.sin(h)) + 0.3 * math.abs(math.sin(W.heading(ped) - h))
+end
+function W.bloody(ped) return call("PED::_IS_BLOODY", "h->b", ped) == true end
 function W.wound(ped, pack, amount) call("PED::APPLY_PED_DAMAGE_PACK", "h,u32,f32,f32->", ped, pack, amount, 1.0) end
 function W.leave(ped, v) call("TASK::TASK_LEAVE_VEHICLE", "h,h,i32,h,u64,i32->", ped, v, 0, NONE, 0, 0) end
 function W.wander(ped) call("TASK::TASK_WANDER_STANDARD", "h,f32,i32->", ped, 10, 10) end
@@ -858,6 +869,20 @@ function W.firing()
 		end
 	end
 	return false
+end
+-- What the pilot has selected on the aircraft: "gun", "missile", or nil when the game doesn't say.
+local ARMS = { [0x5AAE9333] = "gun", [0x750A50D2] = "missile", [0x4E585B87] = "missile", [0xCEA17E4B] = "missile", [0xB6579B91] = "missile", [0x153CA05F] = "missile" }
+local held
+function W.weapon(ped)
+	if not ped then return nil end
+	buffer.fill(sx, 0, 0)
+	if call("WEAPON::GET_CURRENT_PED_VEHICLE_WEAPON", "h,buf->b", ped, sx) ~= true then return nil end
+	local h = buffer.readu32(sx, 0)
+	if h ~= held then
+		held = h
+		vise.log(string.format("flight_deck: aircraft weapon 0x%08X, %s", h, ARMS[h] or "not known"))
+	end
+	return ARMS[h]
 end
 -- While the mod waits for D-pad Right, the character wheel stays shut. For one frame.
 local WHEEL = { 0x972F8D1E, 0x970EED9E, 0xF72F6DE8 }
@@ -957,6 +982,7 @@ function W.weather(w, secs)
 	touched = true
 	call("MISC::SET_WIND_SPEED", "f32->", w.wind)
 end
+local function pin() call("MISC::SET_WEATHER_TYPE", "u32,b,b,b,f32,b,b->", sky.hash, true, true, false, 0, false, false) end
 -- The game can move on to weather of its own on a long flight. Looks every few seconds and puts the contract's back.
 function W.hold_weather(dt, z)
 	if not touched or not sky then return end
@@ -967,8 +993,13 @@ function W.hold_weather(dt, z)
 	if sky.sure == nil then
 		sky.sure = is_ours(now) -- only trust the reading when it knew the weather we asked for
 		vise.log(string.format("flight_deck: weather %s, reads 0x%08X%s", sky.key, now or 0, sky.sure and "" or ", not what was asked"))
+		-- it has arrived: now it stays, instead of being the next one in the game's own rotation
+		if sky.sure then pin() end
+	elseif sky.loose and is_ours(now) then
+		sky.loose = nil
+		pin()
 	elseif sky.sure and now and not is_ours(now) and sky.fixes < 8 then
-		sky.fixes, sky.wait = sky.fixes + 1, 16
+		sky.fixes, sky.wait, sky.loose = sky.fixes + 1, 16, true
 		vise.log(string.format("flight_deck: weather became 0x%08X at %.0f m, %s put back", now, z or 0, sky.key))
 		call("MISC::SET_WEATHER_TYPE", "u32,b,b,b,f32,b,b->", sky.hash, false, true, true, 10, false, false)
 	end

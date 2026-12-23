@@ -224,10 +224,10 @@ local function lock(J, d, dt)
 	d.reload = d.missiles < MISSILES and d.reload + dt or 0
 	if d.reload > RELOAD then d.missiles, d.reload = d.missiles + 1, 0 end
 	d.cool = math.max(0, d.cool - dt)
-	J.arm(best ~= nil and d.lock >= 1 and d.missiles > 0 and d.cool <= 0, function() S.fire(J, d) end, best ~= nil and best.n < 400)
+	J.arm(best ~= nil and d.lock >= 1 and d.missiles > 0 and d.cool <= 0, function() S.fire(J, d) end, J.weapon == "gun" or J.weapon == nil and best ~= nil and best.n < 400)
 	-- your own cannon: explosive shells you can see, with a little help
 	d.gun = (d.gun or 0) - dt
-	if d.gun <= 0 and J.firing() then
+	if d.gun <= 0 and J.weapon ~= "missile" and J.firing() then
 		d.gun = 0.3
 		local x, y, z = W.pos(J.ac)
 		if x then
@@ -431,7 +431,7 @@ function S.radar(J)
 	local dots = {}
 	for _, c in ipairs(d.cars) do if c.state == "in" then table.insert(dots, { x = c.x, y = c.y, side = c.armed and "guest" or "foe", mark = c == d.target }) end end
 	if #dots == 0 then return nil end
-	local g = { sky = true, word = "Target", dots = dots, me = d.me, lock = d.lock, missiles = d.missiles, target = d.target ~= nil, shot = d.shot == true, alert = d.sam and "Missile! Turn or get low" or nil }
+	local g = { sky = true, word = "Target", dots = dots, me = d.me, lock = d.lock, missiles = d.missiles, weapon = J.weapon, target = d.target ~= nil, shot = d.shot == true, alert = d.sam and "Missile! Turn or get low" or nil }
 	local c = d.nearest
 	if c then
 		local ahead = (c.x - d.me.x) * d.me.dx + (c.y - d.me.y) * d.me.dy

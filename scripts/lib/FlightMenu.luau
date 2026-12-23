@@ -72,6 +72,8 @@ return function(UI, J, H, host)
 			local how = freight and Goods.RISK[c.load.risk] or c.client and (c.load.wants == "fast" and "In a hurry" or "Likes it smooth")
 			if how then table.insert(rows, row(freight and "Risk" or "Mood", how)) end
 		end
+		if c.patient then table.insert(rows, row("Casualties", tostring(c.casualties or 1))) end
+		for _, e in ipairs(c.extras or {}) do table.insert(rows, row(e[1], "+" .. math.floor(e[2] * 100 + 0.5) .. "%")) end
 		if c.sky then
 			local s, n = D.find(D.sky, c.sky), 0
 			for _, w in ipairs(s.waves) do n = n + w[1] end
@@ -111,6 +113,7 @@ return function(UI, J, H, host)
 		local rows = {}
 		for i, c in ipairs(list) do
 			local title, price = brief_name(c.title), cash(c)
+			if #title + #price > ROOM then title = string.gsub(title, "^(%d) hurt at ", "%1 at ") end
 			if #title + #price > ROOM then title = string.match(title, "^%a+ %a+ (.+)$") or title end
 			table.insert(rows, UI.action(title, function() show(c, x, y) end, { badge = price }))
 			local sky = D.weather[c.weather].label
@@ -225,6 +228,12 @@ return function(UI, J, H, host)
 			later(function()
 				local ok, why = J.refuel()
 				host.note(ok and "Tank is full." or why)
+			end)
+		end),
+		UI.action("Change Air Ambulance Look", function()
+			later(function()
+				local _, text = J.next_look()
+				host.note(text)
 			end)
 		end),
 		UI.info("Jumbos need a fresh lineup", "On foot"),

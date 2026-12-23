@@ -24,6 +24,7 @@ return function(host)
 	--       unblip(key), store (table), save(), rnd(), settings (table)
 	local J = { phase = "idle", T = {}, black = 0, dark = 0 }
 	local store, set, rnd = host.store, host.settings, host.rnd
+	J.host = host
 	W.known = D.obstacles
 	local LIFT = { [34] = 5.5, [14] = 1.9, [13] = 1.9 }
 
@@ -70,7 +71,7 @@ return function(host)
 			J.steady = 0
 			return
 		end
-		if set.missiles == "auto" then
+		if set.missiles == "auto" and not (near and J.weapon == "gun") then
 			J.steady = (J.steady or 0) + 0.1
 			if J.steady > 0.45 then J.steady = 0 fn() end
 			return
@@ -329,6 +330,7 @@ return function(host)
 		Boarding.settle(J)
 		local dl = J.deadline
 		if dl and J.clock <= (dl.at or c.budget * dl.f) then J.bonus(dl.label, dl.points) end
+		s.aces = c.sky and J.enemy_level() == "ace" or nil
 		local streak = store.last_mode == c.mode and (store.streak or 0) + 1 or 0
 		s.travel = J.from and c.mode ~= "passenger" and R.travel(d2(J.from.x, J.from.y, c.start.x, c.start.y)) or 0
 		local r = R.settle(c, s, set.pay, R.rank(store.xp or 0), streak)
@@ -406,6 +408,7 @@ return function(host)
 				J.met = nil
 			end)) do table.insert(J.pending, q) end
 		end
+		if leg.act == "deboard" then for _, g in ipairs(J.guests) do Scenes.still_hurt(g) end end
 		-- The hospital sends somebody out to meet the patient.
 		J.nurse = nil
 		local client = J.c.client
@@ -422,7 +425,7 @@ return function(host)
 					W.guest(p)
 					J.nurse = p
 					table.insert(J.guests, { ped = p })
-					if role == "emt" then J.say("Paramedic", "We've got him from here. Good flying.")
+					if role == "emt" then J.say("Paramedic", (J.c.casualties or 1) > 1 and "We've got them from here. Good flying." or "We've got him from here. Good flying.")
 					elseif role == "ground" then W.approach(p, J.ac, math.max(2.5, J.def.size * 0.4), 1.4) end
 				end))
 			end
@@ -808,7 +811,7 @@ return function(host)
 	-- everybody goes first, then ones never tried.
 	local function hashes(keys)
 		local out = {}
-		local need = J.c.pax > 0 and J.c.pax < 9 and J.c.pax + (set.crew and 1 or 0) or 0
+		local need = J.c.pax > 0 and J.c.pax < 9 and J.c.pax + (set.crew and 1 or 0) or J.c.patient and (J.c.casualties or 1) + 1 + (set.crew and 1 or 0) or 0
 		if need > 0 then
 			local rank, order = {}, {}
 			for i, k in ipairs(keys) do
@@ -957,6 +960,24 @@ return function(host)
 		vise.log("flight_deck: using the pilot's own " .. def.label)
 		return true
 	end
+	-- What it is called on screen: an ambulance while it works as one.
+	local function called(def)
+		if J.c and J.c.patient then for k, name in pairs(D.rescue) do if D.aircraft[k] == def then return name end end end
+		return def.label
+	end
+	-- The next of the looks the game has for the helicopter you sit in. The one you leave on stays for medevac.
+	function J.next_look()
+		local me = W.player()
+		local v = me and W.vehicle_of(me)
+		if not W.valid(v) or W.model(v) ~= D.aircraft.polmav.hash then return false, "Sit in an air ambulance or a Police Maverick first." end
+		local looks = D.looks_of.polmav
+		J.look_i = (J.look_i or 0) % #looks + 1
+		W.preset(v, looks[J.look_i])
+		store.medlook = looks[J.look_i]
+		host.save()
+		vise.log(string.format("flight_deck: helicopter look %d, 0x%08X", J.look_i, looks[J.look_i]))
+		return true, "Look " .. J.look_i .. " of " .. #looks .. ". The one you stop at stays for medevac."
+	end
 	local function got_aircraft(h, def)
 		J.ac, J.def, J.spawning = h, def, false
 		for k, a in pairs(D.aircraft) do
@@ -972,7 +993,7 @@ return function(host)
 		host.blip_entity("ac", h, "goal")
 		host.unblip("goal")
 		go("board")
-		host.objective("Your **" .. def.label .. "** is ready. Get in.")
+		host.objective("Your **" .. called(def) .. "** is ready. Get in.")
 		if not (J.roof and J.roof.trying) and not J.moved then Party.begin(J) end
 	end
 
@@ -994,6 +1015,7 @@ return function(host)
 				J.fail("The game would not bring an aircraft (" .. tostring(why) .. ").", true)
 				return
 			end
+			if c.patient and store.medlook and W.model(h) == D.aircraft.polmav.hash then W.preset(h, store.medlook) end
 			J.settle = { down = W.set_down(h, spot.z), armed = (c.mode == "escort" or c.mode == "strike") and W.arm(h, D.armed, math.floor(rnd() * 7)) }
 			if saved_key then
 				store.stands = store.stands or {}
@@ -1731,10 +1753,10 @@ return function(host)
 		local ax, ay, az = W.pos(J.ac)
 		if not x or not ax then return end
 		J.dist = d2(x, y, ax, ay)
-		J.mark(ax, ay, az + 4, J.def.label)
-		J.line = "Get in the " .. J.def.label
+		J.mark(ax, ay, az + 4, called(J.def))
+		J.line = "Get in the " .. called(J.def)
 		if J.settle then
-			J.line = "Your " .. J.def.label .. " is being set down"
+			J.line = "Your " .. called(J.def) .. " is being set down"
 			no_ask()
 			return
 		end
@@ -1791,7 +1813,12 @@ return function(host)
 		W.pump(dt)
 		Crowd.tick(J, dt)
 		if J.dog and J.phase == "fly" then Dog.frame(J, dt) end
-		if J.dog or J.strike then Fx.frame(W.game_time(dt)) end
+		if J.dog or J.strike then
+			Fx.frame(W.game_time(dt))
+			-- what the pilot has selected decides what the fire button does
+			J.weapon_look = (J.weapon_look or 0) - dt
+			if J.weapon_look <= 0 then J.weapon_look, J.weapon = 0.15, W.weapon(W.player()) end
+		end
 		if J.action and (J.phase == "fly" or J.phase == "ride" or J.phase == "service") then W.no_wheel() end
 		if J.phase == "fly" or J.phase == "ride" then W.hold_weather(dt, J.T.z) end
 		if J.phase == "idle" then return end

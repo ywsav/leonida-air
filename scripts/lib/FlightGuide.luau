@@ -47,8 +47,8 @@ function G.short(field, def)
 	if not field or not def or def.kind ~= "plane" then return nil end
 	local len = G.longest(field)
 	if len == 0 then return nil end
-	if len <= def.run * 1.3 then return "Very short runway", 1600 end
-	if len <= def.run * 1.9 then return "Short runway", 800 end
+	if len <= def.run * 1.3 then return "Very short runway", 2400 end
+	if len <= def.run * 1.9 then return "Short runway", 1200 end
 	return nil
 end
 
@@ -127,7 +127,7 @@ end
 function G.roof(leg, def)
 	if def.kind ~= "heli" or leg.t ~= "land" or (leg.r or 0) >= 60 then return nil end
 	for _, r in ipairs(D.roofs) do
-		if math.abs(r.x - leg.x) < 5 and math.abs(r.y - leg.y) < 5 then return "Rooftop landing", 500, "Tight rooftop landing", 1000 end
+		if math.abs(r.x - leg.x) < 5 and math.abs(r.y - leg.y) < 5 then return "Rooftop landing", 750, "Tight rooftop landing", 1500 end
 	end
 	return nil
 end

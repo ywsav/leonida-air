@@ -63,7 +63,7 @@ local function manifest(J, d, me)
 	local h = W.heading(v)
 	local rx, ry = math.cos(h), math.sin(h)
 	local seats = {}
-	for i = 0, math.min(W.seats(v), 5) - 1 do
+	for i = 0, math.min(W.seats(v), c.patient and 8 or 5) - 1 do
 		if W.seat_free(v, i) then table.insert(seats, i) end
 	end
 	if J.ride then
@@ -79,7 +79,7 @@ local function manifest(J, d, me)
 	local job = c.low and "low" or c.mode
 	J.last_scene = J.last_scene or {}
 	local key = d.pickup and "pickup" or job
-	local scene = Scenes.pick({ job = job, pickup = d.pickup, pax = c.pax, story = d.story and d.story.s.id, last = J.last_scene[key], family = c.client and c.client.family }, J.rnd)
+	local scene = Scenes.pick({ job = job, pickup = d.pickup, hurt = c.casualties, pax = c.pax, story = d.story and d.story.s.id, last = J.last_scene[key], family = c.client and c.client.family }, J.rnd)
 	if scene then
 		J.last_scene[key] = scene.id
 		vise.log("flight_deck: scene " .. scene.id)
@@ -105,7 +105,7 @@ function A.begin(J, after, pickup)
 	J.departure, J.phase, J.t, J.marker, J.flash = d, "load", 0, nil, nil
 	local dest = c.legs[(J.leg_i or 0) + 1] or c.legs[1]
 	local load = c.load and not pickup and c.load.label or c.low and "Unmarked freight" or c.mode == "cargo" and "Freight" or
-		c.patient and (pickup and "One patient" or "Medical response") or
+		c.patient and (pickup and (c.casualties == 1 and "One patient" or (c.casualties or 1) .. " patients") or "Medical response") or
 		c.sky and "Sky Dominion" or c.strike and c.strike.targets .. (c.strike.targets == 1 and " target" or " targets") or c.escort and ("Escort / " .. c.escort) or c.mode == "storm" and "Sensor package" or (c.pax .. " passengers")
 	d.brief = { "From  " .. (pickup and J.leg.name or c.start.name), "To  " .. (dest.dest or dest).name,
 		D.weather[c.weather].label .. ", wind " .. math.floor(D.weather[c.weather].wind * 1.94 + 0.5) .. " kt",
@@ -116,6 +116,13 @@ function A.begin(J, after, pickup)
 	if not J.ride and not pickup then Boarding.plan(d, c.mode, J.rnd, J.level(), J.last_story) end
 	d.offer_skip()
 	if c.load and c.load.line and not pickup then J.say(c.low and "Fixer" or c.mode == "escort" and "Command" or c.patient and "Dispatch" or "Loadmaster", c.load.line) end
+	-- anything that isn't an ambulance has a reason to be here
+	if c.patient and not pickup and J.def then
+		local key
+		for k, a in pairs(D.aircraft) do if a == J.def then key = k end end
+		if key == "cargobob" then J.say("Dispatch", (c.casualties or 1) >= 3 and "Too many for one air ambulance, so the Guard is lending us something bigger." or "Both air ambulances are out. The Guard is lending us theirs.")
+		elseif key ~= "polmav" then J.say("Dispatch", "Both air ambulances are out on calls. You're cleared to use this one. The medic brings the gear.") end
+	end
 end
 
 local function seated(p, v, seat, force)
@@ -142,6 +149,7 @@ local function board(J, d, me, force, dt)
 	return ready
 end
 local function checks(J, d)
+	local c = J.c
 	clear(d)
 	for _, g in ipairs(d.people) do
 		if g.ped then
@@ -152,7 +160,9 @@ local function checks(J, d)
 					W.show(g.ped)
 					W.calm(g.ped)
 					W.keep(g.ped)
-					table.insert(J.guests, { ped = g.ped, seat = g.seat, hurt = g.hurt or g.dizzy })
+					table.insert(J.guests, { ped = g.ped, seat = g.seat, hurt = g.hurt or g.dizzy, dizzy = g.dizzy, blood = g.blood })
+				Scenes.still_hurt(g)
+				if c.patient then vise.log(string.format("flight_deck: %s in seat %d%s", g.role, g.seat, g.blood and (W.bloody(g.ped) and ", bleeding" or ", no blood on them") or "")) end
 				end
 			elseif not g.rider and W.valid(g.ped) then
 				W.wander(g.ped)
@@ -219,6 +229,7 @@ function A.tick(J, dt, me)
 	if d.todo and #d.todo > 0 and not d.skip then Scenes.arrive(J, d) end
 	if d.step ~= "brief" and not boarded then Scenes.speak(J, d, dt) end
 	if d.step == "brief" then
+		if not Scenes.learn(J, d, dt) then return end
 		if not d.skip and d.t < (d.fast and 1.2 or 3.5) then return end
 		if not d.skip or J.ride or J.party then
 			if not manifest(J, d, me) then J.fail("No safe boarding position.", true) return end
@@ -246,6 +257,12 @@ function A.tick(J, dt, me)
 			if d.forced < 0.7 then return end
 		end
 		if not force and (not ready or d.t < d.plan[2]) then return end
+		-- a big airliner holds the door for whoever is on the way
+		if not d.skip and Crowd.waiting(d.t) then
+			if not d.held_door then d.held_door, d.extra = true, (d.extra or 0) + Crowd.PATIENCE + 14 end
+			J.line = "Waiting for the last passengers"
+			return
+		end
 		if J.ride and not W.sitting(me, v) then
 			d.seatRetry = (d.seatRetry or 0) + 1
 			if d.seatRetry > 4 then J.fail("Could not confirm your seat.", true) end

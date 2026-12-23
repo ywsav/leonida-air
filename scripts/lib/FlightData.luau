@@ -5,7 +5,7 @@
 -- `sure = false` marks a place those lists call unconfirmed.
 local D = {}
 
-D.VERSION = "0.10.1"
+D.VERSION = "0.10.2"
 
 -- size: footprint radius in metres kept clear around the aircraft. run: metres of clear strip it wants ahead.
 -- speed: cruise m/s used for time budgets and AI pilots.
@@ -45,6 +45,12 @@ D.units = {
 
 -- A plain Buzzard is the unarmed civilian one. These kits make it the military version (joaat of "buzzard_military_preset0" to 6).
 D.armed = { model = "0x964E35F77D2E6F77", kits = { 0x063B3046, 0xD7E55393, 0xE9B1F72C, 0x6D4AFE64, 0x4010A3F0, 0x109AC505, 0x2395EAFB } } -- vise-validate: model-hash
+
+-- The looks the game itself has for the Police Maverick. Which one is the ambulance isn't written down anywhere, so the
+-- pilot can go through them and keep one.
+D.looks_of = { polmav = { 0xEEC56AEB, 0x78E2871E, 0xFE2FBD2C, 0x6C9538C4, 0x3F2F2C27, 0x1C273A58, 0x54AE2B65, 0x22DBC7C1, 0x91367D67, 0x5582EBC7 } } -- vise-validate: model-hash
+-- What a helicopter is called while it does an ambulance's work.
+D.rescue = { polmav = "Air Ambulance", cargobob = "Rescue Cargobob" }
 
 -- Helicopters the mod never brings itself but accepts when you fly in with one or find it on the roof.
 D.other_helis = {
@@ -171,7 +177,7 @@ D.modes = {
 	{ id = "sky", name = "Sky Dominion / Dogfight", desc = "Dogfights in a fighter jet: alone, with wingmen, or five against five." },
 	{ id = "strike", name = "Seek and Destroy", desc = "Hunt convoys, shipments and stash spots from a jet or a helicopter. One good hit can set off the lot." },
 	{ id = "cargo", name = "Cargo & Smuggling", desc = "Honest freight, or a low run under the radar for a lot more." },
-	{ id = "medevac", name = "Medevac", desc = "Reach the casualty, then the hospital, fast and smooth." },
+	{ id = "medevac", name = "Medevac", desc = "Reach the casualties, one or a few, then the hospital, fast and smooth." },
 	{ id = "storm", name = "Storm Recon", desc = "Fly instruments through a storm front, one sensor point at a time." },
 	{ id = "tour", name = "Sky Tour", desc = "Show tourists the sights. Slow, low and level." },
 	{ id = "passenger", name = "Fly as a Passenger", desc = "Buy a ticket, sit back, and get off at another airport." },
@@ -180,18 +186,18 @@ D.modes = {
 -- Sky Dominion. waves: { how many, skill 0 to 1, how many of them are helicopters }. wings: who flies with you.
 -- post: they came for the airfield below. guest: an airliner in the middle of it; taken: by hijackers.
 D.sky = {
-	{ id = "wolf", name = "Lone Wolf", worth = 1, secs = 210, waves = { { 2, 0.35 }, { 2, 0.45 }, { 1, 0.75 } },
+	{ id = "wolf", name = "Lone Wolf", worth = 1.2, secs = 210, waves = { { 2, 0.35 }, { 2, 0.45 }, { 1, 0.75 } },
 		brief = "Two bandits on patrol. You're alone up there. Get behind them.", won = "Sky's clear. That was all you. Come home." },
-	{ id = "wing", name = "Wingmen", worth = 1.1, secs = 200, wings = 2, waves = { { 3, 0.4 }, { 3, 0.55 } },
+	{ id = "wing", name = "Wingmen", worth = 1.25, secs = 200, wings = 2, waves = { { 3, 0.4 }, { 3, 0.55 } },
 		brief = "Bandits ahead. Your wingmen will pick their own. Good hunting.", won = "That's the last of them. Bring your wing home." },
-	{ id = "five", name = "Five on Five", worth = 1.3, secs = 260, wings = 4, waves = { { 5, 0.5 } },
+	{ id = "five", name = "Five on Five", worth = 1.6, secs = 260, wings = 4, waves = { { 5, 0.5 } },
 		brief = "Five of them, five of you. Whoever owns the sky goes home.", won = "The sky is ours. Outstanding work." },
-	{ id = "hijack", name = "Hijack", worth = 1.25, secs = 220, wings = 1, taken = true, guest = "Airliner", waves = { { 2, 0.45 }, { 2, 0.6 } },
+	{ id = "hijack", name = "Hijack", worth = 1.5, secs = 220, wings = 1, taken = true, guest = "Airliner", waves = { { 2, 0.45 }, { 2, 0.6 } },
 		brief = "Hijackers have an airliner, with fighters guarding it. Take the fighters. Do not hit the airliner!",
 		won = "They're giving up. The airliner will follow our tanker in.", lost = "The airliner was shot down." },
-	{ id = "base", name = "Base Defense", worth = 1.2, secs = 230, wings = 1, post = true, waves = { { 3, 0.35, 2 }, { 3, 0.5, 1 } },
+	{ id = "base", name = "Base Defense", worth = 1.4, secs = 230, wings = 1, post = true, waves = { { 3, 0.35, 2 }, { 3, 0.5, 1 } },
 		brief = "They're strafing the field. Jets and helicopters. Get them off it!", won = "They're gone. The base owes you one.", lost = "The airfield took too much damage." },
-	{ id = "clear", name = "Clear Skies", worth = 1.15, secs = 200, wings = 1, guest = "Airliner", waves = { { 2, 0.4 }, { 2, 0.5 } },
+	{ id = "clear", name = "Clear Skies", worth = 1.3, secs = 200, wings = 1, guest = "Airliner", waves = { { 2, 0.4 }, { 2, 0.5 } },
 		brief = "Bandits are harassing an airliner. Draw them off and take them down.", won = "The airliner is safe. They'll be talking about you on board.", lost = "The airliner was shot down." },
 }
 

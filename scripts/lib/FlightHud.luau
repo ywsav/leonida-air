@@ -188,7 +188,7 @@ return function(UI, set)
 			elseif g.clock then say = (g.word or "Bandit") .. " at " .. g.clock .. " o'clock" end
 			text(say, tx, y + 7, 22, c, nil, tw, true)
 			if g.n then text(H.dist(g.n) .. (not g.up and "" or g.up > 60 and ", above you" or g.up < -60 and ", below you" or ", level"), tx, y + 34, 18, DIM, nil, tw) end
-			if not g.tail then text("Missiles " .. g.missiles, tx, y + 57, 18, g.missiles > 0 and DIM or RED, nil, tw) end
+			if not g.tail then text((g.weapon == "gun" and "Cannon   Missiles " or "Missiles ") .. g.missiles, tx, y + 57, 18, g.missiles > 0 and DIM or RED, nil, tw) end
 			if g.alert then text(g.alert, tx, y + 80, 18, RED, nil, tw) end
 			if g.mate and not g.alert and not g.tailed then text(g.mate, tx, y + 80, 18, GREEN, nil, tw) end
 			if g.tailed then text("On your tail! Break " .. g.tailed.side, tx, y + 80, 18, RED, nil, tw) end

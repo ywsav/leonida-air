@@ -21,7 +21,14 @@ local SCENES = {
 	{ id = "friend", pickup = true, wait = "A friend is helping him over", say = { "Bystander", "That's my brother. Please, get him to a doctor!" }, mate = "We'll take care of him. Back up from the rotors.",
 		{ role = "tourist", rider = true, dist = 9, hurt = 0.9, blood = 3 }, { role = "tourist", with = 1, dist = 10 } },
 	{ id = "proud", pickup = true, wait = "He insists on walking", say = { "Patient", "I'm fine, I can walk. ...Okay. Maybe not that fine." }, mate = "Tough guy. Sit down before you fall down.",
-		{ role = "tourist", rider = true, dist = 12, hurt = 0.4, blood = 2 }, { role = "emt", dist = 17, pace = 2, delay = 2 } },
+		{ role = "tourist", rider = true, dist = 12, hurt = 0.55, blood = 2 }, { role = "emt", dist = 17, pace = 2, delay = 2 } },
+	-- more than one of them
+	{ id = "pair", pickup = true, hurt = 2, wait = "Two coming over. Hold still", say = { "Medic", "Two of them! This one can walk, watch the other." }, mate = "We got room. Get them both in.",
+		{ role = "tourist", rider = true, dist = 7, hurt = 0.7, blood = 1 }, { role = "emt", with = 1, dist = 8 }, { role = "tourist", rider = true, dist = 10, dizzy = 0.5, blood = 2, delay = 0.8 } },
+	{ id = "couple_hurt", pickup = true, hurt = 2, wait = "They won't leave each other", say = { "Patient", "Take her first! Please, take her first!" }, mate = "Nobody's staying behind. Both of you, in.",
+		{ role = "tourist", rider = true, dist = 8, hurt = 0.9, blood = 1 }, { role = "tourist", rider = true, with = 1, dist = 9, hurt = 0.4, blood = 3 }, { role = "emt", dist = 13, pace = 2 } },
+	{ id = "triage", pickup = true, hurt = 3, wait = "Three to load. Worst one first", say = { "Medic", "Three of them! Worst one first, then the walkers!" }, mate = "Okay, okay. Make room back there.",
+		{ role = "tourist", rider = true, dist = 7, hurt = 1, blood = 1 }, { role = "emt", with = 1, dist = 8, pace = 1.2 }, { role = "tourist", rider = true, dist = 9, hurt = 0.5, blood = 2, delay = 0.7 }, { role = "tourist", rider = true, dist = 11, dizzy = 0.4, blood = 3, delay = 1.4 } },
 	-- the medical team going out
 	{ id = "scramble", jobs = { medevac = true }, wait = "Medic running to you", say = { "Medic", "Go, go! I'm right behind you!" },
 		{ role = "emt", rider = true, dist = 13, pace = 2.4 } },
@@ -79,6 +86,7 @@ function S.pick(o, rnd)
 	local pool, spare = {}, nil
 	for _, s in ipairs(SCENES) do
 		local fits = o.pickup and s.pickup or not o.pickup and s.jobs and s.jobs[o.job]
+		if fits and o.pickup and (s.hurt or 1) ~= (o.hurt or 1) then fits = false end
 		if fits and (s.family or false) == (o.family or false) and (s.pax or 0) <= (o.pax or 0) then
 			if s.story then
 				if s.story == o.story then return s end
@@ -138,11 +146,105 @@ function S.place(v, size, dist, side, lane, big)
 	return nil
 end
 
-local BLOOD = { 0x34299488, 0xECDB5427, 0xD7D636E5 }
+-- The five the game counts as blood, and one of mud. Worn on top of each other, so the worst cases look it.
+local BLOOD, MUD = { 0x34299488, 0xECDB5427, 0xD7D636E5, 0x2222B503, 0xFA2CAD42 }, 0xBD2F3424
+function S.layers(g)
+	local bad = math.max(g.hurt or 0, g.dizzy or 0)
+	return bad >= 0.8 and 5 or bad >= 0.5 and 4 or 3
+end
+local function bleed(g)
+	for i = 0, S.layers(g) - 1 do W.wound(g.ped, BLOOD[(g.blood - 1 + i) % #BLOOD + 1], 1) end
+	if g.blood ~= 3 then W.wound(g.ped, MUD, 1) end
+end
+-- Rain and time wash blood off, so anyone who lost it on the way gets it back.
+function S.still_hurt(g)
+	if g.blood and W.valid(g.ped) and not W.bloody(g.ped) then bleed(g) end
+end
 local function effects(g)
 	if g.hurt then W.limp(g.ped, g.hurt) end
 	if g.dizzy then W.stagger(g.ped, g.dizzy) end
-	if g.blood then W.wound(g.ped, BLOOD[g.blood] or BLOOD[1], 1) end
+	if g.blood then bleed(g) end
+end
+
+-- Which seats of a rescue helicopter are the open ones on the edge? The game doesn't say, and the same helicopter comes
+-- in versions with 5 and 7 seats. So the first time each version is used, somebody unseen tries every seat while the
+-- briefing is on screen, and how far out they end up is remembered.
+local function layout(def, v)
+	for k, a in pairs(D.aircraft) do if a == def then return k .. ":" .. W.seats(v), k end end
+end
+local function known(J, v)
+	local key = layout(J.def, v)
+	local t = J.host.store.edges
+	return key and t and t[key]
+end
+function S.learn(J, d, dt)
+	local v, L = d.v, d.learn
+	if not L then
+		if not J.c.patient or J.ride or d.skip or J.def.kind ~= "heli" or known(J, v) then return true end
+		local x, y, z = W.pos(v)
+		if not x then return true end
+		L = { key = layout(J.def, v), t = 0, wait = 0, seats = {}, got = {} }
+		d.learn = L
+		for i = W.seats(v) - 1, 0, -1 do if W.seat_free(v, i) then table.insert(L.seats, i) end end
+		local q = W.spawn("ped", D.people.emt, x, y, z + 1, W.heading(v), function(p)
+			if not p then L.over = true return end
+			if J.departure ~= d or L.over then W.delete(p, "ped") return end
+			W.guest(p)
+			W.conceal(p)
+			L.ped = p
+		end)
+		q.hidden = true
+		table.insert(d.requests, q)
+	end
+	if L.over then return true end
+	L.t = L.t + dt
+	local function stop()
+		L.over = true
+		if L.ped then W.delete(L.ped, "ped") L.ped = nil end
+		return true
+	end
+	if d.skip or L.t > 7 then return stop() end
+	if not L.ped then return false end
+	if not W.valid(L.ped) then L.ped = nil return stop() end
+	L.wait = L.wait - dt
+	if L.wait > 0 then return false end
+	if L.seat and W.sitting(L.ped, v) then L.got["s" .. L.seat] = W.outside(L.ped, v) end
+	L.seat = table.remove(L.seats)
+	if L.seat then
+		W.seat(L.ped, v, L.seat)
+		L.wait = 0.2
+		return false
+	end
+	local low, high, text = 99, 0, ""
+	for i = 0, W.seats(v) - 1 do
+		local far = L.got["s" .. i]
+		if far then
+			low, high = math.min(low, far), math.max(high, far)
+			text = text .. string.format(" %d:%.2f", i, far)
+		end
+	end
+	vise.log("flight_deck: seats of " .. L.key .. ", metres from the middle:" .. text)
+	-- all the same means the game gives the aircraft's own position for them, which says nothing
+	if high - low > 0.15 then
+		J.host.store.edges = J.host.store.edges or {}
+		J.host.store.edges[L.key] = L.got
+		J.host.save()
+	end
+	return stop()
+end
+-- Takes a seat off the list for somebody. The medic rides at the open door, whoever is hurt goes inside, and nobody
+-- hurt sits up front while there is another seat in the cabin.
+function S.choose(J, d, medic, seats)
+	if not J.c.patient or J.def.kind ~= "heli" then return table.remove(seats, 1) end
+	local got, _, key = known(J, d.v), layout(J.def, d.v)
+	local n = W.seats(d.v)
+	local best, score
+	for at, i in ipairs(seats) do
+		local far = got and got["s" .. i] or key == "polmav" and i >= math.max(1, n - 2) and 1.1 or 0.4 + i * 0.01
+		local s = i == 0 and (medic and -1 or far + 0.45) or medic and far or far
+		if not best or medic and s > score or not medic and s < score then best, score = at, s end
+	end
+	return best and table.remove(seats, best)
 end
 
 -- d.people gets everyone who is coming; they appear one a step.
@@ -150,11 +252,11 @@ function S.cast(J, d, scene, seats, limit)
 	d.scene, d.todo, d.longest = scene, {}, 0
 	local taken = 0
 	for i, p in ipairs(scene) do
-		if #d.people < limit and (p.pax or 0) <= (J.c.pax or 0) and #seats >= (p.join or 0) then
+		if #d.people < limit and (p.pax or 0) <= (J.c.pax or 0) and #seats >= (p.join and p.join + (J.c.casualties or 1) - 1 or 0) then
 			local g = { rider = p.rider, role = p.role, dist = J.def.big and math.min(p.dist, 9) or p.dist, pace = p.pace or 1, delay = p.delay or 0,
 				after = p.after, beside = p.with, hurt = p.hurt, dizzy = p.dizzy, blood = p.blood, side = p.side or 1, lane = (i - 2) * 1.7, n = i, t = 0, still = 0, tries = 0 }
 			if p.rider then
-				g.seat = table.remove(seats, 1)
+				g.seat = S.choose(J, d, p.role == "emt", seats)
 				taken = taken + 1
 				-- how long they may take before everyone still outside is helped in
 				local speed = (g.hurt or g.dizzy) and 0.9 or g.pace >= 2 and 3 or 1.3

@@ -79,16 +79,16 @@ end
 -- Pay and events by mode. rate is dollars per expected minute, so long jobs pay more
 -- and short hops can't be farmed.
 local TERMS = {
-	airline = { rate = 335, comfort = 1.0, events = { "chop", "medical", "birds", "gear", "hold", "unruly" }, n = 2 },
-	vip = { rate = 310, comfort = 1.0, events = { "chop", "plans", "birds" }, n = 1 },
-	charter = { rate = 310, comfort = 0.8, events = { "chop", "plans", "medical", "gear", "hold" }, n = 2 },
-	escort = { rate = 365, comfort = 0, events = {}, n = 0 },
-	sky = { rate = 390, comfort = 0, events = {}, n = 0 },
-	strike = { rate = 375, comfort = 0, events = {}, n = 0 },
-	cargo = { rate = 265, comfort = 0.2, events = { "chop", "birds" }, n = 1 },
-	medevac = { rate = 335, comfort = 0.6, events = { "chop" }, n = 1 },
-	storm = { rate = 320, comfort = 0, events = {}, n = 0 },
-	tour = { rate = 250, comfort = 1.0, events = { "birds", "chop" }, n = 1 },
+	airline = { rate = 520, comfort = 1.0, events = { "chop", "medical", "birds", "gear", "hold", "unruly" }, n = 2 },
+	vip = { rate = 480, comfort = 1.0, events = { "chop", "plans", "birds" }, n = 1 },
+	charter = { rate = 480, comfort = 0.8, events = { "chop", "plans", "medical", "gear", "hold" }, n = 2 },
+	escort = { rate = 565, comfort = 0, events = {}, n = 0 },
+	sky = { rate = 600, comfort = 0, events = {}, n = 0 },
+	strike = { rate = 580, comfort = 0, events = {}, n = 0 },
+	cargo = { rate = 430, comfort = 0.2, events = { "chop", "birds" }, n = 1 },
+	medevac = { rate = 540, comfort = 0.6, events = { "chop" }, n = 1 },
+	storm = { rate = 500, comfort = 0, events = {}, n = 0 },
+	tour = { rate = 400, comfort = 1.0, events = { "birds", "chop" }, n = 1 },
 	passenger = { rate = 0, comfort = 0, events = {}, n = 0 },
 }
 R.TERMS = TERMS
@@ -244,7 +244,7 @@ function R.contract(mode, x, y, rnd, opts)
 		if #c.legs == 0 then return nil end
 		local home = R.nearest(D.fields, px, py, 1, function(f) return Guide.longest(f) >= D.aircraft[c.aircraft[1]].run * 1.3 end)[1] or from
 		table.insert(c.legs, stop(home, "land", home.r, { act = "debrief" }))
-		c.strike = { shape = shape, kind = kind, targets = targets, cars = cars, aa = c.legs[1].spot.aa, secs = 35 * (#c.legs - 1) + 28 * targets, worth = shape == "area" and 1.2 or c.legs[1].spot.aa and 1.1 or 1 }
+		c.strike = { shape = shape, kind = kind, targets = targets, cars = cars, aa = c.legs[1].spot.aa, secs = 35 * (#c.legs - 1) + 28 * targets, worth = shape == "area" and 1.6 or c.legs[1].spot.aa and 1.4 or shape == "route" and 1.3 or 1.15 }
 		c.title = (shape == "area" and "Stronghold at " or shape == "route" and (#c.legs - 1) .. " targets from " or D.strike.name[kind] .. " at ") .. c.legs[1].name
 	elseif mode == "cargo" then
 		local from = R.pick(near, rnd)
@@ -262,13 +262,16 @@ function R.contract(mode, x, y, rnd, opts)
 		-- a hospital next door would be no flight at all
 		local hosp = R.nearest(D.hospitals, scene.x, scene.y, 1, function(h) return km(h, scene) > 1.2 end)[1]
 		c.start, c.start_kind = field, "field"
-		c.aircraft = { "polmav", "maverick", "swift" }
+		-- one hurt most of the time, sometimes two, and now and then more than the usual helicopter takes
+		local n = opts.casualties or (rnd() < 0.6 and 1 or rnd() < 0.62 and 2 or 3)
+		c.casualties = n
+		c.aircraft = n >= 3 and { "cargobob", "polmav", "maverick" } or { "polmav", "cargobob", "maverick" }
 		c.crew, c.patient = "tourist", true
 		c.legs = {
-			stop(scene, "land", 170, { act = "board", say = "Casualty is on the ground. Land close." }),
-			stop(hosp, "land", 130, { act = "deboard", say = "Patient aboard. Nearest hospital is " .. hosp.name .. "." }),
+			stop(scene, "land", 170, { act = "board", say = n == 1 and "Casualty is on the ground. Land close." or n .. " casualties on the ground. Land close." }),
+			stop(hosp, "land", 130, { act = "deboard", say = (n == 1 and "Patient" or "Patients") .. " aboard. Nearest hospital is " .. hosp.name .. "." }),
 		}
-		c.title = "Casualty at " .. scene.name
+		c.title = (n == 1 and "Casualty at " or n .. " hurt at ") .. scene.name
 		c.timed = true
 	elseif mode == "storm" then
 		if not field then return nil end
@@ -317,7 +320,10 @@ function R.contract(mode, x, y, rnd, opts)
 	-- What is aboard sets the rest of the price: value and danger, never a jackpot.
 	local worth = Goods.assign(c, rnd, opts.load)
 	if c.load and c.load.rush then c.budget = math.floor(c.budget * c.load.rush) end
-	local risk = (c.low and 1.2 or 1) * (s and s.worth or 1) * worth * ((c.weather == "storm" or c.weather == "hurricane") and 1.15 or 1)
+	c.extras = R.extras(c, rnd)
+	local more = 0
+	for _, e in ipairs(c.extras) do more = more + e[2] end
+	local risk = (c.low and 1.2 or 1) * (s and s.worth or 1) * worth * (1 + math.min(R.EXTRA, more))
 	c.pay = math.floor(t.rate * c.budget / 60 / (c.load and c.load.rush or 1) * risk / 10) * 10
 	return c
 end
@@ -330,6 +336,21 @@ function R.overtime(c, secs)
 	c.base = c.base or { pay = c.pay, budget = c.budget }
 	c.budget = c.budget + secs
 	c.pay = math.min(math.floor(c.base.pay * 1.6), math.floor((c.pay + c.base.pay / c.base.budget * secs) / 10) * 10)
+end
+
+-- What else makes this one harder than the next, each with its share on top. Shown on the contract before you accept.
+R.EXTRA = 0.6
+local SKY = { rain = 0.05, fog = 0.1, storm = 0.2, hurricane = 0.35 }
+function R.extras(c, rnd)
+	local out = {}
+	if c.ticket or c.mode == "passenger" then return out end
+	if SKY[c.weather] then table.insert(out, { D.weather[c.weather].label, SKY[c.weather] }) end
+	if c.casualties and c.casualties > 1 then table.insert(out, { c.casualties .. " casualties", 0.25 * (c.casualties - 1) }) end
+	if c.km > 14 then table.insert(out, { "Long haul", 0.12 }) elseif c.km > 9 then table.insert(out, { "Long flight", 0.06 }) end
+	local p = rnd()
+	if p < 0.08 then table.insert(out, { "Nobody else wants it", 0.3 })
+	elseif p < 0.28 then table.insert(out, { "Short notice", 0.15 }) end
+	return out
 end
 
 function R.offers(mode, x, y, rnd, n, opts)
@@ -373,19 +394,24 @@ R.BEST, R.WORST = 1.35, 0.25
 -- The most that event bonuses add, as a share of the contract.
 R.BONUS = 0.45
 -- Pay lost for flying the same kind of job back to back. streak: how many came just before.
-function R.repeat_cut(streak) return math.min(0.3, 0.1 * math.max(0, streak or 0)) end
+function R.repeat_cut(streak) return math.min(0.15, 0.05 * math.max(0, streak or 0)) end
 
 -- Final pay. s: comfort 0-100, health 0-1, time, landing multiplier, bonuses, heat (cargo), hull (escort) 0-1.
 -- mult is the Pay setting: 0.75 Low, 1 Normal, 1.25 High.
 -- The way to the aircraft is long on this map, and it is work too: paid by the straight distance from where the job was
 -- taken, at about 65 km/h on real roads. It pays less a minute than flying, so nobody is better off driving.
-R.TRAVEL, R.TRAVEL_MAX = 200, 12 -- dollars a minute, and the most minutes
+R.TRAVEL, R.TRAVEL_MAX = 300, 12 -- dollars a minute, and the most minutes
 function R.travel(dist)
 	if not dist or dist < 400 then return 0 end
 	return math.floor(math.min(R.TRAVEL_MAX, dist * 1.4 / 18 / 60) * R.TRAVEL / 10) * 10
 end
+-- Stars, 1 to 5.
+R.TOP, R.GOOD = 0.25, 0.1
+function R.quality(c, s)
+	local q = clamp((TERMS[c.mode].comfort > 0 and s.comfort / 100 or (s.hull or 1)) * 0.6 + (s.health or 1) * 0.2 + ((s.landing or 1) - 0.65) / 0.45 * 0.2, 0, 1)
+	return math.min(5, 1 + math.floor(q * 4 + 0.35))
+end
 function R.settle(c, s, mult, rank, streak)
-	local t = TERMS[c.mode]
 	local lines = { { "Contract", c.pay } }
 	local pay = c.pay
 	local function add(label, v)
@@ -410,7 +436,11 @@ function R.settle(c, s, mult, rank, streak)
 	if pay > top then add("Pay limit", top - pay) elseif pay < floor then add("Guaranteed pay", floor - pay) end
 	-- Bonuses come on top of that limit, or a good flight would make them worth nothing.
 	-- Points for what happened on the way: 1000 are a whole contract. Landings are plain dollars (flat).
-	local room = math.max(c.pay * R.BONUS, 600)
+	-- Extremely good work is worth extremely good money, and tougher enemies are worth more than easy ones.
+	local stars = R.quality(c, s)
+	if stars >= 5 then add("Outstanding work", c.pay * R.TOP) elseif stars == 4 then add("Great work", c.pay * R.GOOD) end
+	if s.aces then add("Ace pilots", c.pay * 0.2) end
+	local room = math.max(c.pay * R.BONUS, 900)
 	for _, b in ipairs(s.bonus or {}) do
 		if b.flat then add(b[1], b[2])
 		else
@@ -426,9 +456,7 @@ function R.settle(c, s, mult, rank, streak)
 	pay = math.floor(pay * math.min(1.25, mult or 1) / 5) * 5
 	if mult and mult ~= 1 then table.insert(lines, { mult > 1 and "High pay" or "Low pay", math.floor(pay - before + 0.5) }) end
 	local xp = math.floor(60 + c.km * 18 + clamp(s.comfort, 0, 100) * 0.6 + #(s.bonus or {}) * 25)
-	local q = clamp((t.comfort > 0 and s.comfort / 100 or (s.hull or 1)) * 0.6 + (s.health or 1) * 0.2 + ((s.landing or 1) - 0.65) / 0.45 * 0.2, 0, 1)
-	local stars = 1 + math.floor(q * 4 + 0.35)
-	return { pay = pay, xp = xp, stars = math.min(5, stars), lines = lines }
+	return { pay = pay, xp = xp, stars = stars, lines = lines }
 end
 
 -- When each event may fire: fractions of the leg, spread out.

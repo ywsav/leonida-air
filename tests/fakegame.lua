@@ -16,6 +16,7 @@ function G.reset(o)
   G.ents, G.logs, G.calls, G.keys, G.blips, G.fail, G.opts, G.says, G.notes = {}, {}, {}, {}, {}, {}, o or {}, {}, {}
   G.names={}
   G.fx, G.fire, G.fx_ready = {}, nil, nil
+  G.heard, G.talking = {}, nil
   G.events, G.walks, G.callsTotal, G.peakPeople, G.badSeat, G.stale = {}, {}, 0, 0, false, false
   G.cash, G.wanted, G.t = 5000, 0, 0
   G.maxw = G.opts.maxw or 6
@@ -98,7 +99,7 @@ N["VEHICLE::GET_VEHICLE_ENGINE_HEALTH"] = function(v) return E(v).eh end
 N["VEHICLE::SET_VEHICLE_ENGINE_HEALTH"] = function(v, f) assert(f >= 0 and f <= 1) E(v).eh = f end
 N["VEHICLE::GET_VEHICLE_BODY_HEALTH"] = function(v) return E(v).bh end
 N["ENTITY::IS_ENTITY_IN_AIR"] = function(v) local e = E(v) if e.perch and e.z < e.perch + 0.1 then return false end return e.z > G.top(e.x, e.y) + (G.opts.stiff and 1.05 or 2.5) and not (e.x > 2300 and e.z < 1.5) end
-N["ENTITY::SET_ENTITY_VELOCITY"] = function(v, x, y, z) local e = E(v) if G.opts.stiff and not e.seats[-1] then return end local top, sp = e.limit, math.sqrt(x * x + y * y + z * z) if top and sp > top then x, y, z = x / sp * top, y / sp * top, z / sp * top end e.vx, e.vy, e.vz, e.pushed = x, y, z, true end
+N["ENTITY::SET_ENTITY_VELOCITY"] = function(v, x, y, z) local e = E(v) if G.opts.stiff and not e.seats[-1] then return end local top, sp = e.limit, math.sqrt(x * x + y * y + z * z) if top and sp > 1 and e.turned and (e.x - G.pos().x) ^ 2 + (e.y - G.pos().y) ^ 2 > 250 ^ 2 then x, y, z = x / sp * top, y / sp * top, z / sp * top end e.vx, e.vy, e.vz, e.pushed = x, y, z, true end
 N["ENTITY::SET_ENTITY_AS_MISSION_ENTITY"] = function(h) E(h).mission = true end
 N["ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED"] = function(b) E(b.s).mission = false end
 local function del(b) local e = E(b.s) assert(e, "delete twice") if e.kind == "ped" then local o, k = veh_of(e.id) if o then o.seats[k] = nil end end assert(not G.mate or e ~= G.mate, "deleted the partner") for i, p in pairs(e.seats) do assert(p ~= G.me.id, "deleted the vehicle the player is in") assert(not G.mate or p ~= G.mate.id, "deleted the vehicle the partner is in") if E(p) then E(p).x, E(p).y, E(p).z = e.x, e.y, e.z end end G.ents[b.s] = nil end
@@ -140,7 +141,7 @@ N["HUD::_SET_NEW_WAYPOINT_AT_COORD"] = function(x, y) G.way = { x, y } end
 N["PED::SET_PED_KEEP_TASK"] = function() end
 local function fly(p, v, _, _, x, y, z, m, sp) E(v).limit = sp if G.opts.dumb_ai then return end E(v).goal = { x, y, z, sp } end
 -- as in the game: turning it this way stops it
-N["ENTITY::SET_ENTITY_ROTATION"] = function(v, p, r, h, o, b) assert(o == 2 and b == false and p == p and r == r and h == h and math.abs(p) < 1.6 and math.abs(r) < 3.2) local e = E(v) e.pitch, e.roll, e.h = math.deg(p), math.deg(r), h e.vx, e.vy, e.vz = 0, 0, 0 G.turned = (G.turned or 0) + 1 end
+N["ENTITY::SET_ENTITY_ROTATION"] = function(v, p, r, h, o, b) assert(o == 2 and b == false and p == p and r == r and h == h and math.abs(p) < 1.6 and math.abs(r) < 3.2) local e = E(v) e.pitch, e.roll, e.h = math.deg(p), math.deg(r), h e.vx, e.vy, e.vz = 0, 0, 0 G.turned = (G.turned or 0) + 1 e.turned = true end
 -- effects: every looped one has to be stopped again
 local fxid = 0
 local function fx_new() fxid = fxid + 1 G.fx[fxid] = true G.fx_made = (G.fx_made or 0) + 1 return fxid end
@@ -165,6 +166,7 @@ N["VEHICLE::SET_VEHICLE_ALLOW_HOMING_MISSLE_LOCKON"] = function(v, on) assert(on
 N["TASK::TASK_PLANE_MISSION"], N["TASK::TASK_HELI_MISSION"], N["TASK::TASK_BOAT_MISSION"] = fly, fly, fly
 N["TASK::TASK_VEHICLE_DRIVE_TO_COORD"] = function(p, v, x, y, z, sp) if G.opts.dumb_ai then return end E(v).goal = { x, y, z, sp } end
 N["WEAPON::_GIVE_WEAPON_COLLECTION_TO_PED"] = function(p) E(p).gun = true end
+N["FIRE::ADD_EXPLOSION"] = function(x, y, z, kind, size, loud, hidden, shake) assert(kind == 0 and size > 0 and size <= 0.6 and loud and not hidden and x == x and z == z) local p = G.pos() assert((x - p.x) ^ 2 + (y - p.y) ^ 2 + (z - p.z) ^ 2 > 2000, "shell went off at the player") G.shells = (G.shells or 0) + 1 end
 N["VEHICLE::EXPLODE_VEHICLE"] = function(v) local e = E(v) assert(not e.inv, "blew up the escort") e.dead, e.broken = true, true G.blown = (G.blown or 0) + 1 end
 N["TASK::TASK_HELI_CHASE"] = function(p, t) local v = veh_of(p) v.chase = t end
 N["TASK::TASK_COMBAT_PED"] = function(p, t) local v = veh_of(p) assert(v, "ordered to fight on foot") E(p).foe = t if v.seats[-1] == p then local tv = veh_of(t) v.chase = tv and tv.id or t end end
@@ -271,6 +273,8 @@ vise = {
   joaat = function(s) local h = 7 for i = 1, #s do h = (h * 31 + s:byte(i)) % 4294967296 end return h end,
   log = function(s) table.insert(G.logs, s) if G.verbose then print("   log: " .. s) end end,
   storage = { get = function(k) return G.storage[k] end, set = function(k, v) G.storage[k] = v return true end, remove = function(k) G.storage[k] = nil return true end },
+  audio = { play_at = function(path, x, y, z, o) if G.opts.mute then return nil end local f = assert(io.open("scripts/" .. path, "rb"), "no recording " .. path) f:close() assert(o.volume > 0 and o.volume <= 1) G.voice = (G.voice or 0) + 1 G.talking = { id = G.voice, till = G.t + 2, path = path } G.heard[#G.heard + 1] = path return G.voice end,
+    playing = function(id) return G.talking ~= nil and G.talking.id == id and G.t < G.talking.till end, stop = function(id) if G.talking and G.talking.id == id then G.talking = nil end return true end },
   input = { is_down = function(k) return G.keys[k] == true end, pad_connected = function() return false end, pad_is_down = function() return false end },
   on_tick = function(f) G.tick = f end,
   on_unload = function(f) G.unload = f end,

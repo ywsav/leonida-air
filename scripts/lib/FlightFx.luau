@@ -91,6 +91,21 @@ function Fx.burst(v, x, y, z, dx, dy, dz, tx, ty, tz, miss, rnd)
 	end
 end
 
+-- Where shells fired along a line come down, or nil when that is nowhere near.
+function Fx.lands(x, y, z, dx, dy, dz)
+	if dz > -0.04 then return nil end
+	for n = 120, 960, 105 do
+		local gx, gy, gz = x + dx * n, y + dy * n, z + dz * n
+		local g = W.ground(gx, gy, gz + 107 * -dz + 40) -- from above the last step, which was still in the air
+		if g and gz <= g + 2 then
+			-- back up to where the line meets the ground
+			local over = (g - gz) / -dz
+			return gx - dx * over, gy - dy * over, g
+		end
+	end
+	return nil
+end
+
 -- Missiles --------------------------------------------------------------------------
 -- o: x, y, z, dx, dy, dz, speed; aim() where the target is now, or nothing when it is gone; miss: it will be shaken off;
 -- shaken(): asked at the last moment, true when the target got away; near(): about to arrive; done(hit).
@@ -162,9 +177,8 @@ function Fx.frame(dt)
 	end
 end
 
--- Drawn on top of the picture: a glowing line for each round, a bright point for each missile. line(x1..y2, thick, color)
--- and dot(x, y, size, color) get places on the screen from 0 to 1.
-function Fx.draw(line, dot)
+-- Drawn on top of the picture: a glowing line for each round. line(x1, y1, x2, y2) gets places on the screen from 0 to 1.
+function Fx.draw(line)
 	for _, r in ipairs(rounds) do
 		if r.wait <= 0 then
 			local x1, y1 = W.on_screen(r.x, r.y, r.z)
@@ -173,10 +187,6 @@ function Fx.draw(line, dot)
 				if x2 then line(x1, y1, x2, y2) end
 			end
 		end
-	end
-	for _, o in ipairs(shots) do
-		local x, y = W.on_screen(o.x, o.y, o.z)
-		if x then dot(x, y) end
 	end
 end
 

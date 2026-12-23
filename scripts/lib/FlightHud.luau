@@ -126,7 +126,7 @@ return function(UI, set)
 			Draw.rect(cx, cy, W0 - 38, 30, { 255, 190, 92, 0.18 })
 			local f = math.min(1, (action.held or 0) / 0.6)
 			if f > 0 then Draw.rect(cx, cy, (W0 - 38) * f, 30, { 255, 190, 92, 0.55 }) end
-			text(action.own and action.label .. "   " .. H.fire or "Hold " .. H.key .. "   " .. action.label, cx + 10, cy + 4, 20, WHITE, nil, W0 - 60, true)
+			text(action.own and action.label .. "   " .. (action.near and H.fire_near or H.fire) or "Hold " .. H.key .. "   " .. action.label, cx + 10, cy + 4, 20, WHITE, nil, W0 - 60, true)
 			cy = cy + 40
 		end
 		if note then
@@ -181,7 +181,7 @@ return function(UI, set)
 			Draw.rect(cx - 1.5, cy - 5, 3, 11, WHITE)
 			Draw.rect(cx - 5, cy - 1, 10, 3, WHITE)
 			local say, c = "Look for them", WHITE
-			if g.tail then say = "Wingman with you"
+			if g.tail then say = g.mate or "Wingman with you"
 			elseif g.shot then say, c = "Missile away", AMBER
 			elseif g.target then
 				if g.lock >= 1 then say, c = g.missiles > 0 and "LOCKED" or "Locked, no missiles", GREEN else say, c = "Locking " .. math.floor(g.lock * 100) .. "%", AMBER end
@@ -190,6 +190,7 @@ return function(UI, set)
 			if g.n then text(H.dist(g.n) .. (not g.up and "" or g.up > 60 and ", above you" or g.up < -60 and ", below you" or ", level"), tx, y + 34, 18, DIM, nil, tw) end
 			if not g.tail then text("Missiles " .. g.missiles, tx, y + 57, 18, g.missiles > 0 and DIM or RED, nil, tw) end
 			if g.alert then text(g.alert, tx, y + 80, 18, RED, nil, tw) end
+			if g.mate and not g.alert and not g.tailed then text(g.mate, tx, y + 80, 18, GREEN, nil, tw) end
 			if g.tailed then text("On your tail! Break " .. g.tailed.side, tx, y + 80, 18, RED, nil, tw) end
 		elseif g.land then
 			local n = math.max(0.01, math.sqrt(g.fx ^ 2 + g.fy ^ 2))
@@ -282,7 +283,7 @@ return function(UI, set)
 	local label = UI.label(point, "", { distance = false, color = AMBER })
 	label:hide()
 
-	H.key, H.fire = "Y", "Y"
+	H.key, H.fire, H.fire_near = "Y", "Y", "Y"
 	-- One update a tick from the jobs.
 	function H.update(J, T)
 		view, telemetry, black, action = J.view(), T, J.black, J.action
@@ -328,12 +329,11 @@ return function(UI, set)
 	function H.has_result() return result ~= nil end
 
 	-- gunfire and missiles, drawn where they are in the world
-	local TRACE, HOT = { 255, 214, 120, 0.95 }, { 255, 244, 214, 1 }
+	local TRACE = { 255, 214, 120, 0.95 }
 	local function fight()
-		if #Fx.rounds == 0 and #Fx.shots == 0 or UI.busy() then return end
+		if #Fx.rounds == 0 or UI.busy() then return end
 		local w, h = UI.width(), UI.height()
-		Fx.draw(function(x1, y1, x2, y2) Draw.line(x1 * w, y1 * h, x2 * w, y2 * h, 2.5, TRACE) end,
-			function(x, y) Draw.rect(x * w - 3, y * h - 3, 6, 6, HOT) end)
+		Fx.draw(function(x1, y1, x2, y2) Draw.line(x1 * w, y1 * h, x2 * w, y2 * h, 2.5, TRACE) end)
 	end
 	UI.hud(function(dt)
 		if view and view.fly then fight() end

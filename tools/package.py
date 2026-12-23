@@ -36,7 +36,7 @@ Free, story mode only. Not affiliated with Rockstar Games or Take-Two Interactiv
 """
 out = ROOT / "dist" / f"Leonida-Air-{version}.zip"
 out.parent.mkdir(exist_ok=True)
-files = {p.relative_to(ROOT).as_posix(): p.read_bytes() for p in sorted((ROOT / "scripts").rglob("*")) if p.suffix in (".luau", ".png")}
+files = {p.relative_to(ROOT).as_posix(): p.read_bytes() for p in sorted((ROOT / "scripts").rglob("*")) if p.suffix in (".luau", ".png", ".opus")}
 files |= {"README.txt": readme.replace("\n", "\r\n").encode(), "LICENSE.txt": (ROOT / "LICENSE").read_bytes(), "THIRD_PARTY.txt": (ROOT / "THIRD_PARTY.md").read_bytes()}
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     for name, data in files.items():

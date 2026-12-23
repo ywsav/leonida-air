@@ -206,7 +206,7 @@ function R.contract(mode, x, y, rnd, opts)
 		c.sky, c.arena = s.id, { x = at.x, y = at.y, z = at.z, name = at.name }
 		c.aircraft = { "lazer" }
 		c.legs = {
-			{ t = "fly", name = at.name, x = at.x, y = at.y, z = at.z, r = 1500, min_agl = 110, say = "Head for " .. at.name .. ". Stay above " .. "the trees." },
+			{ t = "fly", name = at.name, x = at.x, y = at.y, z = at.z, r = 1500, min_agl = 110, say = "Head for " .. at.name .. ". Stay above the trees." },
 			{ t = "sky", name = s.name, x = at.x, y = at.y, z = at.z, r = 0 },
 		}
 		c.title = s.name .. (s.post and " at " or " near ") .. at.name

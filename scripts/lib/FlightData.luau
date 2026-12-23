@@ -5,7 +5,7 @@
 -- `sure = false` marks a place those lists call unconfirmed.
 local D = {}
 
-D.VERSION = "0.10.0"
+D.VERSION = "0.10.1"
 
 -- size: footprint radius in metres kept clear around the aircraft. run: metres of clear strip it wants ahead.
 -- speed: cruise m/s used for time budgets and AI pilots.
@@ -168,7 +168,7 @@ D.modes = {
 	{ id = "vip", name = "VIP Helicopter", desc = "Private pick-ups from rooftops across Vice City." },
 	{ id = "charter", name = "Private Jet Charter", desc = "Business jets, demanding clients, plans that change mid-air." },
 	{ id = "escort", name = "Military Escort", desc = "Keep a cargo plane, a boat or a road convoy alive until it gets there." },
-	{ id = "sky", name = "Sky Dominion", desc = "Dogfights in a fighter jet: alone, with wingmen, or five against five." },
+	{ id = "sky", name = "Sky Dominion / Dogfight", desc = "Dogfights in a fighter jet: alone, with wingmen, or five against five." },
 	{ id = "strike", name = "Seek and Destroy", desc = "Hunt convoys, shipments and stash spots from a jet or a helicopter. One good hit can set off the lot." },
 	{ id = "cargo", name = "Cargo & Smuggling", desc = "Honest freight, or a low run under the radar for a lot more." },
 	{ id = "medevac", name = "Medevac", desc = "Reach the casualty, then the hospital, fast and smooth." },

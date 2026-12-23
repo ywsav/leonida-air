@@ -39,6 +39,7 @@ local function say(J, d, who, text, gap)
 end
 
 -- Ground height, remembered on a coarse grid. Where the map isn't loaded it is taken to be as high as the airfield there.
+local order
 local function floor(d)
 	return function(x, y)
 		local k = math.floor(x / 60) * 100000 + math.floor(y / 60)
@@ -262,21 +263,25 @@ local function lock(J, d, dt)
 	if best then d.lock = math.min(1, d.lock + dt / LOCK) else d.lock = 0 end
 	d.reload = d.missiles < MISSILES and d.reload + dt or 0
 	if d.reload > RELOAD then d.missiles, d.reload = d.missiles + 1, 0 end
-	J.arm(best ~= nil and d.lock >= 1 and d.missiles > 0 and d.cool <= 0, function() S.fire(J, d) end)
-	-- Your own guns: rounds you can see, and a little help. Close to the middle of your sight counts as on it.
+	J.arm(best ~= nil and d.lock >= 1 and d.missiles > 0 and d.cool <= 0, function() S.fire(J, d) end, best ~= nil and best.n < 450)
+	-- Your own cannon: explosive shells you can see, and a little help. Close to the middle of your sight counts as on it.
 	d.gun = (d.gun or 0) - dt
 	if d.gun <= 0 and J.firing() then
-		d.gun = 0.4
+		d.gun = 0.3
 		local x, y, z = W.pos(J.ac)
 		if x then
-			local near = best and best.n < 850 and best.o < 0.2
+			local near = best and best.n < 900 and best.o < 0.2
 			local a = near and best.a or nil
 			Fx.burst(J.ac, x, y, z, P.dx, P.dy, P.dz, a and a.x + a.dx * a.speed * best.n / 900 or x + P.dx * 700, a and a.y + a.dy * a.speed * best.n / 900 or y + P.dy * 700,
 				a and a.z + a.dz * a.speed * best.n / 900 or z + P.dz * 700, near and 9 or 14, J.rnd)
-			if near and J.rnd() < 0.9 - best.o * 2.5 - best.n / 1700 then
-				best.hp = best.hp - 0.13
+			if near and J.rnd() < 0.9 - best.o * 2.5 - best.n / 1800 then
+				best.hp = best.hp - 0.24
 				Fx.hit(best.v, J.rnd() < 0.5 and 1 or -1)
+				if best.n > 60 then W.shell(a.x - a.dx * 4, a.y - a.dy * 4, a.z, 0.3) end
 				if best.hp <= 0 then down(J, d, best, "you") end
+			elseif not near then
+				local gx, gy, gz = Fx.lands(x, y, z, P.dx, P.dy, P.dz)
+				if gx and (gx - x) ^ 2 + (gy - y) ^ 2 > 3600 then W.shell(gx, gy, gz + 0.3, 0.5) end
 			end
 		end
 	end
@@ -443,6 +448,19 @@ local function mind(J, d, f, dt)
 	Ace.think(a, target, after, around, w, step, J.rnd)
 end
 
+-- Far from you the game doesn't fly a jet by the speed it is given here: it moves it along at whatever speed its own pilot
+-- was told, seen in the game at 95 and at 250 m/s. So the pilot is always told the same speed and direction.
+order = function(f, dt)
+	local a = f.a
+	f.wait = (f.wait or 0) - dt
+	if f.wait > 0 or not W.valid(f.p) then return end
+	local t = f.told
+	if t and f.wait > -4 and math.abs(t.speed - a.speed) < math.max(1.5, a.speed * 0.02) and t.x * a.dx + t.y * a.dy + t.z * a.dz > 0.97 then return end
+	f.told, f.wait = { speed = a.speed, x = a.dx, y = a.dy, z = a.dz }, 0.3
+	local go = f.heli and W.fly_heli or W.fly_plane
+	go(f.p, f.v, a.x + a.dx * 4000, a.y + a.dy * 4000, math.max(a.z + a.dz * 4000, 60), a.speed)
+end
+
 local function jet_tick(J, d, f, dt)
 	f.t = f.t + dt
 	if f.state == "seating" then
@@ -455,8 +473,9 @@ local function jet_tick(J, d, f, dt)
 		W.engine(f.v, true)
 		W.gear_up(f.v)
 		f.make()
-		-- its speed here is a limit the game keeps the jet to, so it has to be well above anything flown
-		W.busy_pilot(f.p, f.v, f.a.x + f.a.dx * 9000, f.a.y + f.a.dy * 9000, f.a.z, 260)
+		f.heli = W.is_heli(f.v)
+		if f.heli then W.rotors(f.v) end
+		order(f, 0)
 		W.shove(f.v, f.a.speed)
 		W.lockable(f.v)
 		f.state, f.t = "in", 0
@@ -466,7 +485,7 @@ local function jet_tick(J, d, f, dt)
 	end
 	if f.state == "off" then
 		-- done: up and away, and gone once out of sight
-		if f.t > 14 or not W.valid(f.v) then remove(f) end
+		if f.t > 14 or not W.valid(f.v) then remove(f) else order(f, dt) end
 		return
 	end
 	if f.state ~= "in" then return end
@@ -496,6 +515,7 @@ local function jet_tick(J, d, f, dt)
 		end
 	end
 	mind(J, d, f, dt)
+	order(f, dt)
 	if f.side ~= "guest" then guns(J, d, f, dt) end
 end
 
@@ -567,9 +587,9 @@ function S.tick(J, dt, fight)
 	d.look = (d.look or 0) - dt
 	if d.look <= 0 then
 		d.look = 2
-		local fuel = W.fuel(J.ac)
+		local fuel = J.uses_fuel() and W.fuel(J.ac) or nil
 		d.fuel = fuel
-		if (fuel and fuel < BINGO or d.fought > LONG) and foes > 0 and not d.inbound and d.hull > 0.01 then return S.break_off(J, d) end
+		if J.uses_fuel() and (fuel and fuel < BINGO or d.fought > LONG) and foes > 0 and not d.inbound and d.hull > 0.01 then return S.break_off(J, d) end
 	end
 	-- who is behind you
 	d.tailed = nil
@@ -581,6 +601,12 @@ function S.tick(J, dt, fight)
 				d.tailed = { m = m, side = side > 0 and "right" or "left" }
 			end
 		end
+	end
+	d.chased = d.tailed and (d.chased or 0) + dt or 0
+	d.called = math.max(0, (d.called or 0) - dt)
+	if d.chased > 0.7 and d.called <= 0 and not d.inbound then
+		d.called = 14
+		say(J, d, "Overlord", "Bandit behind you! Break " .. d.tailed.side .. "!")
 	end
 	if d.hull < 0.01 then
 		W.set_engine_health(J.ac, 0.55)
@@ -646,7 +672,13 @@ function S.radar(J)
 	end
 	for _, o in ipairs(d.tail and d.foes and d.foes(d) or {}) do table.insert(dots, { x = o.x, y = o.y, side = "foe" }) end
 	if #dots == 0 then return nil end
-	local g = { sky = true, dots = dots, me = d.me, lock = d.lock, missiles = d.missiles, target = d.target ~= nil, shot = d.shot == true, tailed = not d.inbound and d.tailed or nil, tail = d.tail, alert = d.inbound and "Missile! Turn hard" or d.fuel and d.fuel < BINGO + 0.08 and not d.tailed and "Fuel is getting low" or nil }
+	local mate
+	for _, f in ipairs(d.jets) do
+		if J.wing_mate and f.name == J.wing_mate then
+			mate = f.state == "in" and f.name .. (f.at and " is in the fight" or " is with you") or (f.state == "coming" or f.state == "seating") and f.name .. " is on the way" or f.state == "down" and f.name .. " bailed out" or nil
+		end
+	end
+	local g = { sky = true, dots = dots, me = d.me, lock = d.lock, missiles = d.missiles, target = d.target ~= nil, shot = d.shot == true, tailed = not d.inbound and d.tailed or nil, tail = d.tail, mate = mate, alert = d.inbound and "Missile! Turn hard" or d.fuel and d.fuel < BINGO + 0.08 and not d.tailed and "Fuel is getting low" or nil }
 	local f = d.nearest
 	if f and f.state == "in" then
 		local n = Ace.see(d.me, f.a)

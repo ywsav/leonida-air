@@ -93,6 +93,13 @@ function G.inside(field, x, y, margin)
 	end
 	return false
 end
+-- Which ways the strips of a small airfield run, for a plane that wants to stand along one. nil: not known.
+function G.heads(field, def)
+	if not field.runways or field.big or def.big or def.kind ~= "plane" then return nil end
+	local out = {}
+	for _, w in ipairs(ways(field)) do table.insert(out, math.atan2(-w.ux, w.uy) % (2 * math.pi)) end
+	return #out > 0 and out or nil
+end
 function G.margin(field) return field.big and 260 or 40 end
 
 -- Every place to look at on a small airfield: the strip and its edges, nearest first. nil for the big ones.

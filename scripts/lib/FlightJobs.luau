@@ -49,8 +49,21 @@ return function(host)
 	function J.ask(label, fn, secs) J.action = { label = label, fn = fn, left = secs, held = 0 } end
 	local function no_ask() J.action = nil end
 	-- A missile that is ready to go. It has buttons of its own, or goes off by itself if the pilot likes it that way.
+	-- Fills up whatever you fly or sit in. Works anywhere, in the air too.
+	function J.refuel()
+		local me = W.player()
+		local v = me and W.vehicle_of(me) or J.ac
+		if not W.valid(v) then return false, "Get in your aircraft first." end
+		if J.aircraft_def(W.model(v)) == nil and v ~= J.ac then return false, "This only fills up aircraft." end
+		W.refuel(v)
+		if J.dog then J.dog.fuel = nil end
+		vise.log("flight_deck: filled up")
+		return true
+	end
+	function J.uses_fuel() return set.fuel ~= false end
 	function J.firing() return host.firing ~= nil and host.firing() end
-	function J.arm(ready, fn)
+	-- near: close enough for the cannon, so the fire button is left to that.
+	function J.arm(ready, fn, near)
 		local a = J.action
 		if not ready then
 			if a and a.own then no_ask() end
@@ -66,6 +79,7 @@ return function(host)
 			J.ask("Fire missile", fn)
 			J.action.own = true
 		end
+		if J.action and J.action.own then J.action.near = near end
 	end
 
 	-- Runs fn behind a black screen; fn calls J.show() when the player may see again.
@@ -914,6 +928,8 @@ return function(host)
 		if not v or v == J.ac or c.mode == "passenger" or W.driver(v) ~= me then return false end
 		local def, need = aircraft_def(W.model(v)), D.aircraft[c.aircraft[1]]
 		if not def or def.kind ~= need.kind or def.big or need.big then return false end
+		-- a dogfight in a crop duster is a short one
+		if (c.sky or c.strike) and need == D.aircraft.lazer and def ~= need then return false end
 		local x, y, z = W.pos(v)
 		if not x then return false end
 		if J.ac then
@@ -929,6 +945,10 @@ return function(host)
 		if there then
 			host.unblip("goal")
 			Departure.begin(J, start_flight)
+		elseif (c.sky or c.strike) and W.in_air(v) then
+			-- up already, and there is nothing to pick up: straight to it
+			host.unblip("goal")
+			start_flight()
 		else
 			-- the first leg is to go and pick them up
 			table.insert(c.legs, 1, { t = "land", name = s.name, x = s.x, y = s.y, z = s.z, r = s.r or 45, place = s.id, initial = true, act = c.pax > 0 and "board" or "load" })
@@ -1027,8 +1047,9 @@ return function(host)
 			return
 		end
 		J.search = W.find_stand({ x = x, y = y, z = W.ground(x, y, z + 2) or z, size = def.size, run = def.run, reach = 270, hint = field.hint,
-			mid = Guide.mid(field), lineup = Guide.lineup(field, x, y, def, rnd), places = Guide.places(field, x, y, def),
+			mid = Guide.mid(field), heads = pass ~= 2 and Guide.heads(field, def) or nil, lineup = Guide.lineup(field, x, y, def, rnd), places = Guide.places(field, x, y, def),
 			inside = field.runways and function(px, py) return Guide.inside(field, px, py, Guide.margin(field)) end or nil, look = W.heading(W.vehicle_of(me) or me), mine = W.vehicle_of(me), band = 14, tol = pass == 2 and 1.5 or nil, first = open and s or nil, avoid = store.avoid })
+		J.search_time = (pass or again) and J.search_time or 0
 		J.search_def, J.search_pass, J.search_again, J.search_at = def, pass or 1, again or 0, { x = x, y = y }
 	end
 
@@ -1138,14 +1159,19 @@ return function(host)
 				return
 			end
 			J.bar = { s.progress, "Checking the field" }
-			if s.step(3) then
+			-- long enough: the best one so far will do
+			if J.search_time > 15 and s.spare then
+				s.hurry = true
+				if s.phase == "patch" then s.i = #s.cands end
+			end
+			if s.done then
 				J.search, J.bar = nil, nil
 				local b, def = s.best, J.search_def
 				local tight = b and not b.on_runway and b.run < def.run * 0.45
 				if b and b.on_runway and b.on_runway < def.run * 0.7 then host.note("Short strip: about " .. host.dist(b.on_runway) .. ". Use full power and all of it.") end
 				if b and (not tight or J.search_pass == 2 and s.swept > 0 and b.run >= 20) then
 					if tight then host.note("Tight spot. Taxi to the runway before you take off.") end
-					vise.log(string.format("flight_deck: spot found, %.0f m clear, pass %d", b.run, J.search_pass))
+					vise.log(string.format("flight_deck: spot found in %.1f s, %.0f m clear, pass %d, %d swept", J.search_time, b.run, J.search_pass, s.swept))
 					bring(b, not J.moved and stand_key(def) or nil)
 				elseif s.unloaded > #s.cands * 0.4 and J.search_again < 3 then
 					J.search, J.search_wait, J.search_again = s, 2, J.search_again + 1
@@ -1786,7 +1812,7 @@ return function(host)
 				if a.left <= 0 then no_ask() a = nil end
 			end
 			if a then
-				if a.own and host.trigger and host.trigger() then a.held = 1
+				if a.own and host.trigger and host.trigger(a.near) then a.held = 1
 				elseif held and not J.skip_lock then a.held = a.held + dt else a.held = 0 end
 				if a.held >= (a.own and 0.25 or 0.6) then
 					no_ask()
@@ -1795,6 +1821,19 @@ return function(host)
 					if J.phase == "idle" then return end
 				end
 			end
+		end
+		-- fuel switched off: the tank of your job's aircraft is topped up now and then
+		if set.fuel == false and J.ac and (J.phase == "fly" or J.phase == "load" or J.phase == "service") then
+			J.top_up = (J.top_up or 0) - dt
+			if J.top_up <= 0 then
+				J.top_up = 5
+				if W.valid(J.ac) then W.refuel(J.ac) end
+			end
+		end
+		-- looking for a place to park goes on every frame, or it takes ages on a field with a lot standing around
+		if J.phase == "stage" and J.search and not J.search_wait and not J.runway and not J.spawning then
+			J.search_time = J.search_time + dt
+			if not J.search.done then J.search.step(3) end
 		end
 		J.slow = (J.slow or 0) + dt
 		local rate = (J.phase == "fly" or J.phase == "ride") and 0.1 or 0.2

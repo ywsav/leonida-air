@@ -184,13 +184,13 @@ Dogfights in the Lazer. Take off, fly to the fight, win it, and land at the near
 
 **Finding them.** The panel above the flight card turns into a radar with your nose up: bandits are red, your wing is green, an airliner is amber. It also gives the closest one as a clock direction, with 12 straight ahead.
 
-**Hitting them.** Keep a bandit in front of you for about a second and a half. When it says LOCKED, press your jet's fire button, or **L1 + R1** (LB + RB, or **Y** on a keyboard). The missile follows the bandit. You carry six and get a new one every 12 seconds. A pilot who is turning hard can dodge one, so shoot from behind. Your guns get some help when a bandit is close to your sight. Rather not press anything? **Settings > Guided Missiles > Automatic**.
+**Hitting them.** Keep a bandit in front of you for about a second and a half. When it says LOCKED, press your jet's fire button, or **L1 + R1** (LB + RB, or **Y** on a keyboard). Closer than about 1,500 ft (450 m) the fire button is for your cannon only, and L1 + R1 still fires a missile. The missile follows the bandit. You carry six and get a new one every 12 seconds. A pilot who is turning hard can dodge one, so shoot from behind. Your cannon fires explosive shells here, and gets some help when a bandit is close to your sight. Rather not press anything? **Settings > Guided Missiles > Automatic**.
 
 **Staying alive.** The bar shows your jet. When it says somebody is on your tail, turn hard toward the side it names: they can hardly hit you while you do. At zero the contract is over, but you can still try to land.
 
 **Damage.** Hits throw sparks and shake your view. A hurt jet smokes, and then it burns. Bandits have missiles too: when the panel warns you, turn hard until it has gone past.
 
-**Fuel.** At a quarter of a tank, or after about nine minutes, everybody breaks off and lands. You get fuel, missiles and repairs, then go back up for the bandits that are left. Or hold **Y** or **D-pad Right** on the ground to finish there and take your share.
+**Fuel.** At a quarter of a tank, or after about nine minutes, everybody breaks off and lands. You get fuel, missiles and repairs, then go back up for the bandits that are left. Or hold **Y** or **D-pad Right** on the ground to finish there and take your share. **Airfield Tools > Refuel My Aircraft** fills you up any time, and **Settings > Fuel** switches all of this off.
 
 **Your partner.** A fighter has one seat, so Jason or Lucia takes another jet and joins you in the air. They do the same on air cargo escorts. The one you see on the ground stays there, safe.
 
@@ -297,6 +297,8 @@ During a contract you can't get stars at an airfield, in the air or around your 
 | Contracts Set the Weather | On or off |
 | In-Flight Events | None, Normal or Busy |
 | Delays and Diversions | Off, Sometimes or Often |
+| Radio Voices | On, Quiet or Off, in Sky Dominion and Seek and Destroy |
+| Fuel | On, or off so that contract aircraft never run low |
 | Guided Missiles | My Button, or Automatic once locked |
 | Enemy Pilots | Easy, Normal or Ace, in Sky Dominion |
 | Escort Crew Member | A crew member rides along on escorts: Always, When Alone or Off |

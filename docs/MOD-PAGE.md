@@ -119,6 +119,6 @@ To ask, open an issue on GitHub. The full terms are in LICENSE.txt. Credited par
 
 **Credits**
 
-Built on VISE by letilav0 (MIT). Some locations from Kerosene by ACDevkit and contributors (MIT). Written with help from Claude and ChatGPT.
+Built on VISE by letilav0 (MIT). Some locations from Kerosene by ACDevkit and contributors (MIT). Radio voices made with Kokoro, an AI speech model (Apache 2.0). Written with help from Claude and ChatGPT.
 
 Free and unofficial, for story mode only. Please don't use it online. It contains no game files and doesn't edit the official story missions. Not affiliated with or endorsed by Rockstar Games or Take-Two Interactive. Grand Theft Auto and related names are trademarks of their owners.

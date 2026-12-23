@@ -56,7 +56,7 @@ local GROUND = {
 		end,
 	},
 	{
-		id = "fuel", jobs = { charter = true, cargo = true }, who = "Dispatch", secs = 9, person = "ground",
+		id = "fuel", fits = function(J) return J.uses_fuel() end, jobs = { charter = true, cargo = true }, who = "Dispatch", secs = 9, person = "ground",
 		text = "Headwinds are stronger than forecast. Do you want extra fuel for the trip?",
 		ask = "Headwinds on the route", yes = "Take extra fuel",
 		on = function(J, d)
@@ -122,7 +122,7 @@ function X.plan(J, level, rnd)
 		if #pool > 0 then J.sit.ground = pool[math.min(#pool, math.floor(rnd() * #pool) + 1)] end
 	end
 	local pool = {}
-	for _, id in ipairs(AIR[job] or {}) do if id ~= J.last_air then table.insert(pool, id) end end
+	for _, id in ipairs(AIR[job] or {}) do if id ~= J.last_air and (id ~= "fuel" or J.uses_fuel()) then table.insert(pool, id) end end
 	for i = 2, 3 do
 		if rnd() < l[i] and #pool > 0 then
 			table.insert(J.sit.air, table.remove(pool, math.min(#pool, math.floor(rnd() * #pool) + 1)))

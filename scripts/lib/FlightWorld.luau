@@ -749,14 +749,15 @@ function W.find_stand(o)
 					-- keep the one with the most room, in case nothing is perfect
 					if at > 0 and (not s.spare or b.run > s.spare.run) then s.spare = b end
 					s.best, spots, s.phase = nil, 0, "patch"
-					if s.swept >= 7 then s.i = #s.cands end
+					if s.swept >= 7 or s.hurry then s.i = #s.cands end
 				end
 			elseif s.phase == "aim" then
-				try(s.now, tested * math.pi / 6)
+				-- all the way round, or only along the strip where its direction is known
+				try(s.now, o.heads and o.heads[tested + 1] or tested * math.pi / 6)
 				tested, budget = tested + 1, budget - 1.5
-				if tested >= 12 then
+				if tested >= (o.heads and #o.heads or 12) then
 					-- long enough: settle here. Otherwise look on, but not forever.
-					if s.best.run >= o.run or spots >= 10 and s.best.run >= o.run * 0.45 then s.phase, tested = "fine", 0
+					if s.best.run >= o.run or spots >= (o.heads and 25 or 10) and s.best.run >= o.run * 0.45 then s.phase, tested = "fine", 0
 					else s.phase = "patch" end
 				end
 			else
@@ -803,6 +804,8 @@ function W.chase(ped, target, dx, dy, dz) call("TASK::TASK_HELI_CHASE", "h,h,v3-
 function W.fight(ped, target) call("TASK::TASK_COMBAT_PED", "h,h,u32,i32,i32,i32->", ped, target, 0, 16, 0, 0) end
 -- A firearm for somebody in a boat: the set VISE's own library hands out.
 function W.gun(ped) call("WEAPON::_GIVE_WEAPON_COLLECTION_TO_PED", "h,u32,u32->", ped, 0xADBC0C67, 0x066532DD) end
+-- A shell going off: the game's own small explosion, with real damage to whatever is right there.
+function W.shell(x, y, z, size) call("FIRE::ADD_EXPLOSION", "v3,i32,f32,b,b,f32->", x, y, z, 0, size, true, false, 0) end
 function W.explode(v) call("VEHICLE::EXPLODE_VEHICLE", "h,b,b,h->", v, true, false, NONE) end
 function W.sail(ped, v, x, y, z, speed)
 	call("TASK::TASK_BOAT_MISSION", "h,h,h,h,v3,i32,f32,u32,f32,i32->", ped, v, NONE, NONE, x, y, z, GOTO, speed, FLAGS, 10, 0)
@@ -819,13 +822,7 @@ function W.fly(v, pitch, roll, h, vx, vy, vz)
 	call("ENTITY::SET_ENTITY_ANGULAR_VELOCITY", "h,v3->", v, 0, 0, 0) -- or its own pilot's steering shakes it between two frames
 end
 function W.lockable(v) call("VEHICLE::SET_VEHICLE_ALLOW_HOMING_MISSLE_LOCKON", "h,b->", v, true) end
--- Gives a pilot somewhere to go, so that the game keeps the engine and the controls busy while W.fly does the flying.
-function W.busy_pilot(ped, v, x, y, z, speed)
-	if call("VEHICLE::IS_THIS_MODEL_A_HELI", "u64->b", W.model(v)) == true then
-		W.rotors(v)
-		W.fly_heli(ped, v, x, y, z, speed)
-	else W.fly_plane(ped, v, x, y, z, speed) end
-end
+function W.is_heli(v) return call("VEHICLE::IS_THIS_MODEL_A_HELI", "u64->b", W.model(v)) == true end
 -- Where a place in the world is on the screen, 0 to 1 each way. nil when it is behind you.
 local sx, sy = buffer.create(16), buffer.create(16)
 function W.on_screen(x, y, z)
@@ -947,6 +944,9 @@ end
 -- Weather -------------------------------------------------------------------------
 local touched = false
 local sky = nil
+-- The game files some weathers under names of its own and gives those back when it is asked.
+local ALIAS = { clear = "am_clear", rain = "am_rain", thunderstorm = "am_thunder_storm" }
+local function is_ours(now) return now ~= nil and (now == sky.hash or ALIAS[sky.key] ~= nil and now == vise.joaat(ALIAS[sky.key])) end
 function W.weather(w, secs)
 	local hash = vise.joaat(w.key)
 	-- asking again for the weather that is already there makes the sky start over
@@ -965,9 +965,9 @@ function W.hold_weather(dt, z)
 	sky.wait = 5
 	local now = call("MISC::GET_NEXT_WEATHER_TYPE_HASH_NAME", "->u32")
 	if sky.sure == nil then
-		sky.sure = now == sky.hash -- only trust the reading when it knew the weather we asked for
+		sky.sure = is_ours(now) -- only trust the reading when it knew the weather we asked for
 		vise.log(string.format("flight_deck: weather %s, reads 0x%08X%s", sky.key, now or 0, sky.sure and "" or ", not what was asked"))
-	elseif sky.sure and now and now ~= sky.hash and sky.fixes < 8 then
+	elseif sky.sure and now and not is_ours(now) and sky.fixes < 8 then
 		sky.fixes, sky.wait = sky.fixes + 1, 16
 		vise.log(string.format("flight_deck: weather became 0x%08X at %.0f m, %s put back", now, z or 0, sky.key))
 		call("MISC::SET_WEATHER_TYPE", "u32,b,b,b,f32,b,b->", sky.hash, false, true, true, 10, false, false)

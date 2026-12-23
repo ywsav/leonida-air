@@ -19,7 +19,7 @@ local J, host
 local function boot(o, seed)
   G.reset(o)
   G.storage = (o and o.storage) or { settings = { situations = SIT or "off", crowds = CROWD or false } }
-  for _, m in ipairs({ "FlightFx", "FlightAce", "FlightDogfight", "FlightStrike", "FlightGuide", "FlightRoute", "FlightTerms", "FlightGoods", "FlightCrowd", "FlightParty", "FlightSituations", "FlightScenes", "FlightBoarding", "FlightRunway", "FlightMap", "FlightDeparture", "FlightWardrobe", "FlightCrew", "FlightJobs", "FlightWorld", "FlightEscort", "FlightHud", "FlightMenu", "FlightData", "FlightRules" }) do package.loaded[m] = nil end
+  for _, m in ipairs({ "FlightLines", "FlightVoice", "FlightFx", "FlightAce", "FlightDogfight", "FlightStrike", "FlightGuide", "FlightRoute", "FlightTerms", "FlightGoods", "FlightCrowd", "FlightParty", "FlightSituations", "FlightScenes", "FlightBoarding", "FlightRunway", "FlightMap", "FlightDeparture", "FlightWardrobe", "FlightCrew", "FlightJobs", "FlightWorld", "FlightEscort", "FlightHud", "FlightMenu", "FlightData", "FlightRules" }) do package.loaded[m] = nil end
   G.trackers = {}
   local real = dofile("scripts/lib/FlightJobs.luau")
   package.loaded["FlightJobs"] = function(h) h.rnd = rng(seed or 7) host = h
@@ -386,11 +386,35 @@ test("sky: low on fuel, everybody goes home, then back up for the rest, or home 
   -- a game that doesn't tell the fuel: only a very long fight ends that way
   local d = fight({ no_fuel = true }, 4, "wing", { lazy = true, noskip = true }) for _ = 1, 200 do G.step(0.05, pilot) end assert(J.leg.t == "sky") d.fought = 560 d.hull = 1 play(G.t + 5, function() return J.leg.t == "land" end) assert(J.leg.act == "rearm") J.cancel() for _ = 1, 60 do G.step(0.05) end clean("long fight") SKY = nil
 end)
+test("sky: the airliner can be caught, from far behind too", function()
+  local d = fight({}, 5, "hijack") local g for _, f in ipairs(d.jets) do if f.side == "guest" then g = f end end
+  local far = 0
+  for _ = 1, 400 do local e = G.ents[g.v] local x, y = e.x, e.y G.step(0.05, pilot) if G.ents[g.v] ~= e then break end local n = math.sqrt((e.x - x) ^ 2 + (e.y - y) ^ 2) / 0.05 far = math.max(far, n) end
+  assert(far < 75, "airliner at " .. far .. " m/s") J.cancel() for _ = 1, 40 do G.step(0.05) end SKY = nil
+end)
+test("fuel: the refuel button, switched off for good, and no fuel breaks then", function()
+  local d = fight({}, 4, "wing") G.ents[J.ac].fuel = 0.3 assert(J.refuel()) assert(G.ents[J.ac].fuel == 1) J.cancel() for _ = 1, 40 do G.step(0.05) end
+  SKY = nil boot({}, 3) local ok, why = J.refuel() assert(not ok and why:find("Get in"))
+  local car = G.add("vehicle", "0x00000000DEADBEEF", 0, 0, 6) car.seats[-1] = G.me.id ok, why = J.refuel() assert(not ok and why:find("only"))
+  d = fight({}, 4, "wing", { lazy = true, noskip = true }) host.settings.fuel = false G.ents[J.ac].fuel = 0.1 d.fought = 5000 d.level = { skill = -0.2, hit = 0, rounds = 0 }
+  for _ = 1, 200 do G.step(0.05, pilot) end assert(J.leg.t == "sky" and G.ents[J.ac].fuel == 1, J.leg.t) J.cancel() for _ = 1, 40 do G.step(0.05) end clean("no fuel") SKY = nil
+  local r = rng(4) local X = package.loaded["FlightSituations"] boot({}, 3) host.settings.fuel = false J.c = contract("charter", 3) for _ = 1, 400 do X.plan(J, "often", r) assert(not (J.sit.ground and J.sit.ground.id == "fuel")) for _, a in ipairs(J.sit.air) do assert(a ~= "fuel") end end J.c, J.sit = nil, nil
+end)
+test("combat: already up in a fighter it starts right away, but not in a crop duster", function()
+  for _, m in ipairs({ { "sky", { sky = "wing" } }, { "strike", { strike = "one", jet = true } } }) do
+    SKY = true boot({}, 3) style = {} local me = G.me
+    local v = G.add("vehicle", D.aircraft.lazer.hash, -3000, 3000, 500, 0) v.seats[-1] = me.id
+    local c = contract(m[1], 5, m[2]) assert(J.accept(c)) for _ = 1, 30 do G.step(0.05, function() v.vx, v.vy, v.vz = 0, 90, 0 end) end
+    assert(J.phase == "fly" and J.leg_i == 1 and J.leg.t ~= "land", m[1] .. " " .. J.phase .. " " .. tostring(J.leg and J.leg.t)) assert(play(1500)) assert(G.result.ok ~= false) for _ = 1, 60 do G.step(0.05) end clean("airborne " .. m[1])
+    boot({}, 3) v = G.add("vehicle", D.aircraft.dodo.hash, -3000, 3000, 500, 0) v.seats[-1] = G.me.id
+    assert(J.accept(contract(m[1], 5, m[2]))) for _ = 1, 30 do G.step(0.05, function() v.vx, v.vy, v.vz = 0, 50, 0 end) end assert(J.phase ~= "fly", "a Dodo in a dogfight") J.cancel() for _ = 1, 40 do G.step(0.05) end
+  end SKY = nil
+end)
 test("sky: slow motion is not a jet that got stuck, and nobody is held to a cruising speed", function()
   local d = fight({ slow = 0.3 }, 3, "wing") for _ = 1, 400 do G.step(0.05, pilot) end
   for _, f in ipairs(d.jets) do assert(not f.carry, f.key .. " carried") end J.cancel() for _ = 1, 40 do G.step(0.05) end
   d = fight({}, 3, "five") for _ = 1, 300 do G.step(0.05, pilot) end
-  for _, l in ipairs(G.logs) do local m, o = l:match("moved (%d+) m of (%d+)") if m then assert(tonumber(m) > tonumber(o) * 0.8, l) end end J.cancel() for _ = 1, 40 do G.step(0.05) end SKY = nil
+  for _, l in ipairs(G.logs) do local m, o = l:match("moved (%d+) m of (%d+)") if m then assert(tonumber(m) > tonumber(o) * 0.85 and tonumber(m) < tonumber(o) * 1.12 + 5, l) end end J.cancel() for _ = 1, 40 do G.step(0.05) end SKY = nil
 end)
 test("sky: missiles go off with the fire button or by themselves, fly there, and whoever dodges is seen dodging", function()
   for _, how in ipairs({ "button", "auto" }) do
@@ -408,7 +432,7 @@ test("sky: missiles go off with the fire button or by themselves, fly there, and
   end SKY = nil
 end)
 test("sky: damage shows, effects missing in the game don't matter, and the wheel stays shut while a button is asked for", function()
-  local d = fight({}, 5, "five", { lazy = true, noskip = true, turn = 0.05 }) G.jolts = 0 local was
+  local d = fight({}, 5, "wolf", { lazy = true, noskip = true, turn = 0.05 }) d.level = { skill = 0.25, hit = 1.45, rounds = 10 } d.rounds = 10 G.jolts = 0 local was
   for _ = 1, 9000 do G.step(0.05, pilot) if J.dog ~= d or d.hull < 0.7 then break end if J.action and J.action == was then assert(G.t - (G.wheel_off or 0) < 0.2, "wheel open") end was = J.action end
   assert(d.hull < 0.72 and G.jolts > 0 and (d.me_fx.stage or 0) >= 1, d.hull .. " " .. tostring(d.me_fx.stage)) J.cancel() for _ = 1, 60 do G.step(0.05) end clean("smoke")
   d = fight({ no_fx = true }, 5, "five") assert(play(1500)) assert(G.result.ok ~= false) for _ = 1, 60 do G.step(0.05) end clean("no effects") SKY = nil
@@ -450,6 +474,31 @@ test("strike: sizes and shapes vary, places never repeat", function()
     for _, l in ipairs(c.legs) do if l.t == "strike" then assert(not at[l.name]) at[l.name] = true for _, g in ipairs(l.spot.groups) do sizes[g.n] = true if g.move then moving = moving + 1 end end end end
     assert(c.legs[#c.legs].t == "land") end
   assert(seen.one > 100 and seen.route > 100 and seen.area > 100 and moving > 100 and aa > 100) assert(sizes[1] and sizes[2] and sizes[3] and sizes[4] and sizes[5]) assert(legs[1] and legs[2] and legs[3])
+end)
+test("cannon: explosive shells bring down jets and vehicles, and strafe the ground", function()
+  local d = fight({}, 5, "wolf", { noskip = true }) G.shells = 0 local k = d.kills
+  play(G.t + 120, function() G.fire = true G.keys["Y"] = false d.missiles, d.cool = 0, 99 return d.kills >= k + 2 or not J.leg or J.leg.t ~= "sky" end) G.fire = nil
+  assert(d.kills >= k + 1 and G.shells > 2, d.kills .. " kills, " .. G.shells .. " shells") J.cancel() for _ = 1, 60 do G.step(0.05) end clean("cannon in the air")
+  local s = raid({}, 5, "area", { noskip = true }, true) G.shells, G.blown = 0, 0
+  play(G.t + 120, function() G.fire = true s.missiles, s.cool = 0, 99 return G.blown > 3 end) G.fire = nil
+  assert(G.blown > 3 and G.shells > 3, G.blown .. " blown up, " .. G.shells) J.cancel() for _ = 1, 60 do G.step(0.05) end clean("cannon on the ground")
+  local Fx = package.loaded["FlightFx"] local p = G.pos() local x, y, z = Fx.lands(p.x, p.y, 205, 0, 0.8, -0.6) assert(x and math.abs(z - 5) < 1 and math.abs(y - p.y - 266) < 6, tostring(y)) assert(not Fx.lands(0, 0, 200, 0, 1, 0.1)) SKY = nil
+end)
+test("voices: every call in a fight has its recording, one at a time, warnings first, and off is off", function()
+  boot({}, 3) local V, Lines = package.loaded["FlightVoice"], package.loaded["FlightLines"]
+  for k, f in pairs(Lines) do local h = assert(io.open("scripts/LeonidaAir/voice/" .. f .. ".opus", "rb"), "no file for " .. k) assert(#h:read("a") > 1500, f) h:close() end
+  local missing = {}
+  local function listen() local old = host.say host.say = function(who, text) if who ~= "Lucia" and who ~= "Jason" and who ~= "Loadmaster" and not V.find(who, text) then missing[who .. ": " .. text] = true end return old(who, text) end end
+  SKY = true
+  for _, m in ipairs(D.sky) do boot({}, 4) listen() style = { go_back = true } local c = contract("sky", 26, { sky = m.id }) assert(J.accept(c)) host.wardrobe.begin(c)
+    if m.id == "wing" then play(500, function() return J.dog and J.dog.wave > 0 end) G.ents[J.ac].fuel = 0.2 end play(2500) assert(#G.heard > 4, m.id .. " said " .. #G.heard) end
+  for _, sh in ipairs({ "one", "route", "area" }) do boot({}, 4) listen() style = {} local c = contract("strike", 5, { strike = sh, jet = true }) assert(J.accept(c)) host.wardrobe.begin(c) play(2000) assert(#G.heard > 2, sh) end
+  local list = {} for k in pairs(missing) do list[#list + 1] = k end assert(#list == 0, "no recording: " .. table.concat(list, " | "))
+  -- a warning cuts in, two never talk at once
+  boot({}, 3) V = package.loaded["FlightVoice"] G.heard = {} V.say("Overlord", "Nothing left down there. Good work.", "on") V.tick(0.1) V.say("Overlord", "Splash one! Great kill.", "on") V.tick(0.1) assert(#G.heard == 1)
+  V.say("Overlord", "Missile on you! Break, turn hard!", "on") V.tick(0.1) assert(#G.heard == 2 and G.heard[2]:find("missile"))
+  assert(not V.say("Overlord", "Splash one! Great kill.", "off") and not V.say("Lucia", "Hello.", "on")) V.stop() assert(not G.talking)
+  G.opts.mute = true for _ = 1, 6 do V.say("Overlord", "He's going down!", "on") V.tick(0.1) end assert(not V.say("Overlord", "He's going down!", "on"), "keeps trying") SKY = nil
 end)
 test("strike: the launcher hits whoever flies straight on, warns first, and stops once it is gone", function()
   local d = raid({}, 5, "area", { brave = true, noskip = true }) local warned, hull = false, 1
@@ -747,6 +796,16 @@ test("rough ground: search says so, then Bring Aircraft Here works", function()
   assert(J.bring_here())
   play(1500)
   assert(host.store.flights == 1)
+end)
+test("parking: quick on every small field, also with things standing on the strip", function()
+  for _, f in ipairs(D.fields) do if not f.big then for n = 0, 2 do
+    local ps = {} for _, w in ipairs(f.runways) do for i = 1, n do local t = (i - 0.4) / n ps[#ps + 1] = { w[1] + (w[3] - w[1]) * t, w[2] + (w[4] - w[2]) * t } end end
+    boot({ fence = function(l) local dx, dy = l[4] - l[1], l[5] - l[2] local q = dx * dx + dy * dy if q < 1 then return false end
+      for _, p in ipairs(ps) do local t = math.max(0, math.min(1, ((p[1] - l[1]) * dx + (p[2] - l[2]) * dy) / q)) if (l[1] + dx * t - p[1]) ^ 2 + (l[2] + dy * t - p[2]) ^ 2 < 9 then return true end end return false end }, 3) style = {}
+    G.me.x, G.me.y = f.x, f.y local c = contract("sky", 3, { sky = "wolf" }) c.start = f assert(J.accept(c))
+    local t0, t1 for _ = 1, 28 * 40 do G.step(1 / 28) if J.phase == "stage" and not t0 then t0 = G.t end if t0 and (J.spawning or J.phase == "board") then t1 = G.t break end end
+    assert(t1 and t1 - t0 < 5, f.id .. " with " .. n .. ": " .. tostring(t1 and t1 - t0)) J.cancel()
+  end end end
 end)
 test("saved parking spot is reused", function()
   boot({}, 3)

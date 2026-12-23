@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.10.0 - unreleased, not yet flown in the game
+## 0.10.1 - unreleased, being tested in the game
 
 ### Added
 - **Seek and Destroy.** A new kind of contract against targets on the ground, in a jet or an armed helicopter. Destroy them, then land to get paid.
@@ -14,16 +14,24 @@
 - **Missiles you can see.** Yours, your wingmen's and the bandits' really fly, follow their target and trail smoke. When a pilot dodges, you see the jet break away and the missile go past.
 - **Guns you can see.** Every jet that fires has flashes at the nose and glowing rounds.
 - **Damage you can see.** Hits throw sparks and shake your view. A hurt jet smokes, then burns, yours included.
+- **Radio voices.** In Sky Dominion and Seek and Destroy you hear the radio: briefings, kills, missile warnings and which way to break. New recordings, not the game's actors. **Settings > Radio Voices** has On, Quiet and Off.
+- **Explosive cannon.** In Sky Dominion and Seek and Destroy your jet fires explosive shells: a short burst brings down a bandit, and strafing a target sets it off.
 - **Aim assist.** Your guns get some help when a target is close to your sight, and missiles follow whatever you locked.
+- If your partner flies their own jet, the radar panel says so and tells you what they're doing.
 - **Fuel in dogfights.** Low on fuel, or after a very long fight, everybody breaks off and lands. Get fuel, missiles and repairs and go back up for whoever is left, or finish there and take your share of the pay.
+- **Airfield Tools > Refuel My Aircraft** fills the tank of whatever aircraft you're in, even in the air.
+- **Settings > Fuel**: turn it off and your contract aircraft never runs low, and nobody has to land for fuel.
+- Already flying a fighter? Sky Dominion and Seek and Destroy start right away instead of sending you to the airfield first.
 - **Settings > Guided Missiles**: My Button, or Automatic to have them fire by themselves once locked.
 
 ### Changed
-- Fire a locked missile with your jet's own fire button, or L1 + R1 (LB + RB). D-pad Right opened the character wheel in the middle of a fight. The wheel now also stays shut whenever the mod asks for D-pad Right in the air.
+- Fire a locked missile with your jet's own fire button, or L1 + R1 (LB + RB). Up close the fire button is for the cannon only, and L1 + R1 still fires a missile. D-pad Right opened the character wheel in the middle of a fight. The wheel now also stays shut whenever the mod asks for D-pad Right in the air.
 - Bandits and wingmen can keep up with you now. The game had been holding them to about 210 mph.
 
 ### Fixed
+- Finding a place to park your plane could take well over a minute on a small airfield with a lot standing around. In the simulator it is now about six times as fast.
 - Bandits and wingmen shook, most of all after the character wheel had slowed time down.
+- Wingmen rocked from side to side while they flew next to you.
 
 ## 0.9.0 - unreleased, being tested in the game
 

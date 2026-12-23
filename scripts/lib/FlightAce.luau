@@ -101,6 +101,17 @@ function A.think(a, t, foes, around, w, dt, rnd)
 			local ex, ey, ez = bx - a.x, by - a.y, l.z + (a.up or 6) - a.z
 			local gap = len(ex, ey, ez)
 			gx, gy, gz = unit(ex + l.dx * ahead, ey + l.dy * ahead, ez + l.dz * ahead * 0.6)
+			local on = ex * l.dx + ey * l.dy + ez * l.dz
+			local px, py, pz = ex - l.dx * on, ey - l.dy * on, ez - l.dz * on -- how far off to the side, and up or down
+			if len(px, py, pz) < 170 and a.dx * l.dx + a.dy * l.dy > 0.6 then
+				-- close to its place: fly as the leader does, and only lean toward the place, less the faster it closes in
+				local v = math.max(30, a.speed)
+				local sx, sy, sz = a.dx * a.speed - l.dx * l.speed, a.dy * a.speed - l.dy * l.speed, a.dz * a.speed - l.dz * l.speed
+				local along = sx * l.dx + sy * l.dy + sz * l.dz
+				sx, sy, sz = sx - l.dx * along, sy - l.dy * along, sz - l.dz * along
+				local function lean(e, s) return clamp((e * 0.3 - s * 0.55) / v, -0.3, 0.3) end
+				gx, gy, gz = unit(l.dx + lean(px, sx), l.dy + lean(py, sy), l.dz + lean(pz, sz))
+			end
 			local along = ex * l.dx + ey * l.dy
 			want = clamp(l.speed + clamp(along * 0.25, -22, gap > 700 and 90 or 40), 42, 230)
 			a.dist = gap
@@ -119,6 +130,8 @@ function A.think(a, t, foes, around, w, dt, rnd)
 		end
 	end
 	-- keep clear of the others
+	-- in formation the others are meant to be close, and pushing off from them would make it rock
+	local wide = w.lead and not t and 26 or 65
 	for _, o in ipairs(around) do
 		if o ~= a then
 			local rx, ry, rz = o.x - a.x, o.y - a.y, o.z - a.z
@@ -130,8 +143,8 @@ function A.think(a, t, foes, around, w, dt, rnd)
 				local when = vv > 1 and clamp(-(rx * vx + ry * vy + rz * vz) / vv, 0, 2.6) or 0
 				local cx, cy, cz = rx + vx * when, ry + vy * when, rz + vz * when
 				local miss = len(cx, cy, cz)
-				if miss < 65 then
-					local k = (1 - miss / 65) * 2.6
+				if miss < wide then
+					local k = (1 - miss / wide) * 2.6
 					local ux, uy, uz = unit(cx, cy, cz + (a.luck > 0.5 and 6 or -6))
 					gx, gy, gz = gx - ux * k, gy - uy * k, gz - uz * k
 				end
@@ -185,7 +198,7 @@ function A.fly(a, dt)
 	local before = math.atan2(-a.dx, a.dy)
 	if ang > 0.0015 then
 		local ox, oy, oz = a.gx - a.dx * c, a.gy - a.dy * c, a.gz - a.dz * c
-		if len(ox, oy, oz) < 0.02 then ox, oy, oz = a.dy, -a.dx, 0 end -- straight behind: any way round
+		if c < 0 and len(ox, oy, oz) < 0.02 then ox, oy, oz = a.dy, -a.dx, 0 end -- straight behind: any way round
 		ox, oy, oz = unit(ox, oy, oz)
 		local step = math.min(ang, a.turn * dt)
 		local s, k = math.sin(step), math.cos(step)
@@ -200,8 +213,10 @@ function A.fly(a, dt)
 	local heading = math.atan2(-a.dx, a.dy)
 	local yaw = ((heading - before + math.pi) % (2 * math.pi) - math.pi) / math.max(dt, 0.001)
 	-- banks into the turn. Left turns count up, and a bank to the left is negative.
-	a.yaw = (a.yaw or 0) + (yaw - (a.yaw or 0)) * math.min(1, dt * 5)
-	local bank = -clamp(math.atan(a.yaw * a.speed / 9.8 * 0.6), -1.35, 1.35)
+	a.yaw = (a.yaw or 0) + (yaw - (a.yaw or 0)) * math.min(1, dt * 4)
+	-- tiny corrections are flown flat, or the wings would rock all the time
+	local calm = math.min(1, math.abs(a.yaw) / 0.07)
+	local bank = -clamp(math.atan(a.yaw * a.speed / 9.8 * 0.6 * calm), -1.35, 1.35)
 	a.roll = a.roll + clamp((bank - a.roll) * math.min(1, dt * 5), -3.2 * dt, 3.2 * dt)
 	-- climbing costs speed, diving gives some
 	local aim = (a.want or a.cruise) - a.dz * 14

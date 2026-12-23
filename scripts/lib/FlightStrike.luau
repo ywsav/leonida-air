@@ -224,20 +224,27 @@ local function lock(J, d, dt)
 	d.reload = d.missiles < MISSILES and d.reload + dt or 0
 	if d.reload > RELOAD then d.missiles, d.reload = d.missiles + 1, 0 end
 	d.cool = math.max(0, d.cool - dt)
-	J.arm(best ~= nil and d.lock >= 1 and d.missiles > 0 and d.cool <= 0, function() S.fire(J, d) end)
-	-- your own guns: rounds you can see, with a little help
+	J.arm(best ~= nil and d.lock >= 1 and d.missiles > 0 and d.cool <= 0, function() S.fire(J, d) end, best ~= nil and best.n < 400)
+	-- your own cannon: explosive shells you can see, with a little help
 	d.gun = (d.gun or 0) - dt
 	if d.gun <= 0 and J.firing() then
-		d.gun = 0.4
+		d.gun = 0.3
 		local x, y, z = W.pos(J.ac)
 		if x then
-			local c = best and best.n < 750 and best or nil
+			local c = best and best.n < 800 and best or nil
 			Fx.burst(J.ac, x, y, z, P.dx, P.dy, P.dz, c and c.x or x + P.dx * 700, c and c.y or y + P.dy * 700, c and c.z + 1 or z + P.dz * 700, c and 6 or 14, J.rnd)
-			if c and J.rnd() < 0.75 then
-				c.hp = (c.hp or 1) - 0.2
-				Fx.hit(c.v, 1)
-				if c.hp <= 0 then new_blast(J, d, c) end
-			end
+			local gx, gy, gz
+			if c then
+				-- all around it, and now and then right on it
+				local r = J.rnd() < 0.7 and 1.5 or 7
+				gx, gy, gz = c.x + (J.rnd() - 0.5) * r, c.y + (J.rnd() - 0.5) * r, c.z
+				if r < 2 then
+					c.hp = (c.hp or 1) - 0.36
+					Fx.hit(c.v, 1)
+				end
+			else gx, gy, gz = Fx.lands(x, y, z, P.dx, P.dy, P.dz) end
+			if gx and (gx - x) ^ 2 + (gy - y) ^ 2 + (gz - z) ^ 2 > 2500 then W.shell(gx, gy, gz + 0.3, 0.5) end
+			if c and c.hp and c.hp <= 0 then new_blast(J, d, c) end
 		end
 	end
 end

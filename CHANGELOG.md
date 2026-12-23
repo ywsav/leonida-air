@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.10.2 - unreleased, being tested in the game
+## 0.10.2 - 2026-12-22
 
 ### Added
 - **Seek and Destroy.** A new kind of contract against targets on the ground, in a jet or an armed helicopter. Destroy them, then land to get paid.
@@ -45,7 +45,7 @@
 - The weather of a contract kept popping to something else and back, on every kind of flight.
 - Wingmen rocked from side to side while they flew next to you.
 
-## 0.9.0 - unreleased, being tested in the game
+## 0.9.0 - 2026-12-22
 
 ### Added
 - **Sky Dominion: dogfights in a fighter jet.** A new kind of contract with six missions. You take off from an airfield, fly to the fight, win it, and land again to get paid.

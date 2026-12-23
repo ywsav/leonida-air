@@ -46,7 +46,7 @@ Take a call from a casino owner on a hotel rooftop, bring a four-engine jumbo do
 
 **People you can actually see**
 
-Clients wait beside the aircraft or are already in the back seat. Casualties limp over with a medic. Families board together, and somebody always runs late. Big airliners draw a real boarding crowd, with an off switch. There are 27 different arrival scenes, and your VIPs are met at the other end.
+Clients wait beside the aircraft or are already in the back seat. Casualties limp over with a medic. Families board together, and somebody always runs late. Big airliners draw a real boarding crowd, with an off switch. There are 30 different arrival scenes, and your VIPs are met at the other end.
 
 **No two flights go the same way**
 
@@ -126,7 +126,7 @@ To update, copy the new files over the old ones. Your career and settings are ke
 
 **Before you fly**
 
-This is a pre-release. Every kind of contract except passenger trips and road convoys has been flown in the game. Those two, and the newest changes, have only been tested in a simulator, so back up your save first. If something goes wrong, close the game, copy vise.log before you start it again, and send it with your report.
+This is a pre-release. Every kind of contract except passenger trips and road convoys has been flown in the game. Those two have only been tested in a simulator, so back up your save first. If something goes wrong, close the game, copy vise.log before you start it again, and send it with your report.
 
 **Official source**
 

@@ -232,7 +232,7 @@ local function lock(J, d, dt)
 		local x, y, z = W.pos(J.ac)
 		if x then
 			local c = best and best.n < 800 and best or nil
-			Fx.burst(J.ac, x, y, z, P.dx, P.dy, P.dz, c and c.x or x + P.dx * 700, c and c.y or y + P.dy * 700, c and c.z + 1 or z + P.dz * 700, c and 6 or 14, J.rnd)
+			d.bursts = (d.bursts or 0) + 1 -- the shells you see are the cannon's own
 			local gx, gy, gz
 			if c then
 				-- all around it, and now and then right on it
@@ -254,7 +254,8 @@ function S.fire(J, d)
 	if not c or c.state ~= "in" or d.missiles <= 0 or d.cool > 0 then return end
 	d.missiles, d.fired, d.cool, d.shot = d.missiles - 1, (d.fired or 0) + 1, 1.3, true
 	J.flash = { "Missile away", 1.2 }
-	Fx.missile({ x = P.x + P.dx * 10, y = P.y + P.dy * 10, z = P.z + P.dz * 10 - 1.6, dx = P.dx, dy = P.dy, dz = P.dz, speed = J.T.speed,
+	local x, y, z = Fx.rail(P.x, P.y, P.z, P.dx, P.dy, P.dz)
+	Fx.missile({ x = x, y = y, z = z, dx = P.dx, dy = P.dy, dz = P.dz, speed = J.T.speed,
 		aim = function()
 			if J.strike ~= d or c.state ~= "in" then return nil end
 			return c.x, c.y, c.z + 0.8

@@ -78,6 +78,35 @@ return function(tracker, settings)
 		init()
 		for _, f in ipairs(D.fields) do show(f) end
 	end
+	-- Loading a save clears pins that were made during the loading screen: put back what is gone.
+	local rounds = 0
+	local function alive(id, f)
+		local ok, there = pcall(vise.native.call, "MAP::DOES_BLIP_EXIST", "i32->b", id)
+		if not ok then return true end
+		if there ~= true then return false end
+		local okc, x, y = pcall(vise.native.call, "MAP::GET_BLIP_COORDS", "i32->v3", id)
+		if not okc or type(x) ~= "number" or type(y) ~= "number" then return true end
+		return math.abs(x - f.x) < 5 and math.abs(y - f.y) < 5
+	end
+	function M.heal()
+		if not settings.map or not initialized or rounds >= 30 then return end
+		local back = 0
+		for _, f in ipairs(D.fields) do
+			local id = visible[f.id]
+			if id and not alive(id, f) then
+				if tracker._blips then tracker._blips[id] = nil end -- the number may belong to another pin by now
+				visible[f.id], id = nil, nil
+			end
+			if not id and f ~= active then
+				show(f)
+				if visible[f.id] then back = back + 1 end
+			end
+		end
+		if back > 0 then
+			rounds = rounds + 1
+			vise.log("flight_deck: airfield pins put back: " .. back)
+		end
+	end
 	function M.restore()
 		local f = active
 		active = nil

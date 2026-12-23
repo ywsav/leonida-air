@@ -224,6 +224,7 @@ Targets on the ground, from a jet or an armed helicopter. The details page says 
 ## Rooftop pickups
 
 - Take the elevator from the street, or get to the roof your own way.
+- Empty vehicles on the pad are cleared away for your helicopter, there and on the roof you fly to.
 - If a helicopter is already standing up there, the job uses it. Otherwise one is brought in.
 - Getting into any helicopter yourself starts the job with it. If you aren't on the roof yet, land there first.
 - If a roof has no room, the pickup moves to the nearest other one.

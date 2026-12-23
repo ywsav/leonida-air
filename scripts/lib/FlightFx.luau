@@ -79,11 +79,12 @@ end
 function Fx.jolt(k) W.call("CAMERA::SHAKE_GAMEPLAY_CAM", "i32,f32->", JOLT, k) end
 
 -- Gunfire -------------------------------------------------------------------------
--- A burst: flashes at the nose and glowing rounds on their way, a little spread. dx, dy, dz: where it points.
+-- Somebody else's burst: flashes at the nose and glowing shells on their way, a little spread. dx, dy, dz: where it points.
+-- Your own cannon needs none of this: the game fires and draws real shells for it.
 function Fx.burst(v, x, y, z, dx, dy, dz, tx, ty, tz, miss, rnd)
 	if v then once("muzzle", v, 0, 7.2, -0.4, 2.2) end
 	for i = 1, 4 do
-		if #rounds >= 44 then return end
+		if #rounds >= 28 then return end
 		local ax, ay, az = tx + (rnd() - 0.5) * miss, ty + (rnd() - 0.5) * miss, tz + (rnd() - 0.5) * miss
 		local ox, oy, oz = x + dx * 9, y + dy * 9, z + dz * 9 - 0.6
 		local n = math.max(1, math.sqrt((ax - ox) ^ 2 + (ay - oy) ^ 2 + (az - oz) ^ 2))
@@ -106,12 +107,20 @@ function Fx.lands(x, y, z, dx, dy, dz)
 	return nil
 end
 
+-- Where a missile leaves: under one wing, then under the other.
+local wing = 1
+function Fx.rail(x, y, z, dx, dy, dz)
+	wing = -wing
+	local flat = math.max(0.05, math.sqrt(dx * dx + dy * dy))
+	return x + dx * 3 + dy / flat * 3.4 * wing, y + dy * 3 - dx / flat * 3.4 * wing, z + dz * 3 - 1.4
+end
+
 -- Missiles --------------------------------------------------------------------------
 -- o: x, y, z, dx, dy, dz, speed; aim() where the target is now, or nothing when it is gone; miss: it will be shaken off;
 -- shaken(): asked at the last moment, true when the target got away; near(): about to arrive; done(hit).
 function Fx.missile(o)
-	o.speed, o.t, o.turn = math.max(170, (o.speed or 100) + 60), 0, 2.6
-	o.smoke, o.glow = at("smoke", o.x, o.y, o.z, 1.3), at("flare", o.x, o.y, o.z, 1.6)
+	-- it drops off its rail first, and the motor lights a moment later
+	o.speed, o.t, o.turn, o.cold = (o.speed or 100) + 6, 0, 2.6, 0.22
 	table.insert(shots, o)
 	return o
 end
@@ -119,11 +128,20 @@ local function finish(i, o, hit)
 	table.remove(shots, i)
 	off(o.smoke, true)
 	off(o.glow)
+	off(o.fire)
 	if o.done and not o.told then o.done(hit) end
 end
 local function fly(i, o, dt)
 	o.t = o.t + dt
-	o.speed = math.min(430, o.speed + 210 * dt)
+	if o.cold then
+		o.cold = o.cold - dt
+		o.x, o.y, o.z = o.x + o.dx * o.speed * dt, o.y + o.dy * o.speed * dt, o.z + o.dz * o.speed * dt - 5 * dt
+		if o.cold > 0 then return end
+		o.cold, o.speed = nil, math.max(170, o.speed + 60)
+		o.smoke, o.glow, o.fire = at("smoke", o.x, o.y, o.z, 1.7), at("flare", o.x, o.y, o.z, 1.6), at("fire", o.x, o.y, o.z, 0.5)
+		return
+	end
+	o.speed = math.min(430, o.speed + 230 * dt)
 	local tx, ty, tz
 	if not o.lost then tx, ty, tz = o.aim() end
 	if tx then
@@ -155,7 +173,7 @@ local function fly(i, o, dt)
 		if o.done then o.told = true o.done(false) end
 	end
 	o.x, o.y, o.z = o.x + o.dx * o.speed * dt, o.y + o.dy * o.speed * dt, o.z + o.dz * o.speed * dt
-	for _, h in ipairs({ o.smoke or false, o.glow or false }) do
+	for _, h in ipairs({ o.smoke or false, o.glow or false, o.fire or false }) do
 		if h then W.call("GRAPHICS::SET_PARTICLE_FX_LOOPED_OFFSETS", "i32,v3,v3->", h, o.x, o.y, o.z, 0, 0, 0) end
 	end
 	if o.t > 9 then finish(i, o, false) end
@@ -177,14 +195,18 @@ function Fx.frame(dt)
 	end
 end
 
--- Drawn on top of the picture: a glowing line for each round. line(x1, y1, x2, y2) gets places on the screen from 0 to 1.
-function Fx.draw(line)
+-- Drawn on top of the picture: a short streak for each shell, thinner and fainter the further off it is, like the tracers
+-- of a real cannon. line(x1, y1, x2, y2, near) gets places on the screen from 0 to 1, and near from 1 (close) down to 0.
+function Fx.draw(line, ex, ey, ez)
 	for _, r in ipairs(rounds) do
 		if r.wait <= 0 then
 			local x1, y1 = W.on_screen(r.x, r.y, r.z)
 			if x1 then
-				local x2, y2 = W.on_screen(r.x - r.vx * 0.028, r.y - r.vy * 0.028, r.z - r.vz * 0.028)
-				if x2 then line(x1, y1, x2, y2) end
+				local x2, y2 = W.on_screen(r.x - r.vx * 0.012, r.y - r.vy * 0.012, r.z - r.vz * 0.012)
+				if x2 then
+					local far = ex and math.sqrt((r.x - ex) ^ 2 + (r.y - ey) ^ 2 + (r.z - ez) ^ 2) or 300
+					line(x1, y1, x2, y2, 1 / (1 + far / 180))
+				end
 			end
 		end
 	end

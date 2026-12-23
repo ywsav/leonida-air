@@ -213,7 +213,8 @@ end
 -- A missile from a to whoever t is ("me" or a jet). sure: how likely it is to get there.
 local function launch(J, d, from, v, t, sure, done, shaken)
 	local miss = J.rnd() > sure
-	Fx.missile({ x = from.x + from.dx * 10, y = from.y + from.dy * 10, z = from.z + from.dz * 10 - 1.6, dx = from.dx, dy = from.dy, dz = from.dz, speed = from.speed, miss = miss,
+	local x, y, z = Fx.rail(from.x, from.y, from.z, from.dx, from.dy, from.dz)
+	Fx.missile({ x = x, y = y, z = z, dx = from.dx, dy = from.dy, dz = from.dz, speed = from.speed, miss = miss,
 		aim = function()
 			if J.dog ~= d then return nil end
 			if t == "me" then return W.pos(J.ac) end
@@ -268,8 +269,7 @@ local function lock(J, d, dt)
 		if x then
 			local near = best and best.n < 900 and best.o < 0.2
 			local a = near and best.a or nil
-			Fx.burst(J.ac, x, y, z, P.dx, P.dy, P.dz, a and a.x + a.dx * a.speed * best.n / 900 or x + P.dx * 700, a and a.y + a.dy * a.speed * best.n / 900 or y + P.dy * 700,
-				a and a.z + a.dz * a.speed * best.n / 900 or z + P.dz * 700, near and 9 or 14, J.rnd)
+			d.bursts = (d.bursts or 0) + 1 -- the shells you see are the cannon's own
 			if near and J.rnd() < 0.9 - best.o * 2.5 - best.n / 1800 then
 				best.hp = best.hp - 0.24
 				Fx.hit(best.v, J.rnd() < 0.5 and 1 or -1)

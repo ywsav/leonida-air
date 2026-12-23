@@ -189,13 +189,18 @@ function G.crime(l) G.wanted = math.max(G.wanted, math.min(l, G.maxw)) end
 N["PLAYER::GET_PLAYER_WANTED_LEVEL"] = function() return G.wanted end
 N["VISE::_IS_MISSION_ACTIVE"] = function() return G.story end
 N["STREAMING::IS_PLAYER_SWITCH_IN_PROGRESS"] = function() return false end
+N["VISE::_BANK_CREDIT"] = function(d) if G.opts.no_wallet or G.opts.no_bank then return -1 end local fits = math.min(d, G.opts.bank_room or d) G.bank = (G.bank or 0) + fits G.cash = G.cash + fits return fits end
+N["VISE::_PHONE_NOTIFY"] = function(_, _, _, body) G.phone = body return 1 end
+N["PLAYER::GET_PLAYERS_LAST_VEHICLE"] = function() return G.last_ride end
+N["ENTITY::IS_ENTITY_A_MISSION_ENTITY"] = function(h) return E(h).mission == true end
+N["VEHICLE::GET_VEHICLE_NUMBER_OF_PASSENGERS"] = function(v) local n = 0 for s in pairs(E(v).seats) do if s ~= -1 then n = n + 1 end end return n end
 N["VISE::_ADD_CASH"] = function(_, d) if G.opts.no_wallet then return -1 end G.cash = G.cash + d return G.cash end
 N["MISC::SET_WEATHER_TYPE"] = function(h) G.weather = h end
 N["MISC::SET_WIND_SPEED"] = function() end
 N["MISC::GET_NEXT_WEATHER_TYPE_HASH_NAME"] = function() return G.weather or 0 end
 N["MISC::CLEAR_OVERRIDE_WEATHER"] = function() G.weather = nil end
 N["MISC::CLEAR_WEATHER_TYPE_PERSIST"] = function() end
-N["MISC::_SET_WEATHER_TYPE_FROZEN"] = function() end
+N["MISC::_SET_WEATHER_TYPE_FROZEN"] = function(on) G.sky_frozen = on end
 N["MISC::FORCE_LIGHTNING_FLASH"] = function() end
 N["ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND"] = function(v) local e = E(v) local h = e.z - math.max(G.top(e.x, e.y), e.x > 2300 and 0 or -99) return G.opts.numb and math.min(h, 6) or h end
 N["ENTITY::GET_ENTITY_FORWARD_VECTOR"] = function(v) local e = E(v) return -math.sin(e.h), math.cos(e.h), math.sin(math.rad(e.pitch)) end
@@ -251,7 +256,8 @@ vise = {
     handle_valid = function(h) return type(h) == "string" and #h == 16 and h ~= NONE end,
     resolve = function(n) return N[n] and "0x1" or nil end,
     call = function(name, sig, ...)
-      G.callsTotal = G.callsTotal + 1
+      -- looking whether the map pins are still there is the one thing that goes on while nothing happens
+      if name ~= "MAP::DOES_BLIP_EXIST" and name ~= "MAP::GET_BLIP_COORDS" and name ~= "STREAMING::IS_PLAYER_SWITCH_IN_PROGRESS" then G.callsTotal = G.callsTotal + 1 end
       if sig:sub(1,1) == "h" and not name:find("OUTFIT_REQUEST") and name ~= "ENTITY::DOES_ENTITY_EXIST" and not E((...)) then G.stale=true end
       G.calls[name] = (G.calls[name] or 0) + 1
       if G.fail[name] then error("forced fault") end
@@ -297,11 +303,16 @@ function UI.subtitles() return { say = function(_, w, t) table.insert(G.says, w 
 function UI.objective() return { set = function(_, t) G.goal = t end } end
 function UI.notify(t) table.insert(G.notes, t) if G.verbose then print("   note: " .. t) end end
 function UI.open_with(f) G.open_menu = f end
-function UI.close_all() UI._busy = false end
+-- like the kit: a stack of pages, all of them drawn, only the top one with the controls
+UI.stack = {}
+function UI.is_open(m) for _, o in ipairs(UI.stack) do if o == m then return true end end return false end
+function UI.replace(old, new) for i, o in ipairs(UI.stack) do if o == old then UI.stack[i] = new G.top_menu = new return end end new:open() end
+function UI.back() local m = UI.stack[#UI.stack] if m.parent then UI.replace(m, m.parent) else table.remove(UI.stack) UI._busy = #UI.stack > 0 end end
+function UI.close_all() UI._busy = false UI.stack = {} end
 local function row(k) return function(label, a, b, c) assert(type(label) == "string") return { kind = k, label = label, a = a, b = b, c = c } end end
 UI.action, UI.info, UI.header, UI.toggle, UI.choice, UI.submenu = row("action"), row("info"), row("header"), row("toggle"), row("choice"), row("submenu")
 G.menus = {}
-function UI.menu(title, rows) local m = { title = title, rows = rows } function m:set_rows(r) self.rows = r end function m:open() UI._busy = true G.top_menu = self end G.menus[title] = m return m end
+function UI.menu(title, rows) local m = { title = title, rows = rows } function m:set_rows(r) self.rows = r end function m:open() UI._busy = true G.top_menu = self for i, o in ipairs(UI.stack) do if o == self then table.remove(UI.stack, i) break end end table.insert(UI.stack, self) end G.menus[title] = m return m end
 function UI.tick(dt)
   G.uiFrames=G.uiFrames+1
   if G.keys.PAGEUP and not G.menuHeld then G.open_menu() end

@@ -209,7 +209,11 @@ function A.tick(J, dt, me)
 	local v = d.v
 	d.t, d.elapsed = d.t + dt, d.elapsed + dt
 	if d.elapsed > 32 + (d.extra or 0) + math.max(0, math.min(d.longest or 0, 24) - 10) then J.fail("Departure timed out. Park before boarding.", true) return end
-	if not W.valid(v) or not W.driveable(v) or W.dead(v) then J.fail("Aircraft unavailable.", true) return end
+	if not W.valid(v) or not W.driveable(v) or W.dead(v) then
+		vise.log(string.format("flight_deck: aircraft lost before take-off: there %s, wrecked %s, body %.2f", tostring(W.valid(v)), tostring(W.valid(v) and W.dead(v)), W.valid(v) and W.body_health(v) or -1))
+		J.fail("Your aircraft was damaged before take-off.", true)
+		return
+	end
 	if J.ride then
 		if not W.valid(J.ride.pilot) or W.driver(v) ~= J.ride.pilot then J.fail("The pilot is unavailable.", true) return end
 	elseif W.driver(v) ~= me then J.fail("You left the controls during boarding.", true) return end

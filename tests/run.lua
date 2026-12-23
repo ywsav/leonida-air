@@ -48,7 +48,7 @@ local function clean(what)
   assert(not me.inv, what .. ": player still invincible")
   assert(G.trackers[1]:count() == 0, what .. ": blips left " .. G.trackers[1]:count())
   assert(next(G.fx) == nil and #package.loaded["FlightFx"].rounds == 0 and #package.loaded["FlightFx"].shots == 0, what .. ": effects left running")
-  assert(G.weather == nil, what .. ": weather left changed")
+  assert(G.weather == nil and not G.sky_frozen, what .. ": weather left changed")
   assert(not G.ignore, what .. ": police still ignoring")
   assert(not me.unseen, what .. ": people still ignoring")
   assert(J.black < 0.01 or J.dark == 0, what .. ": screen left black")
@@ -507,11 +507,11 @@ test("weapons: cannon selected fires no missiles, missiles selected fires no can
     local Fx = package.loaded["FlightFx"] local mine, bursts = 0, 0
     local m, b = Fx.missile, Fx.burst
     local had = d.missiles
-    Fx.burst = function(v, ...) if v == J.ac then bursts = bursts + 1 end return b(v, ...) end
+    Fx.burst = function(v, ...) assert(v ~= J.ac, "lines painted over your own cannon") return b(v, ...) end
     local trig = host.trigger if fire == "both" then host.trigger = function() return true end end
     play(G.t + 60, function() G.fire = fire == "button" G.keys["Y"] = false if d.missiles < had then mine = mine + 1 end had = d.missiles return get() ~= d or not J.leg or J.leg.t == "land" end)
     Fx.burst, host.trigger, G.fire, G.weapon = b, trig, nil, nil J.cancel() for _ = 1, 40 do G.step(0.05) end
-    return mine, bursts
+    return mine, d.bursts or 0
   end
   for _, k in ipairs({ { function() return fight({}, 5, "five", { noskip = true, hands_off = true }) end, function() return J.dog end }, { function() return raid({}, 5, "area", { noskip = true, hands_off = true }, true) end, function() return J.strike end } }) do
     local m, b = run(k[1], k[2], GUN, "button") assert(m == 0 and b > 0, "cannon: " .. m .. " missiles, " .. b)
@@ -730,7 +730,7 @@ test("roof: a moved pickup still flies to payday", function()
   clean("moved")
 end)
 test("roof: the elevator uses a helicopter already standing there", function()
-  for _, model in ipairs({ "maverick", "0xA71A14DE62ABC578" }) do
+  for _, model in ipairs({ "maverick", "swift" }) do
     boot({}, 3) style = {}
     local c = contract("vip", 5)
     local v = roof_heli(c.start, model)
@@ -740,6 +740,61 @@ test("roof: the elevator uses a helicopter already standing there", function()
     assert(math.abs(G.me.z - c.start.z) < 4, "not on the roof")
     play(1500) assert(host.store.flights == 1, J.phase .. " " .. tostring(J.line)) clean("parked")
   end
+end)
+test("roof: whatever is parked on the pad makes room for the contract's own helicopter", function()
+  for _, how in ipairs({ "street", "up", "teleport" }) do
+    boot({}, 3) style = {}
+    local c = contract("vip", 5)
+    local parked = { roof_heli(c.start, "0x785D0AEFE4DFABBB"), roof_heli(c.start, "maverick", 14), roof_heli(c.start, "car", -12) }
+    for _, v in ipairs(parked) do v.mission = v.model == "car" end
+    parked[2].dead = true
+    G.last_ride = parked[1].id
+    if how == "up" then on_roof(c.start, 20) end
+    assert(J.accept(c))
+    local pulled
+    play(100, function()
+      if how == "teleport" and J.phase == "roof" and J.black > 0.99 and J.t > 1.8 and not pulled then pulled = true G.me.x, G.me.y, G.me.z = c.start.x + 30, c.start.y, 5 end
+      return J.phase == "board" and not J.roof
+    end)
+    assert(J.phase == "board" and how ~= "teleport" or pulled, J.phase)
+    for _, v in ipairs(parked) do assert(not G.ents[v.id], "still parked there: " .. v.model) end
+    assert(math.abs(G.me.z - c.start.z) < 4 and J.def == data().aircraft.volatus, "not up there with the right one")
+    G.last_ride = nil
+    J.cancel() clean("pad cleared")
+  end
+end)
+test("roof: the pad you fly to is empty when you get there, people in their aircraft are left alone", function()
+  boot({}, 3) style = {}
+  local c = contract("vip", 5)
+  local to = data().find(data().roofs, c.legs[#c.legs].place)
+  local a, b = roof_heli(to, "maverick"), roof_heli(to, "swift", 20)
+  b.seats[0] = G.add("ped", "x", 0, 0, 0).id
+  assert(J.accept(c)) play(1500)
+  assert(host.store.flights == 1 and not G.ents[a.id] and G.ents[b.id], "pad at the other end")
+end)
+test("pay: into the bank with a notice on the phone, the rest and everything else to the wallet", function()
+  for _, k in ipairs({ { {}, true }, { { bank_room = 100 }, false }, { { no_bank = true }, false } }) do
+    boot(k[1], 3) style = {} G.bank, G.phone = 0, nil
+    fly("vip", 5)
+    local paid = G.cash - 5000
+    assert(host.store.flights == 1 and paid > 1000 and host.store.earned == paid and G.result.paid == paid, "paid " .. paid)
+    assert((G.bank == paid) == k[2] and G.result.banked == k[2] and G.phone, "bank " .. G.bank .. " of " .. paid)
+    if k[1].bank_room then assert(G.bank == 100) end
+  end
+end)
+test("party: nobody is left standing outside when the clients are already seated", function()
+  local seen = 0
+  for seed = 1, 40 do
+    boot({}, seed) style = {}
+    local c = contract("vip", seed) assert(J.accept(c))
+    play(100, function() return J.party and #J.party.todo == 0 end)
+    if J.party and J.party.inside then
+      seen = seen + 1
+      for _, g in ipairs(J.party.people) do assert(g.rider, "a " .. g.role .. " stands outside") end
+    end
+    if seen >= 3 then break end
+  end
+  assert(seen >= 2, "never seated first")
 end)
 test("roof: a car or an occupied helicopter up there is not taken", function()
   boot({}, 3) style = {}
@@ -1044,6 +1099,9 @@ test("menu builds, offers and accepts; system check runs", function()
       local all = "" for _, q in ipairs(page.rows) do all = all .. q.label .. "|" end
       assert(all:find("Weather") and all:find("Cruise at") and all:find("From"), all)
       count(page.rows, page.title)
+      -- one page on screen, and Back goes to the list, then to the front page
+      assert(#G.UI.stack == 1 and G.UI.stack[1] == page, #G.UI.stack .. " pages on top of each other")
+      G.UI.back() assert(#G.UI.stack == 1 and G.UI.stack[1] == listing, "back did not return to the list")
       G.top_menu = listing
     end
     for _ = 1, 8 do
@@ -1052,6 +1110,9 @@ test("menu builds, offers and accepts; system check runs", function()
     end
     assert(fresh or home.rows[i].label:find("Passenger"), "refresh changed nothing in " .. home.rows[i].label)
   end
+  G.UI.back() assert(#G.UI.stack == 1 and G.UI.stack[1] == home, "back did not return to the front page")
+  for _, r in ipairs(home.rows) do if r.label == "Career" then r.a() end end
+  assert(#G.UI.stack == 1 and G.UI.stack[1].title == "Career") G.UI.back() assert(G.UI.stack[1] == home)
   assert(most <= 345, "too many letters for the game to show: " .. most)
   home.rows[2].a() jobs()[1].a() G.top_menu.rows[1].a()
   G.tick(0.05)
@@ -1064,7 +1125,7 @@ test("menu builds, offers and accepts; system check runs", function()
   for _, r in ipairs(home.rows) do if r.label == "Career" then r.a() end end
   for _, r in ipairs(G.menus["Airfield Tools"].rows) do if r.kind == "action" then r.a() G.tick(0.05) end end
   local n = G.notes[#G.notes]
-  assert(n:find("23 of 23") and n:find("Uniforms 8 of 8"), n)
+  assert(n:find("25 of 25") and n:find("Uniforms 8 of 8"), n)
 end)
 test("route: a waypoint for every stop, yours to remove, your own back afterward", function()
   local function run(n) for _ = 1, n or 40 do G.step(0.05) end end
@@ -1586,6 +1647,7 @@ test("runway: heading preview and spawn stay on the chosen line, ignoring old pa
     clean("heading")
   end
 end)
+local function taxi(model,x,y,z) local v=G.add("vehicle",model,x,y,z) v.seats[-1]=G.add("ped","x",0,0,0).id return v end -- somebody at the controls
 test("runway: short, obstructed, flooded or unloaded strips never create a jet",function()
   for _,o in ipairs({
     {stream=60},
@@ -1596,7 +1658,7 @@ test("runway: short, obstructed, flooded or unloaded strips never create a jet",
     {truck=true}
   }) do
     local s=line_up(o)
-    if o.truck then for k=0,3 do G.add("vehicle","truck",s.x+30,s.y+52+k*40,5) end end
+    if o.truck then for k=0,3 do taxi("truck",s.x+30,s.y+52+k*40,5) end end
     assert(J.bring_here())
     for _=1,700 do G.step(.05) end
     assert(not G.calls["VISE::_CREATE_VEHICLE"] and J.phase=="travel" and J.action)
@@ -1608,7 +1670,7 @@ local function lined_up(steps) for _=1,steps or 700 do G.step(.05) if J.phase=="
 test("runway: landed planes ahead, a car beside you and planes behind never block it",function()
   for name,at in pairs({ahead={0,300},near={20,160},beside={5,2},behind={0,-15}}) do
     local s=line_up({})
-    G.add("vehicle","plane",s.x+at[1],s.y+at[2],5)
+    taxi("plane",s.x+at[1],s.y+at[2],5)
     assert(J.bring_here())
     assert(lined_up(200),name.." blocked it: "..J.phase.." "..table.concat(G.notes," / "))
     if name=="ahead" then assert(table.concat(G.notes," "):find("Aircraft ahead"),"no warning") end
@@ -1617,13 +1679,18 @@ test("runway: landed planes ahead, a car beside you and planes behind never bloc
 end)
 test("runway: a plane on the spot makes it slide forward, or wait until it taxies off",function()
   local s=line_up({})
-  G.add("vehicle","plane",s.x,s.y+52,5)
+  local empty=G.add("vehicle","plane",s.x,s.y+52,5)
+  assert(J.bring_here() and lined_up())
+  assert(not G.ents[empty.id] and math.abs(G.ents[J.ac].y-(s.y+52))<1,"an empty one is cleared away")
+  J.cancel() clean("cleared")
+  s=line_up({})
+  taxi("plane",s.x,s.y+52,5)
   assert(J.bring_here() and lined_up())
   assert(math.abs(G.ents[J.ac].y-(s.y+132))<1,"at "..G.ents[J.ac].y-s.y)
   J.cancel() clean("slide")
   s=line_up({})
   local all={}
-  for k=0,3 do all[k+1]=G.add("vehicle","plane",s.x+10,s.y+52+k*40,5) end
+  for k=0,3 do all[k+1]=taxi("plane",s.x+10,s.y+52+k*40,5) end
   assert(J.bring_here())
   for _=1,100 do G.step(.05) end
   assert(J.phase=="stage" and J.line:find("Waiting for traffic"),J.line)
@@ -2686,7 +2753,7 @@ test("clients: they are there before you, get in, and are met at the other end",
     kinds[(first or "walk") .. " " .. m] = (kinds[(first or "walk") .. " " .. m] or 0) + 1
     assert(not first or aboard >= math.min(4, c.pax) and aboard <= 4, m .. " aboard " .. aboard .. " of " .. c.pax .. " " .. tostring(first))
     if m ~= "tour" then
-      assert(met or c.client.family, m .. " nobody met them")
+      assert(met or c.client.family or aboard >= 4, m .. " nobody met them")
       for _, s in ipairs(G.says) do if s:find(c.client.bye, 1, true) then bye = true end end assert(bye, "no goodbye")
     end
     for _ = 1, 60 do G.step(0.05) end clean(m .. " clients")

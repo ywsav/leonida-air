@@ -1,6 +1,6 @@
 --!nonstrict
 -- Copyright (c) 2026 ywsav. All rights reserved. Not open source, do not reuse or re-upload: see LICENSE.txt.
--- Leonida Air 0.10.2: a pilot career for GTA VI story mode (VISE 0.9.x, build 1.0.2.1).
+-- Leonida Air 0.11.0: a pilot career for GTA VI story mode (VISE 0.9.x, build 1.0.2.1).
 -- Page Up opens the menu (RB + D-pad Left on a pad). Hold Y (or D-pad Right) for the action on screen.
 local MENU_KEY, MENU_PAD = "PAGEUP", { "RB", "DPAD_LEFT" }
 local ACTION_KEY, ACTION_PAD = "Y", "DPAD_RIGHT"
@@ -22,6 +22,11 @@ end
 settings.pay = settings.pay < 1 and 0.75 or settings.pay > 1 and 1.25 or 1
 local store = vise.storage.get("career")
 if type(store) ~= "table" then store = {} end
+if store.stands and store.pads ~= 1 then
+	-- rooftop spots from before 0.11.0 may be squeezed in beside something that was parked on the pad
+	for _, r in ipairs(D.roofs) do store.stands[r.id .. ":heli"] = nil end
+end
+store.pads = 1
 store.bad = nil -- rooftops found blocked: only for this session, what stood there may be gone
 
 local H = require("FlightHud")(UI, settings)
@@ -30,7 +35,7 @@ local Voice = require("FlightVoice")
 local goal_text = UI.objective("", { time = 0.01 })
 
 local notice_time = 0
-local host = { store = store, settings = settings, rnd = math.random, alt = H.alt, dist = H.dist }
+local host = { store = store, settings = settings, rnd = math.random, alt = H.alt, dist = H.dist, money = H.money }
 function host.save()
 	if not vise.storage.set("career", store) then vise.log("flight_deck: career not saved") end
 end
@@ -81,7 +86,7 @@ host.refresh_map = airports.refresh
 -- System check ----------------------------------------------------------------------
 -- Looks for every native the mod uses, without calling them, and says so in vise.log.
 local NEEDS = {
-	"VISE::_CREATE_VEHICLE", "VISE::_CREATE_PED", "VISE::_ADD_CASH", "VISE::_IS_MISSION_ACTIVE", "ENTITY::_GET_ENTITIES_NEAR_POINT",
+	"VISE::_CREATE_VEHICLE", "VISE::_CREATE_PED", "VISE::_ADD_CASH", "VISE::_BANK_CREDIT", "VISE::_PHONE_NOTIFY", "VISE::_IS_MISSION_ACTIVE", "ENTITY::_GET_ENTITIES_NEAR_POINT",
 	"MISC::_GET_VEHICLE_FROM_INDEXED_ITEM", "MISC::GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD", "TASK::TASK_PLANE_MISSION", "TASK::TASK_HELI_MISSION",
 	"TASK::TASK_HELI_CHASE", "TASK::TASK_BOAT_MISSION", "TASK::TASK_VEHICLE_DRIVE_TO_COORD", "PED::SET_PED_INTO_VEHICLE",
 	"VEHICLE::SET_PLANE_TURBULENCE_MULTIPLIER", "ENTITY::SET_ENTITY_VELOCITY", "MISC::SET_WEATHER_TYPE",
@@ -120,7 +125,7 @@ UI.open_with(M.toggle, { key = MENU_KEY, pad = MENU_PAD })
 H.key = ACTION_KEY
 
 -- Tick ------------------------------------------------------------------------------
-local started, blip_wait, wake = false, 0, 0
+local started, blip_wait, wake, heal_wait, heal_n = false, 0, 0, 3, 0
 local function menu_down()
 	if vise.input.is_down(MENU_KEY) then return true end
 	if not vise.input.pad_connected() then return false end
@@ -175,6 +180,12 @@ vise.on_tick(function(dt)
 	local ok_law, law_err = pcall(J.law, d)
 	if not ok_law then vise.log("flight_deck: law " .. tostring(law_err)) end
 	pcall(Route.tick, d, J.phase == "idle", host.where)
+	heal_wait = heal_wait - d
+	if heal_wait <= 0 then
+		heal_n = heal_n + 1
+		heal_wait = heal_n < 30 and 5 or 60 -- after the first minutes only a save that is loaded again can take them
+		if not W.switching() then pcall(airports.heal) end
+	end
 	if asleep then return end
 	wake, notice_time = math.max(0, wake - d), math.max(0, notice_time - d)
 	Voice.tick(d)

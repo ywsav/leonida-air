@@ -78,6 +78,7 @@ function Runway.scan(a, length)
 			return refuse("Runway not loaded.", base or a.z - 1)
 		end
 		local why
+		if d == -STEP then W.clear_parked(cx, cy, gz, PAD) end
 		if d == -STEP and occupied(cx, cy, gz, PAD) then why = "traffic"
 		elseif math.abs(gz - a.z) > 5 or (previous and math.abs(gz - previous) > 1.5) then why = "uneven" end
 		if not why then

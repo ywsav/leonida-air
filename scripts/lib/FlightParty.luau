@@ -27,7 +27,8 @@ function P.begin(J)
 		local role = c.mode == "tour" and "tourist" or c.client.family and "family" or i == 2 and c.client.guard and "guard" or "vip"
 		table.insert(p.todo, { rider = true, role = role, n = i, dist = 4 + (i % 2), lane = (i - (riders + 1) / 2) * 1.6 })
 	end
-	if riders < 4 and c.mode ~= "tour" then
+	-- somebody to see them off. Not when they are seated already: whoever is outside then looks forgotten.
+	if riders < 4 and c.mode ~= "tour" and not inside then
 		table.insert(p.todo, { role = c.mode == "vip" and "assistant" or "valet", n = riders + 1, dist = 7, lane = riders * 0.8 + 1.2 })
 	end
 	for _, g in ipairs(p.todo) do g.pace, g.delay, g.side, g.t, g.still, g.tries = g.role == "family" and g.n == 3 and 0.8 or 1, (g.n - 1) * 0.9, 1, 0, 0, 0 end

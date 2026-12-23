@@ -221,6 +221,29 @@ function W.delete(h, kind)
 	if W.valid(h) then call("ENTITY::DELETE_ENTITY", "buf->", handle_buf(h)) end
 end
 
+-- Takes away parked vehicles that stand where an aircraft has to go. Never one with somebody in it, one of the mod's own,
+-- or the one you or your partner sit in. Away from the helipads (all is not set) what you drove last stays too, and
+-- so does anything the story or another mod looks after. Returns how many went.
+function W.clear_parked(x, y, z, r, all, band)
+	local me = W.player()
+	if not me or W.in_story() then return 0 end
+	local mate = W.partner()
+	local mine, theirs = W.vehicle_of(me), mate and W.vehicle_of(mate)
+	local last = not all and call("PLAYER::GET_PLAYERS_LAST_VEHICLE", "->h") or nil
+	local gone = 0
+	for _, v in ipairs((W.near(x, y, z, r, 2))) do
+		local _, _, vz = W.pos(v)
+		if vz and math.abs(vz - z) < (band or 12) and v ~= mine and v ~= theirs and v ~= last and not owned[v] and not W.driver(v)
+			and call("VEHICLE::GET_VEHICLE_NUMBER_OF_PASSENGERS", "h->i32", v) == 0
+			and (all or call("ENTITY::IS_ENTITY_A_MISSION_ENTITY", "h->b", v) == false) then
+			W.own(v)
+			W.delete(v, "vehicle")
+			gone = gone + 1
+		end
+	end
+	return gone
+end
+
 -- Everything of a kind near a point, by the game's own list. kind 2 is vehicles, 1 people.
 function W.near(x, y, z, r, kind)
 	local out = {}
@@ -648,6 +671,7 @@ function W.find_stand(o)
 					local z = W.flat(c.x, c.y, o.z + 40, o.size, o.tol or 0.9)
 					local ok = z and math.abs(z - o.z) < 20
 					if ok then
+						W.clear_parked(c.x, c.y, z, o.size + 4)
 						local around, all = W.near(c.x, c.y, z, o.size + 4, 2)
 						ok = all
 						for _, v in ipairs(around) do if v ~= o.mine then ok = false end end
@@ -966,6 +990,32 @@ function W.cash(delta)
 	return nil
 end
 
+-- Straight into the bank account, the way the game itself pays you. What doesn't fit there, or everything when the bank
+-- can't be reached, goes to the wallet. Returns how much was paid, and how much of it went to the bank.
+function W.pay(amount)
+	amount = math.floor(amount)
+	if amount <= 0 then return 0, 0 end
+	local banked = tonumber(call("VISE::_BANK_CREDIT", "i64->i64", amount) or 0) or 0
+	banked = math.max(0, math.min(amount, banked))
+	local rest = amount - banked
+	if rest > 0 and not W.cash(rest) then return banked, banked end
+	return amount, banked
+end
+-- A notice on your phone, like the ones from the payment app. Nothing is saved. False when this VISE can't do it.
+local function text_buf(s)
+	local b = buffer.create(#s + 1)
+	buffer.writestring(b, 0, s)
+	return b
+end
+function W.phone(from, title, body)
+	if type(N.resolve) == "function" then
+		local ok, found = pcall(N.resolve, "VISE::_PHONE_NOTIFY")
+		if not ok or not found then return false end
+	end
+	local id = call("VISE::_PHONE_NOTIFY", "u32,buf,buf,buf,u32,u64,u32->u32", vise.joaat("leonida_air_pay"), text_buf(from), text_buf(title), text_buf(body), 0, 0, 7000)
+	return type(id) == "number" and id > 0
+end
+
 -- Weather -------------------------------------------------------------------------
 local touched = false
 local sky = nil
@@ -976,13 +1026,19 @@ function W.weather(w, secs)
 	local hash = vise.joaat(w.key)
 	-- asking again for the weather that is already there makes the sky start over
 	if not touched or not sky or sky.hash ~= hash then
+		if sky and sky.held then call("MISC::_SET_WEATHER_TYPE_FROZEN", "b->", false) end
 		call("MISC::SET_WEATHER_TYPE", "u32,b,b,b,f32,b,b->", hash, false, true, true, secs or 20, false, false)
 		sky = { hash = hash, key = w.key, wait = (secs or 20) + 6, fixes = 0 }
 	end
 	touched = true
 	call("MISC::SET_WIND_SPEED", "f32->", w.wind)
 end
-local function pin() call("MISC::SET_WEATHER_TYPE", "u32,b,b,b,f32,b,b->", sky.hash, true, true, false, 0, false, false) end
+-- Under the name the game itself gave back: held under any other, its own rotation still moved on every 40 seconds.
+local function pin(now)
+	call("MISC::SET_WEATHER_TYPE", "u32,b,b,b,f32,b,b->", now, true, true, false, 0, false, false)
+	call("MISC::_SET_WEATHER_TYPE_FROZEN", "b->", true)
+	sky.held = true
+end
 -- The game can move on to weather of its own on a long flight. Looks every few seconds and puts the contract's back.
 function W.hold_weather(dt, z)
 	if not touched or not sky then return end
@@ -994,13 +1050,14 @@ function W.hold_weather(dt, z)
 		sky.sure = is_ours(now) -- only trust the reading when it knew the weather we asked for
 		vise.log(string.format("flight_deck: weather %s, reads 0x%08X%s", sky.key, now or 0, sky.sure and "" or ", not what was asked"))
 		-- it has arrived: now it stays, instead of being the next one in the game's own rotation
-		if sky.sure then pin() end
+		if sky.sure then pin(now) end
 	elseif sky.loose and is_ours(now) then
 		sky.loose = nil
-		pin()
+		pin(now)
 	elseif sky.sure and now and not is_ours(now) and sky.fixes < 8 then
 		sky.fixes, sky.wait, sky.loose = sky.fixes + 1, 16, true
 		vise.log(string.format("flight_deck: weather became 0x%08X at %.0f m, %s put back", now, z or 0, sky.key))
+		if sky.held then call("MISC::_SET_WEATHER_TYPE_FROZEN", "b->", false) sky.held = nil end
 		call("MISC::SET_WEATHER_TYPE", "u32,b,b,b,f32,b,b->", sky.hash, false, true, true, 10, false, false)
 	end
 end

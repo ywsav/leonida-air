@@ -23,6 +23,26 @@ return function(UI, J, H, host)
 	local terms = UI.menu("Pilot Terms", {})
 	local home = UI.menu("Leonida Air", {}, { footer = "v" .. D.VERSION })
 
+	-- One page at a time. Opening a page over another leaves both on screen, on top of each other; this way the new one
+	-- takes the old one's place and Back returns to it.
+	local shown = nil
+	local function turn(page, from)
+		page.parent = from
+		if shown and UI.is_open(shown) then UI.replace(shown, page) else
+			UI.close_all()
+			page:open()
+		end
+		shown = page
+	end
+	local function on_screen()
+		local m = shown
+		for _ = 1, 4 do -- the last one opened, or one Back went to from there
+			if m and UI.is_open(m) then return m end
+			m = m and m.parent
+		end
+		return UI.is_open(home) and home or nil
+	end
+
 	local function accept(c)
 		UI.close_all()
 		later(function()
@@ -51,6 +71,7 @@ return function(UI, J, H, host)
 	end
 	-- Everything about one contract, in the same side panel. busy: it is the one you are flying.
 	local function show(c, x, y, busy)
+		shown = on_screen()
 		local dist = R.dist(x, y, c.start.x, c.start.y)
 		local rows = {}
 		if busy then table.insert(rows, UI.action("Back to the Flight", function() UI.close_all() end))
@@ -91,7 +112,7 @@ return function(UI, J, H, host)
 			table.insert(rows, row("Same job again", math.floor(R.repeat_cut((store.streak or 0) + 1) * 100 + 0.5) .. "% less"))
 		end
 		table.insert(rows, 2, UI.info(#c.title > ROOM and brief_name(c.title) or c.title))
-		UI.menu("Contract", rows):open()
+		turn(UI.menu("Contract", rows), shown)
 	end
 	-- Three contracts at a time in the side panel, so the game stays in view: name and pay, then two lines about it.
 	local again
@@ -131,8 +152,8 @@ return function(UI, J, H, host)
 		end
 		if #list == 0 then table.insert(rows, UI.info("Nothing right now", "Refresh or move on")) end
 		table.insert(rows, UI.action("Refresh", function() again(mode) end))
-		UI.close_all()
-		UI.menu(mode and mode.name or "Near You", rows):open()
+		shown = on_screen()
+		turn(UI.menu(mode and mode.name or "Near You", rows), home)
 	end
 	again = function(mode) later(function() offers(mode) end) end
 	-- The one you are flying.
@@ -261,7 +282,7 @@ return function(UI, J, H, host)
 		end
 		table.insert(rows, UI.submenu("Wardrobe", wardrobe))
 		table.insert(rows, UI.submenu("Airfield Tools", tools))
-		table.insert(rows, UI.action("Career", function() fill_career() career:open() end))
+		table.insert(rows, UI.action("Career", function() fill_career() shown = home turn(career, home) end))
 		local words = {}
 		for _, t in ipairs(Terms(H.alt)) do
 			table.insert(words, UI.action(t[1], function() UI.close_all() later(function() host.note(t[1] .. ": " .. t[2]) end) end))
@@ -274,7 +295,8 @@ return function(UI, J, H, host)
 	function M.toggle()
 		if UI.busy() then UI.close_all() return end
 		fill_home()
-		home:open()
+		shown = nil
+		turn(home, nil)
 	end
 	return M
 end

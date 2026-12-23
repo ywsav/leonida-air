@@ -5,7 +5,7 @@
 -- `sure = false` marks a place those lists call unconfirmed.
 local D = {}
 
-D.VERSION = "0.10.2"
+D.VERSION = "0.11.0"
 
 -- size: footprint radius in metres kept clear around the aircraft. run: metres of clear strip it wants ahead.
 -- speed: cruise m/s used for time budgets and AI pilots.
@@ -55,6 +55,7 @@ D.rescue = { polmav = "Air Ambulance", cargobob = "Rescue Cargobob" }
 -- Helicopters the mod never brings itself but accepts when you fly in with one or find it on the roof.
 D.other_helis = {
 	{ hash = "0xA71A14DE62ABC578", label = "Nagasaki Sea Sparrow", kind = "heli", size = 7, run = 0, speed = 50 }, -- vise-validate: model-hash
+	{ hash = "0x785D0AEFE4DFABBB", label = "Decker Crake", kind = "heli", size = 7, run = 0, speed = 55 }, -- vise-validate: model-hash
 }
 
 -- Characters by role.
@@ -104,7 +105,8 @@ D.roofs = {
 	{ id = "shorefront", name = "ShoreFront HQ", x = -425.0, y = -496.8, z = 192.9 },
 	{ id = "maven", name = "Maven Tower", x = -512.5, y = 530.4, z = 175.7 },
 	{ id = "lombank", name = "Lombank Tower", x = -1135.6, y = -1449.5, z = 118.4 },
-	{ id = "limit", name = "Limit Tower", x = -901.1, y = -133.7, z = 113.8 },
+	-- pad: where the painted one is, where that is known
+	{ id = "limit", name = "Limit Tower", x = -901.1, y = -133.7, z = 113.8, pad = { x = -885.2, y = -132.5, z = 103 } },
 }
 
 -- Open ground a helicopter can reach. r is generous: any safe spot nearby counts.

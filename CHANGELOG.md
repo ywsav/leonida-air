@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.11.0 - 2026-12-23
+
+### Added
+- **Paid into your bank.** Contract money goes straight to your bank account, with a payment notice on your phone. If the account is full or can't be reached, the rest goes to your wallet.
+- **Helipads are kept clear.** Empty vehicles parked on a rooftop pad are moved out of the way before your helicopter arrives, and again on the roof you fly to. Vehicles with somebody in them stay. At airfields the exact spot your aircraft needs is cleared too, but never the vehicle you drove last.
+- The Decker Crake counts as a helicopter you can bring to a contract yourself.
+
+### Changed
+- **Your own cannon looks like the cannon.** The yellow lines that were painted over it are gone: what you see now are the game's own shells. Other jets fire short, hot streaks that get thinner and fainter with distance.
+- **Missiles leave from under the wings**, left and right in turn. They drop off the rail first, then the motor lights and the smoke starts.
+- The elevator looks for the painted pad first and says "Going up" while the screen is black.
+- When the clients are already in their seats, no assistant is left standing beside the helicopter.
+
+### Fixed
+- Contract pages were drawn on top of the list behind them, which also cut off the highlight. There's one page at a time now, and Back returns to the list.
+- On Limit Tower the helicopter could end up on the edge of the roof, because another one stood on the pad.
+- Using another mod's teleport during the elevator ride no longer leaves you off the roof.
+- Contract weather is now held in place instead of slipping every 40 seconds or so.
+- Airfield icons that vanished while a save was loading come back by themselves.
+
 ## 0.10.2 - 2026-12-22
 
 ### Added

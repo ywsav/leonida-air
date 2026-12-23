@@ -5,7 +5,7 @@ Nothing here is promised. Each one gets checked in the game before it is built.
 ## Next up
 
 - **No "where did you go" message in a single-seat jet.** The game texts you when you fly away from Jason or Lucia, which breaks the moment on takeoff. Hold back only that message, only when they are around and the aircraft has no seat for them, from takeoff until the job ends. Every other message, call and mission stays as it is. Nothing changes outside a contract.
-- **Contract weather still slips once.** Seen on 0.10.2: a clear dogfight turned to showers for a moment before it was put back.
+- **Real bullets for the other jets.** Their gunfire is still drawn. Firing the game's own harmless rounds instead needs a careful look in the game first.
 
 ## Later
 

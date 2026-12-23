@@ -342,14 +342,15 @@ return function(host)
 		store.modes = store.modes or {}
 		store.modes[c.mode] = (store.modes[c.mode] or 0) + 1
 		local due = r.pay + (store.owed or 0)
-		if W.cash(due) then
-			store.earned = (store.earned or 0) + due
-			store.owed = 0
-			r.paid = due
-		else
-			store.owed = due
-			vise.log("flight_deck: the wallet did not take $" .. due .. "; owed on the next contract")
+		local paid, banked = W.pay(due)
+		store.owed = due - paid
+		if paid > 0 then
+			store.earned = (store.earned or 0) + paid
+			r.paid, r.banked = paid, banked == paid
+			local told = W.phone("BuckMe", "BuckMe", "Leonida Air sent you " .. host.money(paid))
+			vise.log(string.format("flight_deck: paid $%d, $%d of it to the bank, phone %s", paid, banked, told and "yes" or "no"))
 		end
+		if store.owed > 0 then vise.log("flight_deck: $" .. store.owed .. " could not be paid; owed on the next contract") end
 		if r.pay > (store.best or 0) then store.best = r.pay end
 		host.save()
 		local after = R.rank(store.xp)
@@ -786,6 +787,15 @@ return function(host)
 			-- A roof is hard: any open ground close by does as well, only without the rooftop bonus.
 			local roof = Guide.roof(leg, J.def)
 			local below = roof and (dist >= leg.r or math.abs(T.z - leg.z) > 45)
+			-- the pad you are heading for is empty by the time you get there
+			if dist < 420 and dist > 80 and leg.place and (leg.swept or 0) < 6 and J.clock > (leg.sweep_at or 0) then
+				local top = D.find(D.roofs, leg.place)
+				if top or D.find(D.hospitals, leg.place) then
+					leg.swept, leg.sweep_at = (leg.swept or 0) + 1, J.clock + 2.5
+					local n = W.clear_parked(leg.x, leg.y, leg.z, top and 45 or 14, top ~= nil, top and 18 or 6)
+					if n > 0 then vise.log("flight_deck: " .. n .. " parked out of the way at " .. leg.place) end
+				end
+			end
 			if roof and dist < 260 then J.line = "Land on the roof, or nearby" end
 			local down = not T.air and T.speed < 1.6 and (dist < leg.r or roof and dist < STREET)
 			if down and not J.flown and not leg.initial then
@@ -1059,6 +1069,7 @@ return function(host)
 		-- spots from before 0.8.1 were not lined up with anything: those are looked for again
 		for _, a in ipairs(store.avoid or {}) do if s and d2(a.x, a.y, s.x, s.y) < 12 then s = nil end end
 		if s and s.aimed and d2(x, y, s.x, s.y) < 110 and W.flat(s.x, s.y, s.z + 60, def.size, 1.2) then
+			W.clear_parked(s.x, s.y, s.z, def.size + 4)
 			local around, complete = W.near(s.x, s.y, s.z, def.size + 4, 2)
 			open = complete and #around == 0 and W.open_space(s.x, s.y, s.z, def.size) and d2(x, y, s.x, s.y) > def.size + 3
 				and (def.run == 0 or W.run(s.x, s.y, s.z, s.h, def.run, math.min(def.size, 12)) >= def.run * 0.45)
@@ -1136,6 +1147,7 @@ return function(host)
 		local off = def.size + 7
 		local px, py = x - math.sin(h) * off, y + math.cos(h) * off
 		local gz = W.flat(px, py, z + 60, def.size * 0.8, 1.6)
+		W.clear_parked(px, py, gz or z, def.size + 4)
 		local around, complete = W.near(px, py, gz or z, def.size + 4, 2)
 		if not gz or not complete or #around > 0 or not W.open_space(px, py, gz, def.size) then return false, "Not enough flat, open ground in front of you for a " .. def.label .. "." end
 		J.search = nil
@@ -1224,7 +1236,10 @@ return function(host)
 		for _, v in ipairs((W.near(roof.x, roof.y, roof.z, 45, 2))) do
 			local x, y, z = W.pos(v)
 			local a = x and math.abs(z - roof.z) < 15 and aircraft_def(W.model(v)) or nil
-			if a and a.kind == "heli" and not W.driver(v) and W.driveable(v) then
+			-- only the kind this contract is flown in: anything else makes room for it
+			local wanted = false
+			for _, k in ipairs(J.c.aircraft) do if D.aircraft[k] == a then wanted = true end end
+			if a and wanted and not W.driver(v) and W.driveable(v) and W.body_health(v) > 0.9 then
 				local d = d2(x, y, roof.x, roof.y)
 				if d < bd then best, def, bd = v, a, d end
 			end
@@ -1279,12 +1294,12 @@ return function(host)
 			for _, a in ipairs(store.avoid or {}) do if d2(a.x, a.y, roof.x, roof.y) < 90 then table.insert(r.avoid, a) end end
 			local saved = (store.stands or {})[roof.id .. ":heli"]
 			if saved and roof.z - saved.z > ROOF_BAND then saved = nil end
+			-- Easy going comes last everywhere: a real pad across the roof beats a ledge right beside you.
 			local up = on_roof(ox, oy, oz, roof)
-			for n, p in ipairs(PASSES) do
-				if up then table.insert(r.tries, { from = { x = ox, y = oy, z = oz }, p = p, reach = n == 4 and 4 or 24, grid = 4, band = 5, above = 5 }) end
-			end
+			if roof.pad then table.insert(r.tries, { from = roof.pad, p = PASSES[2], reach = 8, grid = 4, band = 4, above = 4 }) end
 			if saved then table.insert(r.tries, { from = saved, p = PASSES[2], reach = 8, grid = 4, band = 4, above = 4 }) end
 			for n, p in ipairs(PASSES) do
+				if up then table.insert(r.tries, { from = { x = ox, y = oy, z = oz }, p = p, reach = n == 4 and 4 or 24, grid = 4, band = 5, above = 5 }) end
 				table.insert(r.tries, { from = roof, p = p, reach = 52, grid = n > 2 and 4 or 5, band = ROOF_BAND, above = 32 })
 			end
 			J.roof = r
@@ -1299,6 +1314,12 @@ return function(host)
 						t = t + dt
 						if not Party.tick(J, dt) and t < 3.5 then return end
 						J.roof = nil
+						-- something else (another mod's teleport) may have taken you away meanwhile
+						local x, y, z = W.pos(me)
+						if r.stand and x and W.player() == me and not W.vehicle_of(me) and (d2(x, y, r.stand.x, r.stand.y) > 12 or math.abs(z - r.stand.z) > 6) then
+							vise.log("flight_deck: you were moved off the roof, back up")
+							W.place(me, r.stand.x, r.stand.y, r.stand.z)
+						end
 						J.show()
 					end }
 					return
@@ -1342,13 +1363,22 @@ return function(host)
 						elseif mate and not second then second = { x = px, y = py, z = gz + 1.05 } end
 					end
 				end
-				if not placed then W.seat(me, h, -1) end
+				if not placed then W.seat(me, h, -1)
+				else
+					local x, y, z = W.pos(me)
+					if x then r.stand = { x = x, y = y, z = z } end
+				end
 				J.crew.lift(mate, h, second)
 				out(true)
 			end
 			r.tick = function(dt)
 				r.t = r.t + dt
 				W.load_ground(roof.x, roof.y, roof.z)
+				local hx, hy, hz = W.pos(me)
+				if hx and W.player() == me and (d2(hx, hy, roof.x, roof.y) > 8 or math.abs(hz - roof.z - 28) > 8) then
+					W.place(me, roof.x, roof.y, roof.z + 28)
+					W.freeze(me, true)
+				end
 				-- A helicopter was brought in: only show it once it stands well and stays in one piece.
 				local n = r.trying
 				if n then
@@ -1402,21 +1432,40 @@ return function(host)
 						return
 					end
 				end
+				-- Whatever is parked up here makes room, before the search and again when it still ran into something.
+				if r.busy ~= false and (r.sweeps or 0) < 4 then
+					r.busy, r.sweeps = false, (r.sweeps or 0) + 1
+					local n = W.clear_parked(roof.x, roof.y, roof.z, 60, true, 18)
+					if n > 0 then
+						vise.log("flight_deck: " .. n .. " parked out of the way on " .. roof.id)
+						r.rest = 0.3
+					end
+				end
+				if r.rest then
+					r.rest = r.rest - dt
+					if r.rest > 0 then return end
+					r.rest = nil
+				end
 				if not r.find then
 					r.at = r.at + 1
 					local n = r.tries[r.at]
 					if not n then out(false) return end
 					r.find = W.find_stand({ x = n.from.x, y = n.from.y, z = n.from.z, size = n.p[1] or def.size, run = 0, reach = n.reach, grid = n.grid, top = 60,
 						band = n.band, above = n.above, tol = n.p[2], wide = n.p[3] or def.size, avoid = r.avoid })
-				elseif r.find.step(24) then
+				elseif r.find.step(40) then
 					local f, b = r.find, r.find.best
 					r.find = nil
 					if not b then
 						vise.log(string.format("flight_deck: roof search %d on %s: %d uneven, %d wrong height, %d vehicle, %d blocked, %d not loaded",
 							r.at, roof.id, f.why.uneven, f.why.height, f.why.vehicle, f.why.blocked, f.unloaded))
+						if f.why.vehicle > 0 and r.sweeps < 4 then
+							r.busy = true
+							if W.clear_parked(roof.x, roof.y, roof.z, 60, true, 18) > 0 then r.at, r.rest = r.at - 1, 0.3 end
+						end
 						return
 					end
-					vise.log("flight_deck: roof search " .. r.at .. " on " .. roof.id .. " found a spot")
+					vise.log("flight_deck: roof search " .. r.at .. " on " .. roof.id .. string.format(" found a spot at %.1f, %.1f, %.1f in %.1f s", b.x, b.y, b.z, r.t))
+					W.clear_parked(b.x, b.y, b.z, def.size + 10, true)
 					r.trying = { b = b, t = 0 }
 					bring(b, nil)
 				end

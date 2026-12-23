@@ -10,6 +10,7 @@ return function(UI, set)
 	local BG, AMBER, WHITE, DIM, RED, GREEN = { 16, 20, 28, 0.80 }, { 255, 190, 92 }, { 246, 248, 250 }, { 168, 178, 192 }, { 255, 98, 84 }, { 128, 222, 158 }
 	local TRACK = { 255, 255, 255, 0.16 }
 	local view, telemetry, black, action, result = nil, nil, 0, nil, nil
+	local caption, waited = nil, 0
 
 	function H.alt(m)
 		if set.metric then return math.floor(m + 0.5) .. " m" end
@@ -287,6 +288,7 @@ return function(UI, set)
 	-- One update a tick from the jobs.
 	function H.update(J, T)
 		view, telemetry, black, action = J.view(), T, J.black, J.action
+		caption = J.phase == "roof" and "Going up" or nil
 		local m = J.marker
 		if m and view and set.hud and (view.fly or J.phase == "board" or J.aiming) then
 			point[1], point[2], point[3] = m.x, m.y, m.z
@@ -314,7 +316,7 @@ return function(UI, set)
 				if keep[i] then table.insert(rows, { l[1], H.money(l[2]) }) else other = other + l[2] end
 			end
 			if other ~= 0 then table.insert(rows, { "Other", H.money(other) }) end
-			table.insert(rows, { "Paid", H.money(r.paid or 0), true })
+			table.insert(rows, { r.banked and "Paid to your bank" or "Paid", H.money(r.paid or 0), true })
 			if not r.paid then rows[#rows] = { "Owed", H.money(r.pay), true } end
 			sub = r.stars .. " of 5 stars   +" .. r.xp .. " XP" .. (r.landing and "   " .. r.landing .. " landing" or "")
 			if r.rank_up then table.insert(rows, { "Promoted", r.rank_up, true }) end
@@ -329,11 +331,16 @@ return function(UI, set)
 	function H.has_result() return result ~= nil end
 
 	-- gunfire and missiles, drawn where they are in the world
-	local TRACE = { 255, 214, 120, 0.95 }
 	local function fight()
 		if #Fx.rounds == 0 or UI.busy() then return end
 		local w, h = UI.width(), UI.height()
-		Fx.draw(function(x1, y1, x2, y2) Draw.line(x1 * w, y1 * h, x2 * w, y2 * h, 2.5, TRACE) end)
+		local T = telemetry or {}
+		Fx.draw(function(x1, y1, x2, y2, near)
+			x1, y1, x2, y2 = x1 * w, y1 * h, x2 * w, y2 * h
+			-- a hot core, and close by the glow around it
+			if near > 0.45 then Draw.line(x1, y1, x2, y2, 1.5 + 4 * near, { 255, 120, 40, 0.22 * near }) end
+			Draw.line(x1, y1, x2, y2, 0.8 + 1.4 * near, { 255, 226, 186, 0.35 + 0.55 * near })
+		end, T.x, T.y, T.z)
 	end
 	UI.hud(function(dt)
 		if view and view.fly then fight() end
@@ -344,6 +351,8 @@ return function(UI, set)
 		if set.hud then guide() strip() end
 		card(dt)
 		if black > 0.003 then Draw.rect(0, 0, UI.width(), UI.height(), { 0, 0, 0, math.min(1, black) }) end
+		waited = black > 0.98 and waited + dt or 0
+		if caption and waited > 0.3 then UI.text(caption .. string.rep(".", 1 + math.floor(waited * 2) % 3), UI.width() / 2, UI.height() / 2 - 16, { size = 30, color = { 235, 235, 235, 0.9 }, align = "center", face = "plain" }) end
 	end)
 	return H
 end

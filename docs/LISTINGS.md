@@ -10,13 +10,13 @@ One text for each place Leonida Air is posted. The long description for the uplo
 
 **Topics:** `gta6` `gta-vi` `gta6-mods` `luau` `vise` `story-mode` `single-player` `dogfight` `flight` `mod`
 
-**Social preview** (Settings > General): `docs/img/cover-dogfight.jpg`
+**Social preview** (Settings > General): `docs/img/social-preview.jpg`
 
 ## GitHub release: v0.10.2
 
 **Title:** Leonida Air 0.10.2: own the sky
 
-**File to attach:** `Leonida-Air-0.10.2.zip`. Tick **Set as a pre-release**.
+**File to attach:** `Leonida-Air-0.10.2.zip`. Leave it on **Latest**, or the page keeps offering 0.8.7 as the newest download.
 
 > **Leonida Air has dogfights now.** This is the biggest update so far.
 >
@@ -32,7 +32,7 @@ One text for each place Leonida Air is posted. The long description for the uplo
 >
 > **To install,** close the game and merge the `scripts` folder from the zip with the one beside `vise.ini`. Updating keeps your career. You need game build 1.0.2.1 and VISE 0.9.5 or later.
 >
-> This is a pre-release, so back up your save first. [Everything that changed](https://github.com/ywsav/leonida-air/blob/main/CHANGELOG.md).
+> The mod is still being tested, so back up your save first. [Everything that changed](https://github.com/ywsav/leonida-air/blob/main/CHANGELOG.md).
 
 ## GTA 6 Mods
 

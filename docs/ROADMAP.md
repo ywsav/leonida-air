@@ -2,6 +2,13 @@
 
 Nothing here is promised. Each one gets checked in the game before it is built.
 
+## Next up
+
+- **No "where did you go" message in a single-seat jet.** The game texts you when you fly away from Jason or Lucia, which breaks the moment on takeoff. Hold back only that message, only when they are around and the aircraft has no seat for them, from takeoff until the job ends. Every other message, call and mission stays as it is. Nothing changes outside a contract.
+- **Contract weather still slips once.** Seen on 0.10.2: a clear dogfight turned to showers for a moment before it was put back.
+
+## Later
+
 - **Low flight challenge.** Race through Vice City's streets and under its bridges, below a height limit, against the clock.
 - **Talkative passengers.** On sky tours the guests chat about what they can see below, matched to the sight, the time of day and the weather. Later in other jobs too, without talking over the radio.
 - **Seaplane rescue.** A new kind of job with the Dodo: land on the water next to somebody lost at sea, a wreck, or a party stuck on a boat that won't start, get everyone aboard and bring them home.
